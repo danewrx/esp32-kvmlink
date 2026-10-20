@@ -1,0 +1,43 @@
+name: PR checks
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  conventions:
+    name: Naming conventions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Untrusted text (title, branch name) is passed through env vars, never
+      # interpolated into the shell script, to avoid command injection.
+      - name: PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: scripts/check-commit-subject.sh "$PR_TITLE"
+
+      - name: Branch name
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: scripts/check-branch-name.sh "$HEAD_REF"
+
+      - name: Commit messages
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          status=0
+          while IFS= read -r subject; do
+            case "$subject" in
+              "Revert \""* | "fixup! "* | "squash! "* | "amend! "*) continue ;;
+            esac
+            scripts/check-commit-subject.sh "$subject" || status=1
+          done < <(git log --no-merges --format=%s "$BASE_SHA..$HEAD_SHA")
+          exit $status

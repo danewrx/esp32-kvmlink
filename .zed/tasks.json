@@ -1,0 +1,7 @@
+[
+  { "label": "pio: build",            "command": "pio run" },
+  { "label": "pio: upload + monitor", "command": "pio run -t upload -t monitor" },
+  { "label": "pio: monitor",          "command": "pio device monitor" },
+  { "label": "pio: upload (OTA)",     "command": "pio run -e kvm_ota -t upload" },
+  { "label": "pio: compile_commands", "command": "pio run -t compiledb" }
+]

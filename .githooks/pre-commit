@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Rejects commits made on a branch whose name breaks the naming rules.
+set -euo pipefail
+
+branch="$(git symbolic-ref --short -q HEAD || true)"
+[[ -n "$branch" ]] || exit 0  # detached HEAD (rebase, bisect, ...)
+
+exec "$(git rev-parse --show-toplevel)/scripts/check-branch-name.sh" "$branch"

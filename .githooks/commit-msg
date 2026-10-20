@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Rejects commits whose first line is not a valid Conventional Commits subject.
+set -euo pipefail
+
+subject="$(head -n1 "$1")"
+
+# Git-generated messages are not ours to police.
+case "$subject" in
+  "Merge "* | "Revert \""* | "fixup! "* | "squash! "* | "amend! "*) exit 0 ;;
+esac
+
+exec "$(git rev-parse --show-toplevel)/scripts/check-commit-subject.sh" "$subject"

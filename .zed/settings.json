@@ -1,0 +1,12 @@
+{
+  "lsp": {
+    "clangd": {
+      "binary": {
+        "path": "clangd",
+        "arguments": [
+          "--query-driver=/home/dane/.platformio/packages/toolchain-xtensa-esp32s3/bin/*"
+        ]
+      }
+    }
+  }
+}

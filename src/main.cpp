@@ -1,0 +1,23 @@
+#include <Arduino.h>
+#include "api_server.h"
+#include "kvm_keyboard.h"
+#include "net_services.h"
+#include "watchdog.h"
+#include "wifi_manager.h"
+
+void setup() {
+  Serial.begin(115200);
+  delay(1500);
+  logResetReason();
+  keyboardSetup();
+  netServicesSetup();
+  wifiSetup();
+  apiSetup();
+  watchdogSetup();
+}
+
+void loop() {
+  wifiLoop();
+  netServicesLoop();
+  apiLoop();
+}

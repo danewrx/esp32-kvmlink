@@ -1,0 +1,4 @@
+CompileFlags:
+  Remove: [-mlongcalls, -mtext-section-literals, -fstrict-volatile-bitfields, -mdisable-hardware-atomics, -fno-tree-switch-conversion]
+Diagnostics:
+  Suppress: [pp_file_not_found]
