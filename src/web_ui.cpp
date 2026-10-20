@@ -80,7 +80,7 @@ static String formatUptime(uint32_t seconds) {
 
 static void handleHealthFragment() {
   bool keyboard = keyboardMounted();
-  String html = "<dl class=\"status\">";
+  String html = keyboard ? "<dl class=\"status\" data-keyboard=\"on\">" : "<dl class=\"status\" data-keyboard=\"off\">";
   html += keyboard ? "<div><dt>Keyboard</dt><dd class=\"ok\">connected</dd></div>"
                    : "<div><dt>Keyboard</dt><dd class=\"err\">not connected</dd></div>";
   html += "<div><dt>Address</dt><dd>";
@@ -93,7 +93,28 @@ static void handleHealthFragment() {
   sendFragment(200, html);
 }
 
+static void appendLastRun(String &html, const char *id) {
+  LogEntry e;
+  if (!logLastSuccess(id, e)) return;
+  html += "<small>last ";
+  if (e.lastEpoch) {
+    char utc[12];
+    struct tm tm;
+    gmtime_r(&e.lastEpoch, &tm);
+    strftime(utc, sizeof(utc), "%H:%M:%S", &tm);
+    html += "<time data-fmt=\"time\" data-epoch=\"" + String((unsigned long)e.lastEpoch) + "\">" + utc + " UTC</time>";
+  } else {
+    html += "up " + formatUptime(e.uptimeMs / 1000);
+  }
+  html += "</small>";
+}
+
 static void handleActionsFragment() {
+  if (!isAuthorised(*web)) {
+    web->send(401);
+    return;
+  }
+
   String html;
   const char *done[16];
   size_t doneCount = 0;
@@ -113,8 +134,15 @@ static void handleActionsFragment() {
       if (strcmp(a.group, group) != 0) continue;
       html += "<button type=\"button\" hx-post=\"/ui/action/";
       appendHtml(html, a.id);
-      html += "\" hx-target=\"#result\" hx-swap=\"innerHTML\" hx-disabled-elt=\"#actions button\">";
+      html += "\" hx-target=\"#result\" hx-swap=\"innerHTML\" hx-disabled-elt=\"#actions button\"";
+      if (a.confirm) {
+        html += " hx-confirm=\"";
+        appendHtml(html, a.confirm);
+        html += "\"";
+      }
+      html += ">";
       appendHtml(html, a.label);
+      appendLastRun(html, a.id);
       html += "</button>";
     }
     html += "</div></section>";

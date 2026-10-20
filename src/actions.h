@@ -9,6 +9,7 @@ struct Action {
   const char *group;  // dashboard section
   uint8_t modifier;   // HID usage code of the modifier (see kvm_keyboard.h)
   uint8_t keys[2];    // HID usage codes; 0 = unused
+  const char *confirm;  // dashboard warning shown before running; nullptr = none
 };
 
 size_t actionCount();

@@ -48,6 +48,17 @@ size_t logCount() {
   return used;
 }
 
+bool logLastSuccess(const char *action, LogEntry &out) {
+  for (size_t i = 0; i < used; i++) {
+    const LogEntry &e = ring[(head + LOG_CAPACITY - 1 - i) % LOG_CAPACITY];
+    if (e.status == 200 && strcmp(e.action, action) == 0) {
+      out = e;
+      return true;
+    }
+  }
+  return false;
+}
+
 bool logGet(size_t index, LogEntry &out) {
   if (index >= used) return false;
   out = ring[(head + LOG_CAPACITY - 1 - index) % LOG_CAPACITY];
