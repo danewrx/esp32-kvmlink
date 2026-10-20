@@ -13,6 +13,10 @@ static void onWifiEvent(arduino_event_id_t event) {
   if (event == ARDUINO_EVENT_WIFI_STA_GOT_IP) mdnsRestartPending = true;
 }
 
+static void ntpStart() {
+  configTime(0, 0, "pool.ntp.org", "time.cloudflare.com");
+}
+
 static void mdnsStart() {
   MDNS.end(); 
   if (!MDNS.begin(HOSTNAME)) {
@@ -33,5 +37,6 @@ void netServicesLoop() {
   if (mdnsRestartPending) {
     mdnsRestartPending = false;
     mdnsStart();
+    ntpStart();
   }
 }
