@@ -18,12 +18,12 @@ This enables two hooks: `commit-msg` (commit format) and `pre-commit` (branch na
 ```
 
 - Lowercase letters, digits and single hyphens only, with exactly one `/`.
-- Types: `feature`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`.
-- Good: `feature/usb-reenumeration`, `fix/wifi-reconnect`, `docs/api-table`
-- Bad: `feat/usb`, `Feature/USB`, `usb_fix`, `my-branch`, `feature/usb/extra`
+- Types are the same as the commit types below: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
+- Good: `feat/usb-reenumeration`, `fix/wifi-reconnect`, `docs/api-table`
+- Bad: `feature/usb` (use `feat/`), `Feat/USB`, `usb_fix`, `my-branch`, `feat/usb/extra`
 - `main` is the only exception. Do not commit directly to it; open a pull request.
 
-Note the branch type `feature` is spelled out, while the matching commit type is `feat`.
+A branch's type normally matches the type of the commits on it, e.g. `fix/usb-reconnect` holds `fix(usb): ...` commits.
 
 ## Commit messages
 
