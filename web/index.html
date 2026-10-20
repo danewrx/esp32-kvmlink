@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"allowEval":false,"includeIndicatorStyles":false,"timeout":20000,"responseHandling":[{"code":"204","swap":false},{"code":"401","swap":false,"error":true},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true},{"code":"...","swap":false}]}'>
+  <title>KVM</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/htmx.min.js" defer></script>
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>KVM</h1>
+
+    <p id="banner" class="err" role="alert" hidden></p>
+
+    <section id="status" hx-get="/ui/health" hx-trigger="load, every 10s"></section>
+
+    <form id="login" hidden>
+      <label>API token <input id="token" type="password" autocomplete="off" required></label>
+      <button type="submit">Unlock</button>
+    </form>
+
+    <section>
+      <h2>Actions</h2>
+      <div id="actions" hx-get="/ui/actions" hx-trigger="load, tokenSet from:body, actionDone from:body" data-keyboard="on"></div>
+      <p id="result" role="status"></p>
+    </section>
+
+    <section>
+      <h2>Log</h2>
+      <div id="log" hx-get="/ui/log" hx-trigger="load, every 5s, actionDone from:body, tokenSet from:body"></div>
+    </section>
+  </main>
+</body>
+</html>

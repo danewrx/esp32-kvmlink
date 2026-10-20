@@ -25,3 +25,5 @@ void logAdd(const char *client, const char *action, uint16_t status, uint32_t du
 size_t logCount();
 
 bool logGet(size_t index, LogEntry &out);  // index 0 is the newest
+
+bool logLastSuccess(const char *action, LogEntry &out);

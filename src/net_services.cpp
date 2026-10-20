@@ -23,8 +23,8 @@ static void mdnsStart() {
     Serial.println("mDNS failed to start");
     return;
   }
-  MDNS.addService("http", "tcp", API_PORT);
-  Serial.printf("mDNS: %s.local (_http._tcp on %u)\n", HOSTNAME, API_PORT);
+  MDNS.addService("http", "tcp", HTTP_PORT);
+  Serial.printf("mDNS: %s.local (_http._tcp on %u)\n", HOSTNAME, HTTP_PORT);
 }
 
 void netServicesSetup() {
