@@ -4,7 +4,7 @@
 #include <WebServer.h>
 #include <WiFi.h>
 #include <uri/UriBraces.h>
-#include "config.h"
+#include "config_store.h"
 #include "action_log.h"
 #include "actions.h"
 #include "kvm_keyboard.h"
@@ -73,8 +73,9 @@ static bool constantTimeEquals(const String &given, const String &expected) {
 }
 
 static bool isAuthorised() {
-  static const String expected = String("Bearer ") + API_TOKEN;
-  return constantTimeEquals(server.header("Authorization"), expected);
+  const String &token = configApiToken();
+  if (token.isEmpty()) return false;
+  return constantTimeEquals(server.header("Authorization"), String("Bearer ") + token);
 }
 
 static void handleAction() {
@@ -156,7 +157,9 @@ static void handleNotFound() {
 void apiSetup() {
   static const char *collected[] = {"Authorization"};
   server.collectHeaders(collected, 1);
-  if (String(API_TOKEN).startsWith("output-of")) {
+  if (configApiToken().isEmpty()) {
+    Serial.println("WARNING: no API token set, authenticated requests will be rejected");
+  } else if (configApiToken().startsWith("output-of")) {
     Serial.println("WARNING: API_TOKEN is still the example placeholder");
   }
   server.on("/health", HTTP_GET, handleHealth);

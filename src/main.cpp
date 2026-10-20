@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include "api_server.h"
+#include "config_store.h"
 #include "kvm_keyboard.h"
 #include "net_services.h"
 #include "watchdog.h"
@@ -9,6 +10,7 @@ void setup() {
   Serial.begin(115200);
   delay(1500);
   logResetReason();
+  configLoad();
   keyboardSetup();
   netServicesSetup();
   wifiSetup();
