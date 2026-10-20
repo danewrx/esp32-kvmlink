@@ -6,14 +6,18 @@
 #include <uri/UriBraces.h>
 #include "config_store.h"
 #include "action_log.h"
+#include "action_runner.h"
 #include "actions.h"
+#include "auth.h"
 #include "kvm_keyboard.h"
+#include "provisioning.h"
+#include "web_ui.h"
 
 #ifndef FW_VERSION
 #define FW_VERSION "dev"
 #endif
 
-static WebServer server(API_PORT);
+static WebServer server(HTTP_PORT);
 
 // Non-ASCII bytes pass through untouched so UTF-8 labels stay UTF-8.
 static void appendJsonEscaped(String &out, const char *s) {
@@ -57,25 +61,12 @@ static void handleActions() {
     appendJsonEscaped(body, a.id);
     body += "\",\"label\":\"";
     appendJsonEscaped(body, a.label);
+    body += "\",\"group\":\"";
+    appendJsonEscaped(body, a.group);
     body += "\"}";
   }
   body += ']';
   sendJson(200, body);
-}
-
-static bool constantTimeEquals(const String &given, const String &expected) {
-  uint8_t diff = given.length() != expected.length();
-  for (size_t i = 0; i < expected.length(); i++) {
-    char g = i < given.length() ? given[i] : 0;
-    diff |= g ^ expected[i];
-  }
-  return diff == 0;
-}
-
-static bool isAuthorised() {
-  const String &token = configApiToken();
-  if (token.isEmpty()) return false;
-  return constantTimeEquals(server.header("Authorization"), String("Bearer ") + token);
 }
 
 static void handleAction() {
@@ -83,43 +74,32 @@ static void handleAction() {
   String id = server.pathArg(0);
   String client = server.client().remoteIP().toString();
 
-  if (!isAuthorised()) {
-    Serial.printf("API %s: unauthorised\n", client.c_str());
+  if (!isAuthorised(server)) {
+    recordUnauthorised(client, startMs);
     sendJson(401, "{\"error\":\"unauthorised\"}");
-    // The id is unauthenticated input, so it is not logged; this also lets repeats coalesce.
-    logAdd(client.c_str(), "", 401, millis() - startMs);
     return;
   }
 
-  const Action *action = findAction(id.c_str());
-  if (!action) {
-    Serial.printf("API %s: unknown action '%s'\n", client.c_str(), id.c_str());
-    String body = "{\"error\":\"unknown action ";
+  const Action *action = nullptr;
+  int status = runRequestedAction(id, client, startMs, action);
+
+  String body;
+  if (status == 200) {
+    body = "{\"ok\":true,\"action\":\"";
+    appendJsonEscaped(body, action->id);
+    body += "\"}";
+  } else if (status == 404) {
+    body = "{\"error\":\"unknown action ";
     appendJsonEscaped(body, id.c_str());
     body += "\"}";
-    sendJson(404, body);
-    logAdd(client.c_str(), id.c_str(), 404, millis() - startMs);
-    return;
+  } else {
+    body = "{\"error\":\"keyboard not connected\"}";
   }
-
-  // Respond only after the keys have been typed.
-  if (!runAction(*action)) {
-    Serial.printf("API %s: %s failed, keyboard not connected\n", client.c_str(), action->id);
-    sendJson(503, "{\"error\":\"keyboard not connected\"}");
-    logAdd(client.c_str(), action->id, 503, millis() - startMs);
-    return;
-  }
-
-  Serial.printf("API %s: %s\n", client.c_str(), action->id);
-  String body = "{\"ok\":true,\"action\":\"";
-  appendJsonEscaped(body, action->id);
-  body += "\"}";
-  sendJson(200, body);
-  logAdd(client.c_str(), action->id, 200, millis() - startMs);
+  sendJson(status, body);
 }
 
 static void handleLog() {
-  if (!isAuthorised()) {
+  if (!isAuthorised(server)) {
     sendJson(401, "{\"error\":\"unauthorised\"}");
     return;
   }
@@ -151,6 +131,7 @@ static void handleLog() {
 }
 
 static void handleNotFound() {
+  if (provisioningHandleNotFound(server)) return;
   sendJson(404, "{\"error\":\"not found\"}");
 }
 
@@ -162,13 +143,15 @@ void apiSetup() {
   } else if (configApiToken().startsWith("output-of")) {
     Serial.println("WARNING: API_TOKEN is still the example placeholder");
   }
+  webUiRegister(server);
+  provisioningRegister(server);
   server.on("/health", HTTP_GET, handleHealth);
   server.on("/actions", HTTP_GET, handleActions);
   server.on(UriBraces("/action/{}"), HTTP_POST, handleAction);
   server.on("/log", HTTP_GET, handleLog);
   server.onNotFound(handleNotFound);
   server.begin();
-  Serial.printf("HTTP API listening on port %u\n", API_PORT);
+  Serial.printf("HTTP server listening on port %u\n", HTTP_PORT);
 }
 
 void apiLoop() {

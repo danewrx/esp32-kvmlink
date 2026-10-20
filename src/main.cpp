@@ -3,6 +3,7 @@
 #include "config_store.h"
 #include "kvm_keyboard.h"
 #include "net_services.h"
+#include "provisioning.h"
 #include "watchdog.h"
 #include "wifi_manager.h"
 
@@ -14,12 +15,14 @@ void setup() {
   keyboardSetup();
   netServicesSetup();
   wifiSetup();
+  provisioningSetup();
   apiSetup();
   watchdogSetup();
 }
 
 void loop() {
   wifiLoop();
+  provisioningLoop();
   netServicesLoop();
   apiLoop();
 }

@@ -1,0 +1,373 @@
+#include "provisioning.h"
+
+#include <Arduino.h>
+#include <DNSServer.h>
+#include <WebServer.h>
+#include <WiFi.h>
+#include <esp_wifi_types.h>
+#include "api_server.h"
+#include "config.h"
+#include "config_store.h"
+#include "html_escape.h"
+#include "wifi_manager.h"
+
+static_assert(!SETUP_AP_PASSWORD_ENABLED || sizeof(SETUP_AP_PASSWORD) - 1 >= 8,
+              "SETUP_AP_PASSWORD must be at least 8 characters (WPA2)");
+
+static const uint16_t DNS_PORT = 53;
+static const uint32_t CONNECT_TIMEOUT_MS = 20000;
+static const uint32_t SUCCESS_GRACE_MS = 5000;
+static const uint32_t SUCCESS_MAX_WAIT_MS = 30000;
+static const size_t MAX_NETWORKS = 20;
+
+enum class State { Idle, Connecting, Connected, Failed };
+
+static WebServer *portal = nullptr;
+static DNSServer dns;
+static bool active = false;
+static State state = State::Idle;
+static String apIp;
+static String pendingSsid;
+static String pendingPassword;
+static String connectedIp;
+static String failReason;
+static volatile bool attemptGotIp = false;
+static volatile uint8_t attemptFailReason = 0;
+static uint32_t connectDeadline = 0;
+static uint32_t closeAt = 0;
+
+static void onAttemptEvent(arduino_event_id_t event, arduino_event_info_t info) {
+  if (event == ARDUINO_EVENT_WIFI_STA_CONNECTED) {
+    const uint8_t *b = info.wifi_sta_connected.bssid;
+    Serial.printf("Setup: associated with %02X:%02X:%02X:%02X:%02X:%02X on channel %u (auth mode %d)\n", b[0], b[1],
+                  b[2], b[3], b[4], b[5], info.wifi_sta_connected.channel, info.wifi_sta_connected.authmode);
+  } else if (event == ARDUINO_EVENT_WIFI_STA_GOT_IP) {
+    attemptGotIp = true;
+    Serial.printf("Setup: got IP %s\n", WiFi.localIP().toString().c_str());
+  } else if (event == ARDUINO_EVENT_WIFI_AP_STACONNECTED) {
+    Serial.printf("Setup: phone joined the setup network (%u connected)\n", (unsigned)WiFi.softAPgetStationNum());
+  } else if (event == ARDUINO_EVENT_WIFI_AP_STADISCONNECTED) {
+    Serial.printf("Setup: phone left the setup network (%u connected)\n", (unsigned)WiFi.softAPgetStationNum());
+  } else if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+    uint8_t reason = info.wifi_sta_disconnected.reason;
+    Serial.printf("Setup: disconnected, reason %u%s\n", reason, reason == WIFI_REASON_ASSOC_LEAVE ? " (ignored)" : "");
+    if (reason != WIFI_REASON_ASSOC_LEAVE) attemptFailReason = reason;
+  }
+}
+
+static const char *failureText(uint8_t reason) {
+  switch (reason) {
+    case WIFI_REASON_NO_AP_FOUND:
+      return "that network was not found.";
+    case WIFI_REASON_AUTH_EXPIRE:
+    case WIFI_REASON_MIC_FAILURE:
+    case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+    case WIFI_REASON_AUTH_FAIL:
+    case WIFI_REASON_HANDSHAKE_TIMEOUT:
+      return "the password was not accepted.";
+    default:
+      return "the network refused the connection.";
+  }
+}
+
+static String apName() {
+  uint8_t mac[6];
+  WiFi.macAddress(mac);
+  char name[20];
+  snprintf(name, sizeof(name), "KVM-Setup-%02X%02X", mac[4], mac[5]);
+  return name;
+}
+
+static void sendPage(int status, const String &body, bool refresh = false) {
+  String html = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+                "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">";
+  if (refresh) html += "<meta http-equiv=\"refresh\" content=\"3\">";
+  html += "<title>KVM setup</title><style>"
+          "body{font-family:system-ui,sans-serif;max-width:28rem;margin:0 auto;padding:1rem;line-height:1.4}"
+          "label{display:block;margin:.8rem 0 .2rem;font-weight:600}"
+          "input,select,button{width:100%;box-sizing:border-box;padding:.6rem;font:inherit}"
+          "button{margin-top:1rem;cursor:pointer}.err{color:#b00020}.ok{color:#1a7f37}.muted{opacity:.7}"
+          "</style></head><body>";
+  html += body;
+  html += "</body></html>";
+
+  portal->sendHeader("Cache-Control", "no-store");
+  portal->sendHeader("X-Content-Type-Options", "nosniff");
+  portal->sendHeader("Content-Security-Policy",
+                    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'");
+  portal->send(status, "text/html; charset=utf-8", html);
+}
+
+static void redirect(const String &location) {
+  portal->sendHeader("Location", location);
+  portal->sendHeader("Cache-Control", "no-store");
+  portal->send(303);
+}
+
+static void startScan() {
+  WiFi.scanDelete();
+  WiFi.scanNetworks(true);
+}
+
+static size_t renderNetworkOptions(String &html) {
+  int found = WiFi.scanComplete();
+  int order[MAX_NETWORKS];
+  size_t count = 0;
+
+  for (int i = 0; i < found && count < MAX_NETWORKS; i++) {
+    if (WiFi.SSID(i).length() == 0) continue;
+    bool duplicate = false;
+    for (size_t j = 0; j < count; j++) {
+      if (WiFi.SSID(order[j]) == WiFi.SSID(i)) {
+        if (WiFi.RSSI(i) > WiFi.RSSI(order[j])) order[j] = i;
+        duplicate = true;
+        break;
+      }
+    }
+    if (!duplicate) order[count++] = i;
+  }
+  for (size_t a = 1; a < count; a++) {
+    int key = order[a];
+    size_t b = a;
+    for (; b > 0 && WiFi.RSSI(order[b - 1]) < WiFi.RSSI(key); b--) order[b] = order[b - 1];
+    order[b] = key;
+  }
+
+  for (size_t i = 0; i < count; i++) {
+    String name = WiFi.SSID(order[i]);
+    html += "<option value=\"";
+    appendHtmlEscaped(html, name.c_str());
+    html += "\">";
+    appendHtmlEscaped(html, name.c_str());
+    html += WiFi.encryptionType(order[i]) == WIFI_AUTH_OPEN ? " (open) " : " ";
+    html += String(WiFi.RSSI(order[i])) + " dBm</option>";
+  }
+  return count;
+}
+
+static void handleRoot() {
+  if (!active) {
+    portal->sendHeader("Location", "/");
+    portal->send(303);
+    return;
+  }
+  if (state == State::Connecting || state == State::Connected) {
+    redirect("/setup/status");
+    return;
+  }
+
+  bool scanning = WiFi.scanComplete() == WIFI_SCAN_RUNNING;
+  String html = "<h1>KVM setup</h1>";
+  if (state == State::Failed) {
+    html += "<p class=\"err\">Could not join <strong>";
+    appendHtmlEscaped(html, pendingSsid.c_str());
+    html += "</strong>: ";
+    appendHtmlEscaped(html, failReason.c_str());
+    html += " Try again below.</p>";
+  }
+  html += "<p>Choose the Wi-Fi network this KVM should join. Only 2.4 GHz networks work.</p>"
+                "<form method=\"post\" action=\"/setup/save\"><label for=\"ssid\">Network</label><select id=\"ssid\" name=\"ssid\">";
+  if (scanning) html += "<option value=\"\">Scanning...</option>";
+  size_t networks = renderNetworkOptions(html);
+  html += "</select><label for=\"manual\">Or type a network name</label>"
+          "<input id=\"manual\" name=\"ssid_manual\" maxlength=\"32\" autocomplete=\"off\" autocapitalize=\"none\">"
+          "<label for=\"password\">Password</label>"
+          "<input id=\"password\" name=\"password\" type=\"password\" maxlength=\"63\" autocomplete=\"off\">"
+          "<button type=\"submit\">Connect</button></form>"
+          "<p><a href=\"/setup/rescan\">Scan again</a> <span class=\"muted\">(this can disconnect you for a few seconds)</span></p>";
+  if (!scanning && !networks) html += "<p class=\"muted\">No networks found. Scan again, or type the network name above.</p>";
+  sendPage(200, html, scanning);
+}
+
+static void handleRescan() {
+  if (!active) {
+    portal->sendHeader("Location", "/");
+    portal->send(303);
+    return;
+  }
+  startScan();
+  redirect("/setup");
+}
+
+static void handleSave() {
+  if (!active) {
+    portal->sendHeader("Location", "/");
+    portal->send(303);
+    return;
+  }
+  if (state == State::Connecting || state == State::Connected) {
+    redirect("/setup/status");
+    return;
+  }
+
+  String ssid = portal->arg("ssid_manual");
+  bool typed = ssid.length() > 0;
+  if (!typed) ssid = portal->arg("ssid");
+  String password = portal->arg("password");
+  Serial.printf("Setup: form submitted, network \"%s\" (%s), password length %u\n", ssid.c_str(),
+                typed ? "typed" : "chosen from list", (unsigned)password.length());
+  for (int i = 0; i < WiFi.scanComplete(); i++) {
+    if (WiFi.SSID(i) != ssid) continue;
+    Serial.printf("Setup:   candidate %s channel %d signal %d dBm security %d\n", WiFi.BSSIDstr(i).c_str(),
+                  (int)WiFi.channel(i), (int)WiFi.RSSI(i), (int)WiFi.encryptionType(i));
+  }
+
+  const char *error = nullptr;
+  if (!ssid.length() || ssid.length() > 32) error = "Choose a network, or type its name (up to 32 characters).";
+  else if (password.length() > 63) error = "The password is too long (up to 63 characters).";
+  else if (password.length() && password.length() < 8) error = "A Wi-Fi password is at least 8 characters.";
+
+  if (error) {
+    String html = "<h1>KVM setup</h1><p class=\"err\">";
+    appendHtmlEscaped(html, error);
+    html += "</p><p><a href=\"/setup\">Back</a></p>";
+    sendPage(400, html);
+    return;
+  }
+
+  pendingSsid = ssid;
+  pendingPassword = password;
+  failReason = "";
+  attemptGotIp = false;
+  attemptFailReason = 0;
+  state = State::Connecting;
+  connectDeadline = millis() + CONNECT_TIMEOUT_MS;
+  redirect("/setup/status");
+  WiFi.disconnect();
+  WiFi.begin(pendingSsid.c_str(), pendingPassword.c_str());
+  Serial.printf("Setup: trying to join \"%s\"\n", pendingSsid.c_str());
+}
+
+static void handleStatus() {
+  if (!active) {
+    portal->sendHeader("Location", "/");
+    portal->send(303);
+    return;
+  }
+  String html = "<h1>KVM setup</h1>";
+  switch (state) {
+    case State::Idle:
+      redirect("/setup");
+      return;
+    case State::Connecting:
+      html += "<p>Connecting to <strong>";
+      appendHtmlEscaped(html, pendingSsid.c_str());
+      html += "</strong>...</p><p class=\"muted\">If this page stops updating, reconnect to this setup network and reload.</p>";
+      sendPage(200, html, true);
+      return;
+    case State::Connected:
+      html += "<p class=\"ok\">Connected to <strong>";
+      appendHtmlEscaped(html, pendingSsid.c_str());
+      html += "</strong>.</p><p>Join your own Wi-Fi again, then open:</p>"
+              "<p><strong>http://";
+      appendHtmlEscaped(html, connectedIp.c_str());
+      if (HTTP_PORT != 80) html += ":" + String(HTTP_PORT);
+      html += "/</strong></p>"
+              "<p class=\"muted\">This setup network closes in a few seconds, and your phone should return to your own Wi-Fi.</p>";
+      sendPage(200, html);
+      if ((int32_t)(closeAt - (millis() + SUCCESS_GRACE_MS)) > 0) closeAt = millis() + SUCCESS_GRACE_MS;
+      return;
+    case State::Failed:
+      html += "<p class=\"err\">Could not join <strong>";
+      appendHtmlEscaped(html, pendingSsid.c_str());
+      html += "</strong>: ";
+      appendHtmlEscaped(html, failReason.c_str());
+      html += "</p><p><a href=\"/setup/retry\">Try again</a></p>";
+      sendPage(200, html);
+      return;
+  }
+}
+
+static void handleRetry() {
+  if (!active) {
+    portal->sendHeader("Location", "/");
+    portal->send(303);
+    return;
+  }
+  if (state == State::Failed) state = State::Idle;
+  redirect("/setup");
+}
+
+bool provisioningHandleNotFound(WebServer &server) {
+  if (!active) return false;
+  server.sendHeader("Location", "http://" + apIp + "/setup");
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(303);
+  return true;
+}
+
+bool provisioningActive() {
+  return active;
+}
+
+void provisioningRegister(WebServer &server) {
+  portal = &server;
+  server.on("/setup", HTTP_GET, handleRoot);
+  server.on("/setup/rescan", HTTP_GET, handleRescan);
+  server.on("/setup/save", HTTP_POST, handleSave);
+  server.on("/setup/status", HTTP_GET, handleStatus);
+  server.on("/setup/retry", HTTP_GET, handleRetry);
+
+  static const char *probes[] = {"/generate_204", "/gen_204", "/hotspot-detect.html", "/library/test/success.html",
+                                 "/connecttest.txt", "/ncsi.txt", "/redirect", "/canonical.html", "/success.txt",
+                                 "/check_network_status.txt"};
+  for (const char *path : probes) {
+    server.on(path, HTTP_ANY, [&server]() { provisioningHandleNotFound(server); });
+  }
+}
+
+void provisioningSetup() {
+  if (configHasWifi()) return;
+
+  WiFi.mode(WIFI_AP_STA);
+  WiFi.setAutoReconnect(false);
+  WiFi.onEvent(onAttemptEvent);
+  String name = apName();
+  bool secured = SETUP_AP_PASSWORD_ENABLED;
+  WiFi.softAP(name.c_str(), secured ? SETUP_AP_PASSWORD : nullptr);
+  apIp = WiFi.softAPIP().toString();
+
+  dns.start(DNS_PORT, "*", WiFi.softAPIP());
+  startScan();
+
+  active = true;
+  Serial.printf("Setup network \"%s\" (%s) at %s\n", name.c_str(), secured ? "password protected" : "open", apIp.c_str());
+}
+
+static void closeSetupNetwork() {
+  dns.stop();
+  WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_STA);
+  active = false;
+  Serial.println("Setup network closed");
+  wifiStartStation();
+}
+
+void provisioningLoop() {
+  if (!active) return;
+
+  dns.processNextRequest();
+
+  if (state == State::Connecting) {
+    if (attemptGotIp) {
+      connectedIp = WiFi.localIP().toString();
+      if (configSetWifi(pendingSsid, pendingPassword)) {
+        state = State::Connected;
+        closeAt = millis() + SUCCESS_MAX_WAIT_MS;
+        Serial.printf("Setup: joined \"%s\" at %s\n", pendingSsid.c_str(), connectedIp.c_str());
+      } else {
+        failReason = "the settings could not be saved.";
+        state = State::Failed;
+        WiFi.disconnect();
+      }
+    } else if (attemptFailReason || (int32_t)(millis() - connectDeadline) >= 0) {
+      failReason = attemptFailReason ? failureText(attemptFailReason) : "no response in time.";
+      Serial.printf("Setup: failed to join \"%s\" (%s reason %u)\n", pendingSsid.c_str(), failReason.c_str(),
+                    (unsigned)attemptFailReason);
+      state = State::Failed;
+      WiFi.disconnect();
+    }
+  }
+
+  if (state == State::Connected && (int32_t)(millis() - closeAt) >= 0) closeSetupNetwork();
+}

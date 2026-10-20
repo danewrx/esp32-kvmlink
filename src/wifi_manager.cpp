@@ -47,11 +47,21 @@ void wifiSetup() {
     return;
   }
 
-  WiFi.setAutoReconnect(false);                   // backoff is handled in loop()
-  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);      // scan everything, then...
-  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);  // join the strongest AP
-  WiFi.setMinSecurity(WIFI_AUTH_WPA2_PSK);        // WPA2 or better (WPA3 if negotiated)
-  WiFi.onEvent(onWifiEvent);
+  wifiStartStation();
+}
+
+void wifiStartStation() {
+  static bool configured = false;
+  if (!configured) {
+    configured = true;
+    WiFi.setAutoReconnect(false);                   // backoff is handled in loop()
+    WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);      // scan everything, then...
+    WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);  // join the strongest AP
+    WiFi.setMinSecurity(WIFI_AUTH_WPA2_PSK);        // WPA2 or better (WPA3 if negotiated)
+    WiFi.onEvent(onWifiEvent);
+  }
+
+  if (WiFi.status() == WL_CONNECTED) return;
 
   Serial.printf("Connecting to %s\n", configWifiSsid().c_str());
   wifiBegin();
