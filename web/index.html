@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"allowEval":false,"includeIndicatorStyles":false}'>
+  <title>KVM</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/htmx.min.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>KVM</h1>
+    <section>
+      <h2>Status</h2>
+      <pre hx-get="/health" hx-trigger="load, every 10s" hx-swap="innerHTML">loading...</pre>
+    </section>
+  </main>
+</body>
+</html>

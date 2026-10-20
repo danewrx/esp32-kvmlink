@@ -8,12 +8,13 @@
 #include "action_log.h"
 #include "actions.h"
 #include "kvm_keyboard.h"
+#include "web_ui.h"
 
 #ifndef FW_VERSION
 #define FW_VERSION "dev"
 #endif
 
-static WebServer server(API_PORT);
+static WebServer server(HTTP_PORT);
 
 // Non-ASCII bytes pass through untouched so UTF-8 labels stay UTF-8.
 static void appendJsonEscaped(String &out, const char *s) {
@@ -159,13 +160,14 @@ void apiSetup() {
   if (String(API_TOKEN).startsWith("output-of")) {
     Serial.println("WARNING: API_TOKEN is still the example placeholder");
   }
+  webUiRegister(server);
   server.on("/health", HTTP_GET, handleHealth);
   server.on("/actions", HTTP_GET, handleActions);
   server.on(UriBraces("/action/{}"), HTTP_POST, handleAction);
   server.on("/log", HTTP_GET, handleLog);
   server.onNotFound(handleNotFound);
   server.begin();
-  Serial.printf("HTTP API listening on port %u\n", API_PORT);
+  Serial.printf("HTTP server listening on port %u\n", HTTP_PORT);
 }
 
 void apiLoop() {
