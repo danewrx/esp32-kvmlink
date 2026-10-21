@@ -131,6 +131,19 @@ bool userSetPassword(const String &name, const String &password) {
   return true;
 }
 
+bool userDelete(const String &name) {
+  int slot = findUser(lower(name));
+  if (slot < 0) return false;
+
+  Preferences prefs;
+  if (!prefs.begin(NAMESPACE, false)) return false;
+  prefs.remove(slotKey(slot).c_str());
+  prefs.end();
+  used[slot] = false;
+  memset(&users[slot], 0, sizeof(UserRecord));
+  return true;
+}
+
 size_t userCount() {
   size_t n = 0;
   for (size_t i = 0; i < MAX_USERS; i++) n += used[i];

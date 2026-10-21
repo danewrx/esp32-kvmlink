@@ -16,6 +16,8 @@ bool userCreate(const String &name, const String &password, Role role);
 bool userVerify(const String &name, const String &password, Role *role = nullptr);
 bool userSetPassword(const String &name, const String &password);
 
+bool userDelete(const String &name);
+
 size_t userCount();
 bool userNameAt(size_t index, String &name);
 

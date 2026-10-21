@@ -10,9 +10,6 @@
 #ifndef WIFI_PASS
 #define WIFI_PASS ""
 #endif
-#ifndef API_TOKEN
-#define API_TOKEN ""
-#endif
 
 // The setup network is open by default. Enable WPA2 with -DSETUP_AP_PASSWORD_ENABLED=1.
 #ifndef SETUP_AP_PASSWORD_ENABLED

@@ -1,15 +1,41 @@
 (() => {
-  const KEY = 'kvm-token';
+  const TOKEN_KEY = 'kvm-token';
+  const USER_KEY = 'kvm-user';
   const PROTECTED = ['/ui/actions', '/ui/log', '/ui/action/'];
+
   const login = document.getElementById('login');
-  const input = document.getElementById('token');
+  const loginError = document.getElementById('login-error');
+  const usernameInput = document.getElementById('username');
+  const passwordInput = document.getElementById('password');
+  const whoami = document.getElementById('whoami');
+  const whoamiName = document.getElementById('whoami-name');
+  const signout = document.getElementById('signout');
   const banner = document.getElementById('banner');
   const actions = document.getElementById('actions');
+  const log = document.getElementById('log');
   const result = document.getElementById('result');
 
-  const showLogin = () => {
+  const showLogin = (message) => {
     login.hidden = false;
-    input.focus();
+    whoami.hidden = true;
+    loginError.hidden = !message;
+    loginError.textContent = message || '';
+    actions.replaceChildren();
+    log.replaceChildren();
+    result.replaceChildren();
+    usernameInput.focus();
+  };
+
+  const showSignedIn = () => {
+    login.hidden = true;
+    loginError.hidden = true;
+    whoami.hidden = false;
+    whoamiName.textContent = sessionStorage.getItem(USER_KEY) || '';
+  };
+
+  const clearSession = () => {
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(USER_KEY);
   };
 
   const showBanner = (text) => {
@@ -19,7 +45,7 @@
 
   document.body.addEventListener('htmx:configRequest', (e) => {
     const path = e.detail.path;
-    const token = sessionStorage.getItem(KEY);
+    const token = sessionStorage.getItem(TOKEN_KEY);
 
     if (path.startsWith('/ui/action/') && actions.dataset.keyboard === 'off') {
       e.preventDefault();
@@ -34,14 +60,13 @@
       e.detail.headers['Authorization'] = 'Bearer ' + token;
     } else if (PROTECTED.some((p) => path.startsWith(p))) {
       e.preventDefault();
-      showLogin();
     }
   });
 
   document.body.addEventListener('htmx:responseError', (e) => {
     if (e.detail.xhr.status === 401) {
-      sessionStorage.removeItem(KEY);
-      showLogin();
+      clearSession();
+      showLogin('Your session has ended. Sign in again.');
     }
   });
 
@@ -63,13 +88,41 @@
     if (status && target.id === 'status') actions.dataset.keyboard = status.dataset.keyboard;
   });
 
-  login.addEventListener('submit', (e) => {
+  login.addEventListener('submit', async (e) => {
     e.preventDefault();
-    sessionStorage.setItem(KEY, input.value.trim());
-    input.value = '';
-    login.hidden = true;
-    htmx.trigger(document.body, 'tokenSet');
+    const body = new URLSearchParams({ username: usernameInput.value.trim(), password: passwordInput.value });
+    passwordInput.value = '';
+
+    try {
+      const response = await fetch('/api/login', { method: 'POST', body });
+      if (response.ok) {
+        const data = await response.json();
+        sessionStorage.setItem(TOKEN_KEY, data.token);
+        sessionStorage.setItem(USER_KEY, data.user);
+        showSignedIn();
+        htmx.trigger(document.body, 'tokenSet');
+      } else if (response.status === 429) {
+        const data = await response.json();
+        showLogin('Too many attempts. Try again in ' + data.retryAfter + ' seconds.');
+      } else {
+        showLogin('Invalid username or password.');
+      }
+    } catch (err) {
+      showLogin('Cannot reach the board.');
+    }
   });
 
-  if (!sessionStorage.getItem(KEY)) showLogin();
+  signout.addEventListener('click', async () => {
+    const token = sessionStorage.getItem(TOKEN_KEY);
+    clearSession();
+    showLogin();
+    try {
+      await fetch('/api/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+    } catch (err) {
+      // the local session is already gone; the board's copy expires on its own
+    }
+  });
+
+  if (sessionStorage.getItem(TOKEN_KEY)) showSignedIn();
+  else showLogin();
 })();

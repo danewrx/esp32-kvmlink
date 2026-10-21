@@ -4,7 +4,8 @@
 #include <WebServer.h>
 #include <WiFi.h>
 #include <uri/UriBraces.h>
-#include "config_store.h"
+#include "auth_api.h"
+#include "user_store.h"
 #include "action_log.h"
 #include "action_runner.h"
 #include "actions.h"
@@ -74,14 +75,15 @@ static void handleAction() {
   String id = server.pathArg(0);
   String client = server.client().remoteIP().toString();
 
-  if (!isAuthorised(server)) {
+  Principal who = authenticate(server);
+  if (!who.authenticated) {
     recordUnauthorised(client, startMs);
     sendJson(401, "{\"error\":\"unauthorised\"}");
     return;
   }
 
   const Action *action = nullptr;
-  int status = runRequestedAction(id, client, startMs, action);
+  int status = runRequestedAction(id, client, startMs, who, action);
 
   String body;
   if (status == 200) {
@@ -92,6 +94,8 @@ static void handleAction() {
     body = "{\"error\":\"unknown action ";
     appendJsonEscaped(body, id.c_str());
     body += "\"}";
+  } else if (status == 403) {
+    body = "{\"error\":\"forbidden\"}";
   } else {
     body = "{\"error\":\"keyboard not connected\"}";
   }
@@ -99,8 +103,9 @@ static void handleAction() {
 }
 
 static void handleLog() {
-  if (!isAuthorised(server)) {
-    sendJson(401, "{\"error\":\"unauthorised\"}");
+  int denied = authorise(server, SCOPE_LOG_READ);
+  if (denied) {
+    sendJson(denied, denied == 401 ? "{\"error\":\"unauthorised\"}" : "{\"error\":\"forbidden\"}");
     return;
   }
 
@@ -138,12 +143,9 @@ static void handleNotFound() {
 void apiSetup() {
   static const char *collected[] = {"Authorization"};
   server.collectHeaders(collected, 1);
-  if (configApiToken().isEmpty()) {
-    Serial.println("WARNING: no API token set, authenticated requests will be rejected");
-  } else if (configApiToken().startsWith("output-of")) {
-    Serial.println("WARNING: API_TOKEN is still the example placeholder");
-  }
+  if (userCount() == 0) Serial.println("WARNING: no admin account yet, nobody can sign in");
   webUiRegister(server);
+  authRegister(server);
   provisioningRegister(server);
   server.on("/health", HTTP_GET, handleHealth);
   server.on("/actions", HTTP_GET, handleActions);

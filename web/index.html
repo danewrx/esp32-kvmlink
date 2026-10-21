@@ -17,9 +17,16 @@
 
     <section id="status" hx-get="/ui/health" hx-trigger="load, every 10s"></section>
 
+    <p id="whoami" hidden>Signed in as <strong id="whoami-name"></strong> <button id="signout" type="button">Sign out</button></p>
+
     <form id="login" hidden>
-      <label>API token <input id="token" type="password" autocomplete="off" required></label>
-      <button type="submit">Unlock</button>
+      <h2>Sign in</h2>
+      <p id="login-error" class="err" role="alert" hidden></p>
+      <label for="username">Username</label>
+      <input id="username" autocomplete="username" autocapitalize="none" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Sign in</button>
     </form>
 
     <section>
