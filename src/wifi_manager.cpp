@@ -2,7 +2,7 @@
 
 #include <Arduino.h>
 #include <WiFi.h>
-#include "config.h"
+#include "config_store.h"
 
 static const uint32_t WIFI_BACKOFF_MIN_MS = 1000;
 static const uint32_t WIFI_BACKOFF_MAX_MS = 30000;
@@ -35,19 +35,35 @@ static void onWifiEvent(arduino_event_id_t event, arduino_event_info_t info) {
 }
 
 static void wifiBegin() {
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  WiFi.begin(configWifiSsid().c_str(), configWifiPass().c_str());
 }
 
 void wifiSetup() {
   WiFi.persistent(false);
-  WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(false);                   // backoff is handled in loop()
-  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);      // scan everything, then...
-  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);  // ...join the strongest AP
-  WiFi.setMinSecurity(WIFI_AUTH_WPA2_PSK);        // WPA2 or better (WPA3 if negotiated)
-  WiFi.onEvent(onWifiEvent);
+  WiFi.mode(WIFI_STA);  // brings up the TCP/IP stack
 
-  Serial.println("Connecting to " WIFI_SSID);
+  if (!configHasWifi()) {
+    Serial.println("No Wi-Fi network configured");
+    return;
+  }
+
+  wifiStartStation();
+}
+
+void wifiStartStation() {
+  static bool configured = false;
+  if (!configured) {
+    configured = true;
+    WiFi.setAutoReconnect(false);                   // backoff is handled in loop()
+    WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);      // scan everything, then...
+    WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);  // join the strongest AP
+    WiFi.setMinSecurity(WIFI_AUTH_WPA2_PSK);        // WPA2 or better (WPA3 if negotiated)
+    WiFi.onEvent(onWifiEvent);
+  }
+
+  if (WiFi.status() == WL_CONNECTED) return;
+
+  Serial.printf("Connecting to %s\n", configWifiSsid().c_str());
   wifiBegin();
 }
 

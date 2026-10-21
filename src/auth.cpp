@@ -1,6 +1,6 @@
 #include "auth.h"
 
-#include "config.h"
+#include "config_store.h"
 
 static bool constantTimeEquals(const String &given, const String &expected) {
   uint8_t diff = given.length() != expected.length();
@@ -12,6 +12,7 @@ static bool constantTimeEquals(const String &given, const String &expected) {
 }
 
 bool isAuthorised(WebServer &server) {
-  static const String expected = String("Bearer ") + API_TOKEN;
-  return constantTimeEquals(server.header("Authorization"), expected);
+  const String &token = configApiToken();
+  if (token.isEmpty()) return false;
+  return constantTimeEquals(server.header("Authorization"), String("Bearer ") + token);
 }

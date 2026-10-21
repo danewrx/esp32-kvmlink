@@ -4,12 +4,13 @@
 #include <WebServer.h>
 #include <WiFi.h>
 #include <uri/UriBraces.h>
-#include "config.h"
+#include "config_store.h"
 #include "action_log.h"
 #include "action_runner.h"
 #include "actions.h"
 #include "auth.h"
 #include "kvm_keyboard.h"
+#include "provisioning.h"
 #include "web_ui.h"
 
 #ifndef FW_VERSION
@@ -130,16 +131,20 @@ static void handleLog() {
 }
 
 static void handleNotFound() {
+  if (provisioningHandleNotFound(server)) return;
   sendJson(404, "{\"error\":\"not found\"}");
 }
 
 void apiSetup() {
   static const char *collected[] = {"Authorization"};
   server.collectHeaders(collected, 1);
-  if (String(API_TOKEN).startsWith("output-of")) {
+  if (configApiToken().isEmpty()) {
+    Serial.println("WARNING: no API token set, authenticated requests will be rejected");
+  } else if (configApiToken().startsWith("output-of")) {
     Serial.println("WARNING: API_TOKEN is still the example placeholder");
   }
   webUiRegister(server);
+  provisioningRegister(server);
   server.on("/health", HTTP_GET, handleHealth);
   server.on("/actions", HTTP_GET, handleActions);
   server.on(UriBraces("/action/{}"), HTTP_POST, handleAction);

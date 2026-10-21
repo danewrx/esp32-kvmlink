@@ -8,6 +8,7 @@
 #include "actions.h"
 #include "auth.h"
 #include "kvm_keyboard.h"
+#include "provisioning.h"
 
 #ifndef FW_VERSION
 #define FW_VERSION "dev"
@@ -42,6 +43,11 @@ static const size_t LOG_ROWS = 30;
 static WebServer *web = nullptr;
 
 static void serveAsset(const Asset &asset) {
+  if (strcmp(asset.path, "/") == 0 && provisioningActive()) {
+    web->sendHeader("Location", "/setup");
+    web->send(303);
+    return;
+  }
   web->sendHeader("Cache-Control", asset.cacheControl);
   web->sendHeader("X-Content-Type-Options", "nosniff");
   web->sendHeader("Referrer-Policy", "no-referrer");
