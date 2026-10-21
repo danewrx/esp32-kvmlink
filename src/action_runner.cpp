@@ -2,12 +2,19 @@
 
 #include "action_log.h"
 
-int runRequestedAction(const String &id, const String &client, uint32_t startMs, const Action *&action) {
+int runRequestedAction(const String &id, const String &client, uint32_t startMs, const Principal &who,
+                       const Action *&action) {
   action = findAction(id.c_str());
   if (!action) {
     Serial.printf("API %s: unknown action '%s'\n", client.c_str(), id.c_str());
     logAdd(client.c_str(), id.c_str(), 404, millis() - startMs);
     return 404;
+  }
+
+  if (!who.allows(scopeForAction(*action))) {
+    Serial.printf("API %s: %s forbidden for %s\n", client.c_str(), action->id, who.user.c_str());
+    logAdd(client.c_str(), action->id, 403, millis() - startMs);
+    return 403;
   }
 
   if (!runAction(*action)) {

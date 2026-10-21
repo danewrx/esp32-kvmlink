@@ -116,8 +116,9 @@ static void appendLastRun(String &html, const char *id) {
 }
 
 static void handleActionsFragment() {
-  if (!isAuthorised(*web)) {
-    web->send(401);
+  int denied = authorise(*web, 0);
+  if (denied) {
+    web->send(denied);
     return;
   }
 
@@ -161,14 +162,15 @@ static void handleActionRun() {
   String id = web->pathArg(0);
   String client = web->client().remoteIP().toString();
 
-  if (!isAuthorised(*web)) {
+  Principal who = authenticate(*web);
+  if (!who.authenticated) {
     recordUnauthorised(client, startMs);
     web->send(401);
     return;
   }
 
   const Action *action = nullptr;
-  int status = runRequestedAction(id, client, startMs, action);
+  int status = runRequestedAction(id, client, startMs, who, action);
 
   String html;
   if (status == 200) {
@@ -177,6 +179,8 @@ static void handleActionRun() {
     html += "</span>";
   } else if (status == 404) {
     html = "<span class=\"err\">Unknown action</span>";
+  } else if (status == 403) {
+    html = "<span class=\"err\">Your account is not allowed to do that</span>";
   } else {
     html = "<span class=\"err\">Keyboard not connected</span>";
   }
@@ -188,6 +192,7 @@ static const char *statusText(uint16_t status) {
   switch (status) {
     case 200: return "ok";
     case 401: return "unauthorised";
+    case 403: return "forbidden";
     case 404: return "unknown action";
     case 503: return "keyboard not connected";
     default:  return "error";
@@ -195,8 +200,9 @@ static const char *statusText(uint16_t status) {
 }
 
 static void handleLogFragment() {
-  if (!isAuthorised(*web)) {
-    web->send(401);
+  int denied = authorise(*web, SCOPE_LOG_READ, nullptr, false);
+  if (denied) {
+    web->send(denied);
     return;
   }
 

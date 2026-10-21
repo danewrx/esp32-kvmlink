@@ -6,11 +6,9 @@
 static const char *NAMESPACE = "kvm";
 static const size_t MAX_SSID = 32;
 static const size_t MAX_PASSWORD = 63;
-static const size_t MAX_TOKEN = 64;
 
 static String ssid;
 static String password;
-static String token;
 
 static String stored(Preferences &prefs, const char *key, const char *fallback) {
   String value = prefs.getString(key, "");
@@ -22,13 +20,11 @@ void configLoad() {
   prefs.begin(NAMESPACE, true);
   ssid = stored(prefs, "ssid", WIFI_SSID);
   password = stored(prefs, "pass", WIFI_PASS);
-  token = stored(prefs, "token", API_TOKEN);
   prefs.end();
 }
 
 const String &configWifiSsid() { return ssid; }
 const String &configWifiPass() { return password; }
-const String &configApiToken() { return token; }
 bool configHasWifi() { return ssid.length() > 0; }
 
 static bool save(const char *key, const String &value) {
@@ -44,13 +40,6 @@ bool configSetWifi(const String &newSsid, const String &newPassword) {
   if (!save("ssid", newSsid) || !save("pass", newPassword)) return false;
   ssid = newSsid;
   password = newPassword;
-  return true;
-}
-
-bool configSetApiToken(const String &newToken) {
-  if (!newToken.length() || newToken.length() > MAX_TOKEN) return false;
-  if (!save("token", newToken)) return false;
-  token = newToken;
   return true;
 }
 

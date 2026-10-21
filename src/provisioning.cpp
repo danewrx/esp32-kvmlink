@@ -9,6 +9,7 @@
 #include "config.h"
 #include "config_store.h"
 #include "html_escape.h"
+#include "user_store.h"
 #include "wifi_manager.h"
 
 static_assert(!SETUP_AP_PASSWORD_ENABLED || sizeof(SETUP_AP_PASSWORD) - 1 >= 8,
@@ -29,6 +30,8 @@ static State state = State::Idle;
 static String apIp;
 static String pendingSsid;
 static String pendingPassword;
+static String pendingUser;
+static String pendingAccountPassword;
 static String connectedIp;
 static String failReason;
 static volatile bool attemptGotIp = false;
@@ -86,6 +89,7 @@ static void sendPage(int status, const String &body, bool refresh = false) {
           "body{font-family:system-ui,sans-serif;max-width:28rem;margin:0 auto;padding:1rem;line-height:1.4}"
           "label{display:block;margin:.8rem 0 .2rem;font-weight:600}"
           "input,select,button{width:100%;box-sizing:border-box;padding:.6rem;font:inherit}"
+          "h2{font-size:1.1rem;margin:1.6rem 0 .2rem}p{margin:.4rem 0}"
           "button{margin-top:1rem;cursor:pointer}.err{color:#b00020}.ok{color:#1a7f37}.muted{opacity:.7}"
           "</style></head><body>";
   html += body;
@@ -145,6 +149,40 @@ static size_t renderNetworkOptions(String &html) {
   return count;
 }
 
+static void renderForm(int status, const String &error, const String &username) {
+  bool scanning = WiFi.scanComplete() == WIFI_SCAN_RUNNING;
+  String html = "<h1>KVM setup</h1>";
+  if (error.length()) {
+    html += "<p class=\"err\">";
+    appendHtmlEscaped(html, error.c_str());
+    html += "</p>";
+  }
+  html += "<form method=\"post\" action=\"/setup/save\">"
+          "<h2>Wi-Fi network</h2>"
+          "<p class=\"muted\">Choose the network this KVM should join. Only 2.4 GHz networks work.</p>"
+          "<label for=\"ssid\">Network</label><select id=\"ssid\" name=\"ssid\">";
+  if (scanning) html += "<option value=\"\">Scanning...</option>";
+  size_t networks = renderNetworkOptions(html);
+  html += "</select><label for=\"manual\">Or type a network name</label>"
+          "<input id=\"manual\" name=\"ssid_manual\" maxlength=\"32\" autocomplete=\"off\" autocapitalize=\"none\">"
+          "<label for=\"password\">Wi-Fi password</label>"
+          "<input id=\"password\" name=\"password\" type=\"password\" maxlength=\"63\" autocomplete=\"off\">"
+          "<h2>Admin account</h2>"
+          "<p class=\"muted\">You will sign in to the KVM with this.</p>"
+          "<label for=\"username\">Username</label>"
+          "<input id=\"username\" name=\"username\" maxlength=\"32\" autocomplete=\"username\" autocapitalize=\"none\" value=\"";
+  appendHtmlEscaped(html, username.c_str());
+  html += "\" required>"
+          "<label for=\"account_password\">Password</label>"
+          "<input id=\"account_password\" name=\"account_password\" type=\"password\" minlength=\"8\" maxlength=\"128\" autocomplete=\"new-password\" required>"
+          "<label for=\"account_confirm\">Confirm password</label>"
+          "<input id=\"account_confirm\" name=\"account_confirm\" type=\"password\" minlength=\"8\" maxlength=\"128\" autocomplete=\"new-password\" required>"
+          "<button type=\"submit\">Connect and create account</button></form>"
+          "<p><a href=\"/setup/rescan\">Scan again</a> <span class=\"muted\">(this can disconnect you for a few seconds)</span></p>";
+  if (!scanning && !networks) html += "<p class=\"muted\">No networks found. Scan again, or type the network name above.</p>";
+  sendPage(status, html, scanning && !error.length());
+}
+
 static void handleRoot() {
   if (!active) {
     portal->sendHeader("Location", "/");
@@ -156,27 +194,9 @@ static void handleRoot() {
     return;
   }
 
-  bool scanning = WiFi.scanComplete() == WIFI_SCAN_RUNNING;
-  String html = "<h1>KVM setup</h1>";
-  if (state == State::Failed) {
-    html += "<p class=\"err\">Could not join <strong>";
-    appendHtmlEscaped(html, pendingSsid.c_str());
-    html += "</strong>: ";
-    appendHtmlEscaped(html, failReason.c_str());
-    html += " Try again below.</p>";
-  }
-  html += "<p>Choose the Wi-Fi network this KVM should join. Only 2.4 GHz networks work.</p>"
-                "<form method=\"post\" action=\"/setup/save\"><label for=\"ssid\">Network</label><select id=\"ssid\" name=\"ssid\">";
-  if (scanning) html += "<option value=\"\">Scanning...</option>";
-  size_t networks = renderNetworkOptions(html);
-  html += "</select><label for=\"manual\">Or type a network name</label>"
-          "<input id=\"manual\" name=\"ssid_manual\" maxlength=\"32\" autocomplete=\"off\" autocapitalize=\"none\">"
-          "<label for=\"password\">Password</label>"
-          "<input id=\"password\" name=\"password\" type=\"password\" maxlength=\"63\" autocomplete=\"off\">"
-          "<button type=\"submit\">Connect</button></form>"
-          "<p><a href=\"/setup/rescan\">Scan again</a> <span class=\"muted\">(this can disconnect you for a few seconds)</span></p>";
-  if (!scanning && !networks) html += "<p class=\"muted\">No networks found. Scan again, or type the network name above.</p>";
-  sendPage(200, html, scanning);
+  String error;
+  if (state == State::Failed) error = "Could not join " + pendingSsid + ": " + failReason + " Try again below.";
+  renderForm(200, error, pendingUser.length() ? pendingUser : String("admin"));
 }
 
 static void handleRescan() {
@@ -204,8 +224,12 @@ static void handleSave() {
   bool typed = ssid.length() > 0;
   if (!typed) ssid = portal->arg("ssid");
   String password = portal->arg("password");
-  Serial.printf("Setup: form submitted, network \"%s\" (%s), password length %u\n", ssid.c_str(),
-                typed ? "typed" : "chosen from list", (unsigned)password.length());
+  String username = portal->arg("username");
+  username.trim();
+  String accountPassword = portal->arg("account_password");
+  String accountConfirm = portal->arg("account_confirm");
+  Serial.printf("Setup: form submitted, network \"%s\" (%s), Wi-Fi password length %u, account \"%s\"\n", ssid.c_str(),
+                typed ? "typed" : "chosen from list", (unsigned)password.length(), username.c_str());
   for (int i = 0; i < WiFi.scanComplete(); i++) {
     if (WiFi.SSID(i) != ssid) continue;
     Serial.printf("Setup:   candidate %s channel %d signal %d dBm security %d\n", WiFi.BSSIDstr(i).c_str(),
@@ -216,17 +240,20 @@ static void handleSave() {
   if (!ssid.length() || ssid.length() > 32) error = "Choose a network, or type its name (up to 32 characters).";
   else if (password.length() > 63) error = "The password is too long (up to 63 characters).";
   else if (password.length() && password.length() < 8) error = "A Wi-Fi password is at least 8 characters.";
+  else if (!userNameValid(username)) error = "The username must be 1 to 32 letters, numbers, dots, dashes or underscores.";
+  else if (!passwordValid(accountPassword)) error = "The account password must be 8 to 128 characters.";
+  else if (accountPassword != accountConfirm) error = "The two account passwords do not match.";
+  else if (accountPassword.equalsIgnoreCase(username)) error = "The account password must not be the same as the username.";
 
   if (error) {
-    String html = "<h1>KVM setup</h1><p class=\"err\">";
-    appendHtmlEscaped(html, error);
-    html += "</p><p><a href=\"/setup\">Back</a></p>";
-    sendPage(400, html);
+    renderForm(400, error, username);
     return;
   }
 
   pendingSsid = ssid;
   pendingPassword = password;
+  pendingUser = username;
+  pendingAccountPassword = accountPassword;
   failReason = "";
   attemptGotIp = false;
   attemptFailReason = 0;
@@ -262,7 +289,9 @@ static void handleStatus() {
               "<p><strong>http://";
       appendHtmlEscaped(html, connectedIp.c_str());
       if (HTTP_PORT != 80) html += ":" + String(HTTP_PORT);
-      html += "/</strong></p>"
+      html += "/</strong></p><p>Your admin account is <strong>";
+      appendHtmlEscaped(html, pendingUser.c_str());
+      html += "</strong>.</p>"
               "<p class=\"muted\">This setup network closes in a few seconds, and your phone should return to your own Wi-Fi.</p>";
       sendPage(200, html);
       if ((int32_t)(closeAt - (millis() + SUCCESS_GRACE_MS)) > 0) closeAt = millis() + SUCCESS_GRACE_MS;
@@ -351,19 +380,30 @@ void provisioningLoop() {
   if (state == State::Connecting) {
     if (attemptGotIp) {
       connectedIp = WiFi.localIP().toString();
-      if (configSetWifi(pendingSsid, pendingPassword)) {
-        state = State::Connected;
-        closeAt = millis() + SUCCESS_MAX_WAIT_MS;
-        Serial.printf("Setup: joined \"%s\" at %s\n", pendingSsid.c_str(), connectedIp.c_str());
-      } else {
+      userStoreReset();
+      bool accountSaved = userCreate(pendingUser, pendingAccountPassword, Role::Admin);
+      pendingAccountPassword = "";
+      if (!accountSaved) {
+        failReason = "the admin account could not be saved.";
+      } else if (!configSetWifi(pendingSsid, pendingPassword)) {
+        userStoreReset();
         failReason = "the settings could not be saved.";
+      }
+
+      if (failReason.length()) {
         state = State::Failed;
         WiFi.disconnect();
+      } else {
+        state = State::Connected;
+        closeAt = millis() + SUCCESS_MAX_WAIT_MS;
+        Serial.printf("Setup: joined \"%s\" at %s, admin account \"%s\" created\n", pendingSsid.c_str(),
+                      connectedIp.c_str(), pendingUser.c_str());
       }
     } else if (attemptFailReason || (int32_t)(millis() - connectDeadline) >= 0) {
       failReason = attemptFailReason ? failureText(attemptFailReason) : "no response in time.";
       Serial.printf("Setup: failed to join \"%s\" (%s reason %u)\n", pendingSsid.c_str(), failReason.c_str(),
                     (unsigned)attemptFailReason);
+      pendingAccountPassword = "";
       state = State::Failed;
       WiFi.disconnect();
     }

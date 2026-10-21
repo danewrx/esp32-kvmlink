@@ -17,9 +17,32 @@
 
     <section id="status" hx-get="/ui/health" hx-trigger="load, every 10s"></section>
 
+    <p id="whoami" hidden>Signed in as <strong id="whoami-name"></strong> <button id="signout" type="button">Sign out</button></p>
+
+    <details id="account" hidden>
+      <summary>Account</summary>
+      <form id="password-form">
+        <h2>Change password</h2>
+        <p id="password-message" role="status"></p>
+        <label for="current-password">Current password</label>
+        <input id="current-password" type="password" autocomplete="current-password" required>
+        <label for="new-password">New password</label>
+        <input id="new-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+        <label for="confirm-password">Confirm new password</label>
+        <input id="confirm-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+        <button type="submit">Change password</button>
+        <p class="muted">Your other signed-in sessions will be signed out.</p>
+      </form>
+    </details>
+
     <form id="login" hidden>
-      <label>API token <input id="token" type="password" autocomplete="off" required></label>
-      <button type="submit">Unlock</button>
+      <h2>Sign in</h2>
+      <p id="login-error" class="err" role="alert" hidden></p>
+      <label for="username">Username</label>
+      <input id="username" autocomplete="username" autocapitalize="none" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Sign in</button>
     </form>
 
     <section>

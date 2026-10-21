@@ -1,18 +1,30 @@
 #include "auth.h"
 
-#include "config_store.h"
+#include "session_store.h"
 
-static bool constantTimeEquals(const String &given, const String &expected) {
-  uint8_t diff = given.length() != expected.length();
-  for (size_t i = 0; i < expected.length(); i++) {
-    char g = i < given.length() ? given[i] : 0;
-    diff |= g ^ expected[i];
-  }
-  return diff == 0;
+static const char BEARER[] = "Bearer ";
+
+Principal authenticate(WebServer &server, bool refresh) {
+  Principal who;
+  String header = server.header("Authorization");
+  if (!header.startsWith(BEARER)) return who;
+
+  String token = header.substring(sizeof(BEARER) - 1);
+  String user;
+  Role role;
+  if (!sessionLookup(token, user, role, refresh)) return who;
+
+  who.authenticated = true;
+  who.admin = role == Role::Admin;
+  who.scopes = SCOPE_ALL;
+  who.user = user;
+  who.token = token;
+  return who;
 }
 
-bool isAuthorised(WebServer &server) {
-  const String &token = configApiToken();
-  if (token.isEmpty()) return false;
-  return constantTimeEquals(server.header("Authorization"), String("Bearer ") + token);
+int authorise(WebServer &server, uint32_t scope, Principal *out, bool refresh) {
+  Principal who = authenticate(server, refresh);
+  if (out) *out = who;
+  if (!who.authenticated) return 401;
+  return who.allows(scope) ? 0 : 403;
 }
