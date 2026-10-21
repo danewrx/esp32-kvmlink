@@ -19,6 +19,22 @@
 
     <p id="whoami" hidden>Signed in as <strong id="whoami-name"></strong> <button id="signout" type="button">Sign out</button></p>
 
+    <details id="account" hidden>
+      <summary>Account</summary>
+      <form id="password-form">
+        <h2>Change password</h2>
+        <p id="password-message" role="status"></p>
+        <label for="current-password">Current password</label>
+        <input id="current-password" type="password" autocomplete="current-password" required>
+        <label for="new-password">New password</label>
+        <input id="new-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+        <label for="confirm-password">Confirm new password</label>
+        <input id="confirm-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+        <button type="submit">Change password</button>
+        <p class="muted">Your other signed-in sessions will be signed out.</p>
+      </form>
+    </details>
+
     <form id="login" hidden>
       <h2>Sign in</h2>
       <p id="login-error" class="err" role="alert" hidden></p>

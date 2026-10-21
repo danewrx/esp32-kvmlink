@@ -64,6 +64,58 @@ static void handleLogout() {
   web->send(204);
 }
 
+static void handlePassword() {
+  const uint32_t startMs = millis();
+  String client = web->client().remoteIP().toString();
+
+  Principal who = authenticate(*web);
+  if (!who.authenticated) {
+    sendJson(401, "{\"error\":\"unauthorised\"}");
+    return;
+  }
+
+  uint32_t wait = loginRetryAfter(clientIp());
+  if (wait) {
+    web->sendHeader("Retry-After", String(wait));
+    sendJson(429, "{\"error\":\"too many attempts\",\"retryAfter\":" + String(wait) + "}");
+    return;
+  }
+
+  String current = web->arg("current_password");
+  String next = web->arg("new_password");
+  if (current.isEmpty() || current.length() > 256 || next.isEmpty() || next.length() > 256) {
+    sendJson(400, "{\"error\":\"current and new password are required\"}");
+    return;
+  }
+
+  if (!userVerify(who.user, current)) {
+    loginFailed(clientIp());
+    Serial.printf("API %s: %s gave the wrong current password\n", client.c_str(), who.user.c_str());
+    logAdd(client.c_str(), "password", 400, millis() - startMs);
+    sendJson(400, "{\"error\":\"the current password is incorrect\"}");
+    return;
+  }
+  loginSucceeded(clientIp());
+
+  const char *problem = nullptr;
+  if (!passwordValid(next)) problem = "the new password must be 8 to 128 characters";
+  else if (next == current) problem = "the new password must be different from the current one";
+  else if (next.equalsIgnoreCase(who.user)) problem = "the new password must not be the same as the username";
+  if (problem) {
+    sendJson(400, String("{\"error\":\"") + problem + "\"}");
+    return;
+  }
+
+  if (!userSetPassword(who.user, next)) {
+    sendJson(500, "{\"error\":\"the password could not be saved\"}");
+    return;
+  }
+  sessionDestroyUserExcept(who.user, who.token);
+  Serial.printf("API %s: %s changed their password\n", client.c_str(), who.user.c_str());
+  logAdd(client.c_str(), "password", 200, millis() - startMs);
+  sendJson(200, "{\"ok\":true}");
+}
+
 static void handleSession() {
   Principal who = authenticate(*web);
   if (!who.authenticated) {
@@ -86,4 +138,5 @@ void authRegister(WebServer &server) {
   server.on("/api/login", HTTP_POST, handleLogin);
   server.on("/api/logout", HTTP_POST, handleLogout);
   server.on("/api/session", HTTP_GET, handleSession);
+  server.on("/api/password", HTTP_POST, handlePassword);
 }

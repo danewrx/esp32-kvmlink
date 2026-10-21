@@ -9,6 +9,9 @@
   const passwordInput = document.getElementById('password');
   const whoami = document.getElementById('whoami');
   const whoamiName = document.getElementById('whoami-name');
+  const account = document.getElementById('account');
+  const passwordForm = document.getElementById('password-form');
+  const passwordMessage = document.getElementById('password-message');
   const signout = document.getElementById('signout');
   const banner = document.getElementById('banner');
   const actions = document.getElementById('actions');
@@ -18,6 +21,10 @@
   const showLogin = (message) => {
     login.hidden = false;
     whoami.hidden = true;
+    account.hidden = true;
+    account.open = false;
+    passwordForm.reset();
+    passwordMessage.textContent = '';
     loginError.hidden = !message;
     loginError.textContent = message || '';
     actions.replaceChildren();
@@ -30,6 +37,7 @@
     login.hidden = true;
     loginError.hidden = true;
     whoami.hidden = false;
+    account.hidden = false;
     whoamiName.textContent = sessionStorage.getItem(USER_KEY) || '';
   };
 
@@ -109,6 +117,45 @@
       }
     } catch (err) {
       showLogin('Cannot reach the board.');
+    }
+  });
+
+  const say = (text, ok) => {
+    passwordMessage.textContent = text;
+    passwordMessage.className = ok ? 'ok' : 'err';
+  };
+
+  passwordForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const current = document.getElementById('current-password').value;
+    const next = document.getElementById('new-password').value;
+    const confirm = document.getElementById('confirm-password').value;
+    if (next !== confirm) {
+      say('The two new passwords do not match.', false);
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/password', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + sessionStorage.getItem(TOKEN_KEY) },
+        body: new URLSearchParams({ current_password: current, new_password: next }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok) {
+        passwordForm.reset();
+        say('Password changed. Your other sessions were signed out.', true);
+      } else if (response.status === 401) {
+        clearSession();
+        showLogin('Your session has ended. Sign in again.');
+      } else if (response.status === 429) {
+        say('Too many attempts. Try again in ' + data.retryAfter + ' seconds.', false);
+      } else {
+        const text = data.error || 'The password could not be changed.';
+        say(text.charAt(0).toUpperCase() + text.slice(1) + '.', false);
+      }
+    } catch (err) {
+      say('Cannot reach the board.', false);
     }
   });
 

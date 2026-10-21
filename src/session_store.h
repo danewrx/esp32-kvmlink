@@ -18,3 +18,4 @@ String sessionCreate(const String &user, Role role);
 bool sessionLookup(const String &token, String &user, Role &role, bool refresh = true);
 bool sessionDestroy(const String &token);
 void sessionDestroyUser(const String &user);
+void sessionDestroyUserExcept(const String &user, const String &keepToken);

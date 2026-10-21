@@ -82,6 +82,13 @@ bool sessionDestroy(const String &token) {
   return true;
 }
 
+void sessionDestroyUserExcept(const String &user, const String &keepToken) {
+  Session *keep = find(keepToken);
+  for (Session &s : sessions) {
+    if (s.used && &s != keep && user == s.user) s.used = false;
+  }
+}
+
 void sessionDestroyUser(const String &user) {
   for (Session &s : sessions) {
     if (s.used && user == s.user) s.used = false;
