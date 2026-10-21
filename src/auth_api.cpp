@@ -40,7 +40,10 @@ static void handleLogin() {
   if (!userVerify(username, password, &role)) {
     loginFailed(clientIp());
     Serial.printf("API %s: failed sign-in\\n", client.c_str());
-    logAdd(client.c_str(), "login", 401, millis() - startMs);
+    String tried = username;
+    tried.toLowerCase();
+    if (userNameValid(tried)) logAdd(client.c_str(), "login", 401, millis() - startMs, tried.c_str(), LogWho::Attempt);
+    else logAdd(client.c_str(), "login", 401, millis() - startMs);
     sendJson(401, "{\"error\":\"invalid username or password\"}");
     return;
   }
@@ -49,7 +52,7 @@ static void handleLogin() {
   username.toLowerCase();
   String token = sessionCreate(username, role);
   Serial.printf("API %s: %s signed in\\n", client.c_str(), username.c_str());
-  logAdd(client.c_str(), "login", 200, millis() - startMs);
+  logAdd(client.c_str(), "login", 200, millis() - startMs, username.c_str(), LogWho::User);
   sendJson(200, "{\"token\":\"" + token + "\",\"user\":\"" + username + "\",\"role\":\"admin\",\"expiresIn\":" +
                     String((unsigned long)(SESSION_IDLE_MS / 1000)) + "}");
 }
@@ -94,7 +97,7 @@ static void handlePassword() {
   if (!userVerify(who.user, current)) {
     loginFailed(clientIp());
     Serial.printf("API %s: %s gave the wrong current password\n", client.c_str(), who.user.c_str());
-    logAdd(client.c_str(), "password", 400, millis() - startMs);
+    logAdd(client.c_str(), "password", 400, millis() - startMs, who.user.c_str(), LogWho::User);
     sendJson(400, "{\"error\":\"the current password is incorrect\"}");
     return;
   }
@@ -115,7 +118,7 @@ static void handlePassword() {
   }
   sessionDestroyUserExcept(who.user, who.token);
   Serial.printf("API %s: %s changed their password\n", client.c_str(), who.user.c_str());
-  logAdd(client.c_str(), "password", 200, millis() - startMs);
+  logAdd(client.c_str(), "password", 200, millis() - startMs, who.user.c_str(), LogWho::User);
   sendJson(200, "{\"ok\":true}");
 }
 

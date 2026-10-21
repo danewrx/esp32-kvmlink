@@ -221,7 +221,7 @@ static void handleCreate() {
 
   String client = web->client().remoteIP().toString();
   Serial.printf("API %s: %s created key \"%s\" (%s)\n", client.c_str(), who.user.c_str(), info.name, info.id);
-  logAdd(client.c_str(), "key:create", 201, millis() - startMs);
+  logAdd(client.c_str(), "key:create", 201, millis() - startMs, who.user.c_str(), LogWho::User);
 
   String html = "<div class=\"new-key\" role=\"status\"><p><strong>Copy your new key now. It will not be shown again.</strong></p>"
                 "<div class=\"key-row\"><input id=\"new-key-value\" type=\"text\" readonly aria-label=\"New API key\" value=\"";
@@ -246,7 +246,7 @@ static void handleRevoke() {
 
   String client = web->client().remoteIP().toString();
   Serial.printf("API %s: %s revoked key %s\n", client.c_str(), who.user.c_str(), id.c_str());
-  logAdd(client.c_str(), "key:revoke", 200, millis() - startMs);
+  logAdd(client.c_str(), "key:revoke", 200, millis() - startMs, who.user.c_str(), LogWho::User);
   sendMessage(200, "ok", "Key revoked.", "keysChanged");
 }
 

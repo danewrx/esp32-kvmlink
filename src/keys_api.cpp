@@ -127,7 +127,7 @@ static void handleCreate() {
 
   Serial.printf("API %s: %s created key \"%s\" (%s)\n", web->client().remoteIP().toString().c_str(), who.user.c_str(),
                 info.name, info.id);
-  logAdd(web->client().remoteIP().toString().c_str(), "key:create", 201, millis() - startMs);
+  logAdd(web->client().remoteIP().toString().c_str(), "key:create", 201, millis() - startMs, who.user.c_str(), LogWho::User);
 
   String body = "{\"key\":\"" + key + "\",\"info\":";
   appendKeyJson(body, info);
@@ -146,7 +146,7 @@ static void handleRevoke() {
     return;
   }
   Serial.printf("API %s: %s revoked key %s\n", web->client().remoteIP().toString().c_str(), who.user.c_str(), id.c_str());
-  logAdd(web->client().remoteIP().toString().c_str(), "key:revoke", 200, millis() - startMs);
+  logAdd(web->client().remoteIP().toString().c_str(), "key:revoke", 200, millis() - startMs, who.user.c_str(), LogWho::User);
   web->sendHeader("Cache-Control", "no-store");
   web->send(204);
 }

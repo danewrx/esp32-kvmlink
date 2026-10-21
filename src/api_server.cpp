@@ -115,6 +115,10 @@ static void handleLog() {
     appendJsonEscaped(body, e.client);
     body += "\",\"action\":\"";
     appendJsonEscaped(body, e.action);
+    body += "\",\"who\":\"";
+    appendJsonEscaped(body, e.who);
+    body += "\",\"whoType\":\"";
+    body += e.whoKind == LogWho::User ? "user" : e.whoKind == LogWho::Key ? "key" : e.whoKind == LogWho::Attempt ? "attempt" : "none";
     body += "\",\"status\":" + String(e.status);
     body += ",\"ms\":" + String(e.durationMs) + "}";
   }
