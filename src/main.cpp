@@ -4,6 +4,7 @@
 #include "kvm_keyboard.h"
 #include "net_services.h"
 #include "provisioning.h"
+#include "user_store.h"
 #include "watchdog.h"
 #include "wifi_manager.h"
 
@@ -12,6 +13,7 @@ void setup() {
   delay(1500);
   logResetReason();
   configLoad();
+  userStoreLoad();
   keyboardSetup();
   netServicesSetup();
   wifiSetup();
