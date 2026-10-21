@@ -1,0 +1,14 @@
+name: Main
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  sonarqube:
+    name: SonarQube
+    uses: ./.github/workflows/sonarqube.yml
+    secrets: inherit
