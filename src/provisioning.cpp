@@ -27,6 +27,8 @@ enum class State { Idle, Connecting, Connected, Failed };
 static WebServer *portal = nullptr;
 static DNSServer dns;
 static bool active = false;
+static bool accountOnly = false;
+static uint32_t openedAt = 0;
 static State state = State::Idle;
 static String apIp;
 static String pendingSsid;
@@ -150,6 +152,14 @@ static size_t renderNetworkOptions(String &html) {
   return count;
 }
 
+static const char *accountError(const String &username, const String &password, const String &confirm) {
+  if (!userNameValid(username)) return "The username must be 1 to 32 letters, numbers, dots, dashes or underscores.";
+  if (!passwordValid(password)) return "The account password must be 8 to 128 characters.";
+  if (password != confirm) return "The two account passwords do not match.";
+  if (password.equalsIgnoreCase(username)) return "The account password must not be the same as the username.";
+  return nullptr;
+}
+
 static void renderForm(int status, const String &error, const String &username) {
   bool scanning = WiFi.scanComplete() == WIFI_SCAN_RUNNING;
   String html = "<h1>KVM setup</h1>";
@@ -158,17 +168,22 @@ static void renderForm(int status, const String &error, const String &username) 
     appendHtmlEscaped(html, error.c_str());
     html += "</p>";
   }
-  html += "<form method=\"post\" action=\"/setup/save\">"
-          "<h2>Wi-Fi network</h2>"
-          "<p class=\"muted\">Choose the network this KVM should join. Only 2.4 GHz networks work.</p>"
-          "<label for=\"ssid\">Network</label><select id=\"ssid\" name=\"ssid\">";
-  if (scanning) html += "<option value=\"\">Scanning...</option>";
-  size_t networks = renderNetworkOptions(html);
-  html += "</select><label for=\"manual\">Or type a network name</label>"
-          "<input id=\"manual\" name=\"ssid_manual\" maxlength=\"32\" autocomplete=\"off\" autocapitalize=\"none\">"
-          "<label for=\"password\">Wi-Fi password</label>"
-          "<input id=\"password\" name=\"password\" type=\"password\" maxlength=\"63\" autocomplete=\"off\">"
-          "<h2>Admin account</h2>"
+  html += "<form method=\"post\" action=\"/setup/save\">";
+  size_t networks = 0;
+  if (accountOnly) {
+    html += "<p>This KVM has no admin account yet. Create one to finish setting it up.</p>";
+  } else {
+    html += "<h2>Wi-Fi network</h2>"
+            "<p class=\"muted\">Choose the network this KVM should join. Only 2.4 GHz networks work.</p>"
+            "<label for=\"ssid\">Network</label><select id=\"ssid\" name=\"ssid\">";
+    if (scanning) html += "<option value=\"\">Scanning...</option>";
+    networks = renderNetworkOptions(html);
+    html += "</select><label for=\"manual\">Or type a network name</label>"
+            "<input id=\"manual\" name=\"ssid_manual\" maxlength=\"32\" autocomplete=\"off\" autocapitalize=\"none\">"
+            "<label for=\"password\">Wi-Fi password</label>"
+            "<input id=\"password\" name=\"password\" type=\"password\" maxlength=\"63\" autocomplete=\"off\">";
+  }
+  html += "<h2>Admin account</h2>"
           "<p class=\"muted\">You will sign in to the KVM with this.</p>"
           "<label for=\"username\">Username</label>"
           "<input id=\"username\" name=\"username\" maxlength=\"32\" autocomplete=\"username\" autocapitalize=\"none\" value=\"";
@@ -177,10 +192,11 @@ static void renderForm(int status, const String &error, const String &username) 
           "<label for=\"account_password\">Password</label>"
           "<input id=\"account_password\" name=\"account_password\" type=\"password\" minlength=\"8\" maxlength=\"128\" autocomplete=\"new-password\" required>"
           "<label for=\"account_confirm\">Confirm password</label>"
-          "<input id=\"account_confirm\" name=\"account_confirm\" type=\"password\" minlength=\"8\" maxlength=\"128\" autocomplete=\"new-password\" required>"
-          "<button type=\"submit\">Connect and create account</button></form>"
-          "<p><a href=\"/setup/rescan\">Scan again</a> <span class=\"muted\">(this can disconnect you for a few seconds)</span></p>";
-  if (!scanning && !networks) html += "<p class=\"muted\">No networks found. Scan again, or type the network name above.</p>";
+          "<input id=\"account_confirm\" name=\"account_confirm\" type=\"password\" minlength=\"8\" maxlength=\"128\" autocomplete=\"new-password\" required>";
+  html += accountOnly ? "<button type=\"submit\">Create account</button></form>"
+                      : "<button type=\"submit\">Connect and create account</button></form>"
+                        "<p><a href=\"/setup/rescan\">Scan again</a> <span class=\"muted\">(this can disconnect you for a few seconds)</span></p>";
+  if (!accountOnly && !scanning && !networks) html += "<p class=\"muted\">No networks found. Scan again, or type the network name above.</p>";
   sendPage(status, html, scanning && !error.length());
 }
 
@@ -210,6 +226,35 @@ static void handleRescan() {
   redirect("/setup");
 }
 
+static void handleClaim() {
+  String username = portal->arg("username");
+  username.trim();
+  String accountPassword = portal->arg("account_password");
+  String accountConfirm = portal->arg("account_confirm");
+  Serial.printf("Setup: account form submitted for \"%s\"\n", username.c_str());
+
+  const char *error = accountError(username, accountPassword, accountConfirm);
+  if (error) {
+    renderForm(400, error, username);
+    return;
+  }
+
+  userStoreReset();
+  apiKeyStoreReset();
+  if (!userCreate(username, accountPassword, Role::Admin)) {
+    renderForm(500, "The admin account could not be saved.", username);
+    return;
+  }
+
+  pendingUser = username;
+  pendingUser.toLowerCase();
+  connectedIp = WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : String();
+  state = State::Connected;
+  closeAt = millis() + SUCCESS_MAX_WAIT_MS;
+  Serial.printf("Setup: admin account \"%s\" created\n", username.c_str());
+  redirect("/setup/status");
+}
+
 static void handleSave() {
   if (!active) {
     portal->sendHeader("Location", "/");
@@ -218,6 +263,10 @@ static void handleSave() {
   }
   if (state == State::Connecting || state == State::Connected) {
     redirect("/setup/status");
+    return;
+  }
+  if (accountOnly) {
+    handleClaim();
     return;
   }
 
@@ -241,10 +290,7 @@ static void handleSave() {
   if (!ssid.length() || ssid.length() > 32) error = "Choose a network, or type its name (up to 32 characters).";
   else if (password.length() > 63) error = "The password is too long (up to 63 characters).";
   else if (password.length() && password.length() < 8) error = "A Wi-Fi password is at least 8 characters.";
-  else if (!userNameValid(username)) error = "The username must be 1 to 32 letters, numbers, dots, dashes or underscores.";
-  else if (!passwordValid(accountPassword)) error = "The account password must be 8 to 128 characters.";
-  else if (accountPassword != accountConfirm) error = "The two account passwords do not match.";
-  else if (accountPassword.equalsIgnoreCase(username)) error = "The account password must not be the same as the username.";
+  else error = accountError(username, accountPassword, accountConfirm);
 
   if (error) {
     renderForm(400, error, username);
@@ -254,6 +300,7 @@ static void handleSave() {
   pendingSsid = ssid;
   pendingPassword = password;
   pendingUser = username;
+  pendingUser.toLowerCase();
   pendingAccountPassword = accountPassword;
   failReason = "";
   attemptGotIp = false;
@@ -284,6 +331,23 @@ static void handleStatus() {
       sendPage(200, html, true);
       return;
     case State::Connected:
+      if (accountOnly) {
+        html += "<p class=\"ok\">Your admin account <strong>";
+        appendHtmlEscaped(html, pendingUser.c_str());
+        html += "</strong> is ready.</p>";
+        if (connectedIp.length()) {
+          html += "<p>Open <strong>http://";
+          appendHtmlEscaped(html, connectedIp.c_str());
+          if (HTTP_PORT != 80) html += ":" + String(HTTP_PORT);
+          html += "/</strong> and sign in.</p>";
+        } else {
+          html += "<p>Open your KVM's address and sign in.</p>";
+        }
+        html += "<p class=\"muted\">This setup network closes in a few seconds.</p>";
+        sendPage(200, html);
+        if ((int32_t)(closeAt - (millis() + SUCCESS_GRACE_MS)) > 0) closeAt = millis() + SUCCESS_GRACE_MS;
+        return;
+      }
       html += "<p class=\"ok\">Connected to <strong>";
       appendHtmlEscaped(html, pendingSsid.c_str());
       html += "</strong>.</p><p>Join your own Wi-Fi again, then open:</p>"
@@ -347,7 +411,8 @@ void provisioningRegister(WebServer &server) {
 }
 
 void provisioningSetup() {
-  if (configHasWifi()) return;
+  accountOnly = configHasWifi();
+  if (accountOnly && userCount() > 0) return;
 
   WiFi.mode(WIFI_AP_STA);
   WiFi.setAutoReconnect(false);
@@ -358,7 +423,8 @@ void provisioningSetup() {
   apIp = WiFi.softAPIP().toString();
 
   dns.start(DNS_PORT, "*", WiFi.softAPIP());
-  startScan();
+  if (!accountOnly) startScan();
+  openedAt = millis();
 
   active = true;
   Serial.printf("Setup network \"%s\" (%s) at %s\n", name.c_str(), secured ? "password protected" : "open", apIp.c_str());
@@ -370,13 +436,20 @@ static void closeSetupNetwork() {
   WiFi.mode(WIFI_STA);
   active = false;
   Serial.println("Setup network closed");
-  wifiStartStation();
+  if (configHasWifi()) wifiStartStation();
 }
 
 void provisioningLoop() {
   if (!active) return;
 
   dns.processNextRequest();
+
+  bool idle = state == State::Idle || state == State::Failed;
+  if (idle && WiFi.softAPgetStationNum() == 0 && (uint32_t)(millis() - openedAt) >= SETUP_WINDOW_MS) {
+    Serial.println("Setup window ended; restart the board to open it again");
+    closeSetupNetwork();
+    return;
+  }
 
   if (state == State::Connecting) {
     if (attemptGotIp) {

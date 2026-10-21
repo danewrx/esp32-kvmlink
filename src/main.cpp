@@ -5,6 +5,7 @@
 #include "kvm_keyboard.h"
 #include "net_services.h"
 #include "provisioning.h"
+#include "recovery_button.h"
 #include "user_store.h"
 #include "watchdog.h"
 #include "wifi_manager.h"
@@ -21,6 +22,7 @@ void setup() {
   wifiSetup();
   provisioningSetup();
   apiSetup();
+  recoveryButtonSetup();
   watchdogSetup();
 }
 
@@ -29,4 +31,5 @@ void loop() {
   provisioningLoop();
   netServicesLoop();
   apiLoop();
+  recoveryButtonLoop();
 }

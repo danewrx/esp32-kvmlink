@@ -15,6 +15,10 @@
 #ifndef SETUP_AP_PASSWORD_ENABLED
 #define SETUP_AP_PASSWORD_ENABLED 0
 #endif
+// The setup network closes after this long if nobody is using it. Restart the board to open it again.
+#ifndef SETUP_WINDOW_MS
+#define SETUP_WINDOW_MS (15UL * 60UL * 1000UL)
+#endif
 #ifndef SETUP_AP_PASSWORD
 #define SETUP_AP_PASSWORD "kvm-setup"
 #endif
