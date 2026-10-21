@@ -7,6 +7,7 @@
 #include "auth_api.h"
 #include "json_util.h"
 #include "keys_api.h"
+#include "keys_ui.h"
 #include "user_store.h"
 #include "action_log.h"
 #include "action_runner.h"
@@ -133,6 +134,7 @@ void apiSetup() {
   webUiRegister(server);
   authRegister(server);
   keysRegister(server);
+  keysUiRegister(server);
   provisioningRegister(server);
   server.on("/health", HTTP_GET, handleHealth);
   server.on("/actions", HTTP_GET, handleActions);

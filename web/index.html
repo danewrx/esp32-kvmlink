@@ -35,6 +35,14 @@
       </form>
     </details>
 
+    <details id="keys-panel" hidden>
+      <summary>API keys</summary>
+      <p class="muted">Keys let scripts and other tools run actions without your password. Each key only gets the scopes you choose.</p>
+      <div id="keys-result" role="status"></div>
+      <div id="keys-list" hx-get="/ui/keys/list" hx-trigger="load, tokenSet from:body, keysChanged from:body, toggle from:#keys-panel"></div>
+      <div id="keys-form" hx-get="/ui/keys/form" hx-trigger="load, tokenSet from:body"></div>
+    </details>
+
     <form id="login" hidden>
       <h2>Sign in</h2>
       <p id="login-error" class="err" role="alert" hidden></p>

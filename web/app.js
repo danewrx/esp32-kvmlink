@@ -1,7 +1,7 @@
 (() => {
   const TOKEN_KEY = 'kvm-token';
   const USER_KEY = 'kvm-user';
-  const PROTECTED = ['/ui/actions', '/ui/log', '/ui/action/'];
+  const PROTECTED = ['/ui/actions', '/ui/log', '/ui/action/', '/ui/keys'];
 
   const login = document.getElementById('login');
   const loginError = document.getElementById('login-error');
@@ -12,6 +12,7 @@
   const account = document.getElementById('account');
   const passwordForm = document.getElementById('password-form');
   const passwordMessage = document.getElementById('password-message');
+  const keysPanel = document.getElementById('keys-panel');
   const signout = document.getElementById('signout');
   const banner = document.getElementById('banner');
   const actions = document.getElementById('actions');
@@ -23,6 +24,9 @@
     whoami.hidden = true;
     account.hidden = true;
     account.open = false;
+    keysPanel.hidden = true;
+    keysPanel.open = false;
+    keysPanel.querySelectorAll('#keys-result, #keys-list, #keys-form').forEach((el) => el.replaceChildren());
     passwordForm.reset();
     passwordMessage.textContent = '';
     loginError.hidden = !message;
@@ -38,6 +42,7 @@
     loginError.hidden = true;
     whoami.hidden = false;
     account.hidden = false;
+    keysPanel.hidden = false;
     whoamiName.textContent = sessionStorage.getItem(USER_KEY) || '';
   };
 
@@ -89,7 +94,8 @@
     const target = e.detail.target;
     target.querySelectorAll('time[data-epoch]').forEach((t) => {
       const date = new Date(Number(t.dataset.epoch) * 1000);
-      t.textContent = t.dataset.fmt === 'time' ? date.toLocaleTimeString() : date.toLocaleString();
+      const format = { time: 'toLocaleTimeString', date: 'toLocaleDateString' }[t.dataset.fmt] || 'toLocaleString';
+      t.textContent = date[format]();
     });
 
     const status = target.querySelector('[data-keyboard]');
@@ -156,6 +162,67 @@
       }
     } catch (err) {
       say('Cannot reach the board.', false);
+    }
+  });
+
+  const children = (group) => keysPanel.querySelectorAll('input[data-parent="' + group + '"]');
+
+  const syncScopes = () => {
+    const parents = keysPanel.querySelectorAll('.scope-parent');
+    let all = true;
+    let some = false;
+    parents.forEach((parent) => {
+      const boxes = [...children(parent.dataset.group)];
+      const checked = boxes.filter((b) => b.checked).length;
+      parent.checked = checked === boxes.length;
+      parent.indeterminate = checked > 0 && checked < boxes.length;
+      all = all && parent.checked;
+      some = some || checked > 0;
+    });
+    const top = keysPanel.querySelector('#scope-all');
+    if (top) {
+      top.checked = all;
+      top.indeterminate = some && !all;
+    }
+  };
+
+  keysPanel.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.id === 'scope-all') {
+      keysPanel.querySelectorAll('input[data-parent]').forEach((b) => { b.checked = t.checked; });
+      syncScopes();
+    } else if (t.classList.contains('scope-parent')) {
+      children(t.dataset.group).forEach((b) => { b.checked = t.checked; });
+      syncScopes();
+    } else if (t.dataset.parent) {
+      syncScopes();
+    } else if (t.id === 'key-expiry') {
+      keysPanel.querySelector('#key-custom-days').hidden = t.value !== 'custom';
+      keysPanel.querySelector('#key-never-warning').hidden = t.value !== 'never';
+    }
+  });
+
+  keysPanel.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-copy]');
+    if (!button) return;
+    const input = document.getElementById(button.dataset.copy);
+    input.select();
+    let copied = false;
+    try {
+      copied = document.execCommand('copy');
+    } catch (err) {
+      copied = false;
+    }
+    button.textContent = copied ? 'Copied' : 'Press Ctrl+C';
+  });
+
+  document.body.addEventListener('keyCreated', () => {
+    const form = keysPanel.querySelector('#key-form');
+    if (form) {
+      form.reset();
+      syncScopes();
+      keysPanel.querySelector('#key-custom-days').hidden = true;
+      keysPanel.querySelector('#key-never-warning').hidden = true;
     }
   });
 
