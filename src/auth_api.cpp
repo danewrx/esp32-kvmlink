@@ -2,6 +2,7 @@
 
 #include "action_log.h"
 #include "auth.h"
+#include "json_util.h"
 #include "login_limiter.h"
 #include "session_store.h"
 #include "user_store.h"
@@ -39,7 +40,10 @@ static void handleLogin() {
   if (!userVerify(username, password, &role)) {
     loginFailed(clientIp());
     Serial.printf("API %s: failed sign-in\\n", client.c_str());
-    logAdd(client.c_str(), "login", 401, millis() - startMs);
+    String tried = username;
+    tried.toLowerCase();
+    if (userNameValid(tried)) logAdd(client.c_str(), "login", 401, millis() - startMs, tried.c_str(), LogWho::Attempt);
+    else logAdd(client.c_str(), "login", 401, millis() - startMs);
     sendJson(401, "{\"error\":\"invalid username or password\"}");
     return;
   }
@@ -48,15 +52,16 @@ static void handleLogin() {
   username.toLowerCase();
   String token = sessionCreate(username, role);
   Serial.printf("API %s: %s signed in\\n", client.c_str(), username.c_str());
-  logAdd(client.c_str(), "login", 200, millis() - startMs);
+  logAdd(client.c_str(), "login", 200, millis() - startMs, username.c_str(), LogWho::User);
   sendJson(200, "{\"token\":\"" + token + "\",\"user\":\"" + username + "\",\"role\":\"admin\",\"expiresIn\":" +
                     String((unsigned long)(SESSION_IDLE_MS / 1000)) + "}");
 }
 
 static void handleLogout() {
-  Principal who = authenticate(*web);
-  if (!who.authenticated) {
-    sendJson(401, "{\"error\":\"unauthorised\"}");
+  Principal who;
+  int denied = authoriseSession(*web, &who);
+  if (denied) {
+    sendJson(denied, denied == 401 ? "{\"error\":\"unauthorised\"}" : "{\"error\":\"forbidden\"}");
     return;
   }
   sessionDestroy(who.token);
@@ -68,9 +73,10 @@ static void handlePassword() {
   const uint32_t startMs = millis();
   String client = web->client().remoteIP().toString();
 
-  Principal who = authenticate(*web);
-  if (!who.authenticated) {
-    sendJson(401, "{\"error\":\"unauthorised\"}");
+  Principal who;
+  int denied = authoriseSession(*web, &who);
+  if (denied) {
+    sendJson(denied, denied == 401 ? "{\"error\":\"unauthorised\"}" : "{\"error\":\"forbidden\"}");
     return;
   }
 
@@ -91,7 +97,7 @@ static void handlePassword() {
   if (!userVerify(who.user, current)) {
     loginFailed(clientIp());
     Serial.printf("API %s: %s gave the wrong current password\n", client.c_str(), who.user.c_str());
-    logAdd(client.c_str(), "password", 400, millis() - startMs);
+    logAdd(client.c_str(), "password", 400, millis() - startMs, who.user.c_str(), LogWho::User);
     sendJson(400, "{\"error\":\"the current password is incorrect\"}");
     return;
   }
@@ -112,7 +118,7 @@ static void handlePassword() {
   }
   sessionDestroyUserExcept(who.user, who.token);
   Serial.printf("API %s: %s changed their password\n", client.c_str(), who.user.c_str());
-  logAdd(client.c_str(), "password", 200, millis() - startMs);
+  logAdd(client.c_str(), "password", 200, millis() - startMs, who.user.c_str(), LogWho::User);
   sendJson(200, "{\"ok\":true}");
 }
 
@@ -124,13 +130,18 @@ static void handleSession() {
   }
 
   String scopes;
-  for (uint32_t bit = 1; bit <= SCOPE_LOG_READ; bit <<= 1) {
-    if (!who.allows(bit)) continue;
-    if (scopes.length()) scopes += ',';
-    scopes += "\"" + String(scopeName(bit)) + "\"";
-  }
-  sendJson(200, "{\"user\":\"" + who.user + "\",\"role\":\"" + (who.admin ? "admin" : "user") +
-                    "\",\"admin\":" + (who.admin ? "true" : "false") + ",\"scopes\":[" + scopes + "]}");
+  appendScopeNamesJson(scopes, who.scopes);
+  String body = "{\"type\":\"";
+  body += who.viaKey ? "key" : "session";
+  body += "\",\"user\":\"";
+  appendJsonEscaped(body, who.user.c_str());
+  body += "\",\"role\":\"";
+  body += who.admin ? "admin" : "user";
+  body += "\",\"admin\":";
+  body += who.admin ? "true" : "false";
+  if (who.viaKey) body += ",\"keyId\":\"" + who.keyId + "\"";
+  body += ",\"scopes\":[" + scopes + "]}";
+  sendJson(200, body);
 }
 
 void authRegister(WebServer &server) {

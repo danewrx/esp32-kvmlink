@@ -5,6 +5,9 @@
 #include <WiFi.h>
 #include <uri/UriBraces.h>
 #include "auth_api.h"
+#include "json_util.h"
+#include "keys_api.h"
+#include "keys_ui.h"
 #include "user_store.h"
 #include "action_log.h"
 #include "action_runner.h"
@@ -21,22 +24,6 @@
 static WebServer server(HTTP_PORT);
 
 // Non-ASCII bytes pass through untouched so UTF-8 labels stay UTF-8.
-static void appendJsonEscaped(String &out, const char *s) {
-  for (; *s; s++) {
-    char c = *s;
-    if (c == '"' || c == '\\') {
-      out += '\\';
-      out += c;
-    } else if ((uint8_t)c < 0x20) {
-      char buf[7];
-      snprintf(buf, sizeof(buf), "\\u%04x", (unsigned)c);
-      out += buf;
-    } else {
-      out += c;
-    }
-  }
-}
-
 static void sendJson(int status, const String &body) {
   server.send(status, "application/json; charset=utf-8", body);
 }
@@ -128,6 +115,10 @@ static void handleLog() {
     appendJsonEscaped(body, e.client);
     body += "\",\"action\":\"";
     appendJsonEscaped(body, e.action);
+    body += "\",\"who\":\"";
+    appendJsonEscaped(body, e.who);
+    body += "\",\"whoType\":\"";
+    body += e.whoKind == LogWho::User ? "user" : e.whoKind == LogWho::Key ? "key" : e.whoKind == LogWho::Attempt ? "attempt" : "none";
     body += "\",\"status\":" + String(e.status);
     body += ",\"ms\":" + String(e.durationMs) + "}";
   }
@@ -146,6 +137,8 @@ void apiSetup() {
   if (userCount() == 0) Serial.println("WARNING: no admin account yet, nobody can sign in");
   webUiRegister(server);
   authRegister(server);
+  keysRegister(server);
+  keysUiRegister(server);
   provisioningRegister(server);
   server.on("/health", HTTP_GET, handleHealth);
   server.on("/actions", HTTP_GET, handleActions);

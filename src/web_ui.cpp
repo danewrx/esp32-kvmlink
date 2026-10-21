@@ -211,7 +211,7 @@ static void handleLogFragment() {
     return;
   }
 
-  String html = "<table><thead><tr><th>Time</th><th>Client</th><th>Action</th><th>Result</th><th>Took</th></tr></thead><tbody>";
+  String html = "<table><thead><tr><th>Time</th><th>Client</th><th>Who</th><th>Action</th><th>Result</th><th>Took</th></tr></thead><tbody>";
   LogEntry e;
   for (size_t i = 0; i < LOG_ROWS && logGet(i, e); i++) {
     html += "<tr class=\"s" + String(e.status) + "\"><td>";
@@ -226,6 +226,10 @@ static void handleLogFragment() {
     }
     html += "</td><td>";
     appendHtml(html, e.client);
+    html += "</td><td>";
+    if (e.whoKind == LogWho::Key) html += "key: ";
+    else if (e.whoKind == LogWho::Attempt) html += "<span class=\"muted\">tried:</span> ";
+    if (e.whoKind == LogWho::None || !e.who[0]) html += "-"; else appendHtml(html, e.who);
     html += "</td><td>";
     if (e.action[0]) appendHtml(html, e.action); else html += "-";
     html += "</td><td>" + String(e.status) + " ";
