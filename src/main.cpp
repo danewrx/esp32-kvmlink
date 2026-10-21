@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include "api_server.h"
+#include "api_key_store.h"
 #include "config_store.h"
 #include "kvm_keyboard.h"
 #include "net_services.h"
@@ -14,6 +15,7 @@ void setup() {
   logResetReason();
   configLoad();
   userStoreLoad();
+  apiKeyStoreLoad();
   keyboardSetup();
   netServicesSetup();
   wifiSetup();

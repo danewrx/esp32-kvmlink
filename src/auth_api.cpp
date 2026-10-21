@@ -2,6 +2,7 @@
 
 #include "action_log.h"
 #include "auth.h"
+#include "json_util.h"
 #include "login_limiter.h"
 #include "session_store.h"
 #include "user_store.h"
@@ -54,9 +55,10 @@ static void handleLogin() {
 }
 
 static void handleLogout() {
-  Principal who = authenticate(*web);
-  if (!who.authenticated) {
-    sendJson(401, "{\"error\":\"unauthorised\"}");
+  Principal who;
+  int denied = authoriseSession(*web, &who);
+  if (denied) {
+    sendJson(denied, denied == 401 ? "{\"error\":\"unauthorised\"}" : "{\"error\":\"forbidden\"}");
     return;
   }
   sessionDestroy(who.token);
@@ -68,9 +70,10 @@ static void handlePassword() {
   const uint32_t startMs = millis();
   String client = web->client().remoteIP().toString();
 
-  Principal who = authenticate(*web);
-  if (!who.authenticated) {
-    sendJson(401, "{\"error\":\"unauthorised\"}");
+  Principal who;
+  int denied = authoriseSession(*web, &who);
+  if (denied) {
+    sendJson(denied, denied == 401 ? "{\"error\":\"unauthorised\"}" : "{\"error\":\"forbidden\"}");
     return;
   }
 
@@ -124,13 +127,18 @@ static void handleSession() {
   }
 
   String scopes;
-  for (uint32_t bit = 1; bit <= SCOPE_LOG_READ; bit <<= 1) {
-    if (!who.allows(bit)) continue;
-    if (scopes.length()) scopes += ',';
-    scopes += "\"" + String(scopeName(bit)) + "\"";
-  }
-  sendJson(200, "{\"user\":\"" + who.user + "\",\"role\":\"" + (who.admin ? "admin" : "user") +
-                    "\",\"admin\":" + (who.admin ? "true" : "false") + ",\"scopes\":[" + scopes + "]}");
+  appendScopeNamesJson(scopes, who.scopes);
+  String body = "{\"type\":\"";
+  body += who.viaKey ? "key" : "session";
+  body += "\",\"user\":\"";
+  appendJsonEscaped(body, who.user.c_str());
+  body += "\",\"role\":\"";
+  body += who.admin ? "admin" : "user";
+  body += "\",\"admin\":";
+  body += who.admin ? "true" : "false";
+  if (who.viaKey) body += ",\"keyId\":\"" + who.keyId + "\"";
+  body += ",\"scopes\":[" + scopes + "]}";
+  sendJson(200, body);
 }
 
 void authRegister(WebServer &server) {

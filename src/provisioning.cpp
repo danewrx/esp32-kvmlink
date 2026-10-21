@@ -8,6 +8,7 @@
 #include "api_server.h"
 #include "config.h"
 #include "config_store.h"
+#include "api_key_store.h"
 #include "html_escape.h"
 #include "user_store.h"
 #include "wifi_manager.h"
@@ -381,6 +382,7 @@ void provisioningLoop() {
     if (attemptGotIp) {
       connectedIp = WiFi.localIP().toString();
       userStoreReset();
+      apiKeyStoreReset();
       bool accountSaved = userCreate(pendingUser, pendingAccountPassword, Role::Admin);
       pendingAccountPassword = "";
       if (!accountSaved) {
