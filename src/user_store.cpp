@@ -151,7 +151,7 @@ bool userNameAt(size_t index, String &name) {
 void userStoreReset() {
   Preferences prefs;
   if (prefs.begin(NAMESPACE, false)) {
-    for (size_t i = 0; i < MAX_USERS; i++) prefs.remove(slotKey(i).c_str());
+    prefs.clear();
     prefs.end();
   }
   memset(used, 0, sizeof(used));
