@@ -132,8 +132,8 @@ static void handleNotFound() {
 }
 
 void apiSetup() {
-  static const char *collected[] = {"Authorization"};
-  server.collectHeaders(collected, 1);
+  static const char *collected[] = {"Authorization", "HX-Request"};
+  server.collectHeaders(collected, 2);
   if (userCount() == 0) Serial.println("WARNING: no admin account yet, nobody can sign in");
   webUiRegister(server);
   authRegister(server);

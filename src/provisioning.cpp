@@ -16,6 +16,9 @@
 static_assert(!SETUP_AP_PASSWORD_ENABLED || sizeof(SETUP_AP_PASSWORD) - 1 >= 8,
               "SETUP_AP_PASSWORD must be at least 8 characters (WPA2)");
 
+extern "C" const uint8_t _binary_web_setup_html_start[];
+extern "C" const uint8_t _binary_web_setup_html_end[];
+
 static const uint16_t DNS_PORT = 53;
 static const uint32_t CONNECT_TIMEOUT_MS = 20000;
 static const uint32_t SUCCESS_GRACE_MS = 5000;
@@ -84,24 +87,28 @@ static String apName() {
   return name;
 }
 
-static void sendPage(int status, const String &body, bool refresh = false) {
-  String html = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
-                "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">";
-  if (refresh) html += "<meta http-equiv=\"refresh\" content=\"3\">";
-  html += "<title>KVM setup</title><style>"
-          "body{font-family:system-ui,sans-serif;max-width:28rem;margin:0 auto;padding:1rem;line-height:1.4}"
-          "label{display:block;margin:.8rem 0 .2rem;font-weight:600}"
-          "input,select,button{width:100%;box-sizing:border-box;padding:.6rem;font:inherit}"
-          "h2{font-size:1.1rem;margin:1.6rem 0 .2rem}p{margin:.4rem 0}"
-          "button{margin-top:1rem;cursor:pointer}.err{color:#b00020}.ok{color:#1a7f37}.muted{opacity:.7}"
-          "</style></head><body>";
-  html += body;
-  html += "</body></html>";
+static bool isHtmxRequest() {
+  return portal->hasHeader("HX-Request");
+}
 
+// htmx requests get the bare fragment; a plain browser request (first visit, or a
+// browser without JavaScript) gets the same fragment inside the full page.
+static void sendPage(int status, const String &body, bool refresh = false) {
   portal->sendHeader("Cache-Control", "no-store");
   portal->sendHeader("X-Content-Type-Options", "nosniff");
+  if (isHtmxRequest()) {
+    portal->send(status, "text/html; charset=utf-8", body);
+    return;
+  }
+
+  String html(reinterpret_cast<const char *>(_binary_web_setup_html_start),
+              _binary_web_setup_html_end - _binary_web_setup_html_start);
+  html.replace("<!--refresh-->", refresh ? "<noscript><meta http-equiv=\"refresh\" content=\"3\"></noscript>" : "");
+  html.replace("<!--content-->", body);
+
   portal->sendHeader("Content-Security-Policy",
-                    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'");
+                     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+                     "base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
   portal->send(status, "text/html; charset=utf-8", html);
 }
 
@@ -152,6 +159,19 @@ static size_t renderNetworkOptions(String &html) {
   return count;
 }
 
+static size_t renderNetworks(String &html) {
+  bool scanning = WiFi.scanComplete() == WIFI_SCAN_RUNNING;
+  html += scanning ? "<div id=\"networks\" hx-get=\"/setup/networks\" hx-trigger=\"load delay:2s\" hx-swap=\"outerHTML\">"
+                   : "<div id=\"networks\">";
+  html += "<select id=\"ssid\" name=\"ssid\">";
+  if (scanning) html += "<option value=\"\">Scanning...</option>";
+  size_t networks = renderNetworkOptions(html);
+  html += "</select>";
+  if (!scanning && !networks) html += "<p class=\"muted\">No networks found. Scan again, or type the network name below.</p>";
+  html += "</div>";
+  return networks;
+}
+
 static const char *accountError(const String &username, const String &password, const String &confirm) {
   if (!userNameValid(username)) return "The username must be 1 to 32 letters, numbers, dots, dashes or underscores.";
   if (!passwordValid(password)) return "The account password must be 8 to 128 characters.";
@@ -161,24 +181,21 @@ static const char *accountError(const String &username, const String &password, 
 }
 
 static void renderForm(int status, const String &error, const String &username) {
-  bool scanning = WiFi.scanComplete() == WIFI_SCAN_RUNNING;
   String html = "<h1>KVM setup</h1>";
   if (error.length()) {
     html += "<p class=\"err\">";
     appendHtmlEscaped(html, error.c_str());
     html += "</p>";
   }
-  html += "<form method=\"post\" action=\"/setup/save\">";
-  size_t networks = 0;
+  html += "<form method=\"post\" action=\"/setup/save\" hx-post=\"/setup/save\" hx-target=\"#setup\" hx-swap=\"innerHTML\">";
   if (accountOnly) {
     html += "<p>This KVM has no admin account yet. Create one to finish setting it up.</p>";
   } else {
     html += "<h2>Wi-Fi network</h2>"
             "<p class=\"muted\">Choose the network this KVM should join. Only 2.4 GHz networks work.</p>"
-            "<label for=\"ssid\">Network</label><select id=\"ssid\" name=\"ssid\">";
-    if (scanning) html += "<option value=\"\">Scanning...</option>";
-    networks = renderNetworkOptions(html);
-    html += "</select><label for=\"manual\">Or type a network name</label>"
+            "<label for=\"ssid\">Network</label>";
+    renderNetworks(html);
+    html += "<label for=\"manual\">Or type a network name</label>"
             "<input id=\"manual\" name=\"ssid_manual\" maxlength=\"32\" autocomplete=\"off\" autocapitalize=\"none\">"
             "<label for=\"password\">Wi-Fi password</label>"
             "<input id=\"password\" name=\"password\" type=\"password\" maxlength=\"63\" autocomplete=\"off\">";
@@ -195,9 +212,9 @@ static void renderForm(int status, const String &error, const String &username) 
           "<input id=\"account_confirm\" name=\"account_confirm\" type=\"password\" minlength=\"8\" maxlength=\"128\" autocomplete=\"new-password\" required>";
   html += accountOnly ? "<button type=\"submit\">Create account</button></form>"
                       : "<button type=\"submit\">Connect and create account</button></form>"
-                        "<p><a href=\"/setup/rescan\">Scan again</a> <span class=\"muted\">(this can disconnect you for a few seconds)</span></p>";
-  if (!accountOnly && !scanning && !networks) html += "<p class=\"muted\">No networks found. Scan again, or type the network name above.</p>";
-  sendPage(status, html, scanning && !error.length());
+                        "<p><a href=\"/setup/rescan\" hx-get=\"/setup/rescan\" hx-target=\"#networks\" hx-swap=\"outerHTML\">Scan again</a> "
+                        "<span class=\"muted\">(this can disconnect you for a few seconds)</span></p>";
+  sendPage(status, html);
 }
 
 static void handleRoot() {
@@ -223,7 +240,23 @@ static void handleRescan() {
     return;
   }
   startScan();
-  redirect("/setup");
+  if (!isHtmxRequest()) {
+    redirect("/setup");
+    return;
+  }
+  String html;
+  renderNetworks(html);
+  sendPage(200, html);
+}
+
+static void handleNetworks() {
+  if (!active || !isHtmxRequest()) {
+    redirect("/setup");
+    return;
+  }
+  String html;
+  renderNetworks(html);
+  sendPage(200, html);
 }
 
 static void handleClaim() {
@@ -325,9 +358,10 @@ static void handleStatus() {
       redirect("/setup");
       return;
     case State::Connecting:
-      html += "<p>Connecting to <strong>";
+      html = "<div hx-get=\"/setup/status\" hx-trigger=\"every 2s\" hx-swap=\"outerHTML\"><h1>KVM setup</h1>"
+             "<p>Connecting to <strong>";
       appendHtmlEscaped(html, pendingSsid.c_str());
-      html += "</strong>...</p><p class=\"muted\">If this page stops updating, reconnect to this setup network and reload.</p>";
+      html += "</strong>...</p><p class=\"muted\">If this page stops updating, reconnect to this setup network and reload.</p></div>";
       sendPage(200, html, true);
       return;
     case State::Connected:
@@ -366,7 +400,7 @@ static void handleStatus() {
       appendHtmlEscaped(html, pendingSsid.c_str());
       html += "</strong>: ";
       appendHtmlEscaped(html, failReason.c_str());
-      html += "</p><p><a href=\"/setup/retry\">Try again</a></p>";
+      html += "</p><p><a href=\"/setup/retry\" hx-get=\"/setup/retry\" hx-target=\"#setup\" hx-swap=\"innerHTML\">Try again</a></p>";
       sendPage(200, html);
       return;
   }
@@ -398,6 +432,7 @@ void provisioningRegister(WebServer &server) {
   portal = &server;
   server.on("/setup", HTTP_GET, handleRoot);
   server.on("/setup/rescan", HTTP_GET, handleRescan);
+  server.on("/setup/networks", HTTP_GET, handleNetworks);
   server.on("/setup/save", HTTP_POST, handleSave);
   server.on("/setup/status", HTTP_GET, handleStatus);
   server.on("/setup/retry", HTTP_GET, handleRetry);
