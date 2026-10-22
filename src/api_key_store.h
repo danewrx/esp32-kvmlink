@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include "validation.h"
 
 static const size_t MAX_API_KEYS = 16;
 static const uint32_t MAX_KEY_EXPIRY_DAYS = 3650;
@@ -22,8 +23,6 @@ struct ApiKeyInfo {
 enum class KeyCreate { Ok, Invalid, Full, ClockNotSet, SaveFailed };
 
 void apiKeyStoreLoad();
-
-bool apiKeyNameValid(const String &name);
 
 // On success `keyOut` holds the full key (kvm_<id>_<secret>)
 KeyCreate apiKeyCreate(const String &name, const String &owner, uint32_t scopes, uint32_t expiresInDays,

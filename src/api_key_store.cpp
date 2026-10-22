@@ -6,15 +6,13 @@
 #include "scopes.h"
 
 static const char *NAMESPACE = "kvm_keys";
-static const size_t MAX_NAME_CHARS = 32;
-static const size_t MAX_NAME_BYTES = 64;
 static const size_t ID_HEX = 8;
 static const size_t SECRET_BYTES = 32;
 static const char PREFIX[] = "kvm_";
 
 struct KeyRecord {
   char id[ID_HEX + 1];
-  char name[MAX_NAME_BYTES + 1];
+  char name[KEY_NAME_MAX_BYTES + 1];
   char owner[33];
   uint8_t hash[SHA256_LEN];
   uint32_t scopes;
@@ -69,31 +67,6 @@ static int findById(const char *id) {
     if (used[i] && strcmp(records[i].id, id) == 0) return i;
   }
   return -1;
-}
-
-bool apiKeyNameValid(const String &name) {
-  const size_t length = name.length();
-  if (length == 0 || length > MAX_NAME_BYTES) return false;
-
-  size_t chars = 0;
-  for (size_t i = 0; i < length;) {
-    uint8_t c = name[i];
-    size_t extra;
-    if (c < 0x80) extra = 0;
-    else if (c >= 0xC2 && c <= 0xDF) extra = 1;
-    else if ((c & 0xF0) == 0xE0) extra = 2;
-    else if (c >= 0xF0 && c <= 0xF4) extra = 3;
-    else return false;
-
-    if (i + extra >= length) return false;
-    if (extra == 0 && (c < 0x20 || c == 0x7F)) return false;
-    for (size_t j = 1; j <= extra; j++) {
-      if (((uint8_t)name[i + j] & 0xC0) != 0x80) return false;
-    }
-    i += extra + 1;
-    chars++;
-  }
-  return chars <= MAX_NAME_CHARS;
 }
 
 KeyCreate apiKeyCreate(const String &name, const String &owner, uint32_t scopes, uint32_t expiresInDays,

@@ -4,14 +4,11 @@
 #include "crypto_util.h"
 
 static const char *NAMESPACE = "kvm_auth";
-static const size_t MAX_NAME = 32;
-static const size_t MIN_PASSWORD = 8;
-static const size_t MAX_PASSWORD = 128;
 static const size_t SALT_LEN = 16;
 static const uint32_t ITERATIONS = 5000;
 
 struct UserRecord {
-  char name[MAX_NAME + 1];
+  char name[USER_NAME_MAX + 1];
   uint8_t role;
   uint32_t iterations;
   uint8_t salt[SALT_LEN];
@@ -25,20 +22,6 @@ static String lower(const String &s) {
   String out = s;
   out.toLowerCase();
   return out;
-}
-
-bool userNameValid(const String &name) {
-  if (name.isEmpty() || name.length() > MAX_NAME) return false;
-  for (size_t i = 0; i < name.length(); i++) {
-    char c = name[i];
-    bool ok = isalnum((unsigned char)c) || c == '.' || c == '_' || c == '-';
-    if (!ok) return false;
-  }
-  return true;
-}
-
-bool passwordValid(const String &password) {
-  return password.length() >= MIN_PASSWORD && password.length() <= MAX_PASSWORD;
 }
 
 static String slotKey(size_t index) {

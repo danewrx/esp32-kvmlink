@@ -1,14 +1,13 @@
 #pragma once
 
 #include <Arduino.h>
+#include "validation.h"
 
 enum class Role : uint8_t { Admin = 1 };
 
 static const size_t MAX_USERS = 8;
 
 // Names are stored lowercase, so lookups are case-insensitive.
-bool userNameValid(const String &name);
-bool passwordValid(const String &password);
 
 void userStoreLoad();
 

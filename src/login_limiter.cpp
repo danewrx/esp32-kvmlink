@@ -10,6 +10,7 @@ struct Tracked {
   uint32_t ip;
   uint8_t failures;
   uint8_t lockLevel;
+  bool locked;
   uint32_t lockedUntil;
   uint32_t lastActivity;
 };
@@ -45,12 +46,17 @@ uint32_t loginRetryAfter(uint32_t ip) {
   uint32_t wait = 0;
 
   Tracked *c = find(ip, now, false);
-  if (c) wait = secondsLeft(now, c->lockedUntil);
+  if (c && c->locked) {
+    wait = secondsLeft(now, c->lockedUntil);
+    if (!wait) c->locked = false;
+  }
 
   if (recentCount == LOGIN_GLOBAL_MAX) {
-    uint32_t oldest = recentFailures[recentNext];
-    uint32_t global = secondsLeft(now, oldest + LOGIN_GLOBAL_WINDOW_S * 1000UL);
-    if (global > wait) wait = global;
+    uint32_t age = now - recentFailures[recentNext];
+    if (age < LOGIN_GLOBAL_WINDOW_S * 1000UL) {
+      uint32_t global = secondsLeft(now, now + (LOGIN_GLOBAL_WINDOW_S * 1000UL - age));
+      if (global > wait) wait = global;
+    }
   }
   return wait;
 }
@@ -68,6 +74,7 @@ void loginFailed(uint32_t ip) {
     uint32_t lock = LOGIN_LOCK_BASE_S;
     for (uint8_t i = 0; i < c->lockLevel && lock < LOGIN_LOCK_MAX_S; i++) lock *= 2;
     if (lock > LOGIN_LOCK_MAX_S) lock = LOGIN_LOCK_MAX_S;
+    c->locked = true;
     c->lockedUntil = now + lock * 1000UL;
     if (c->lockLevel < 255) c->lockLevel++;
     c->failures = 0;
