@@ -7,6 +7,7 @@
 #include "net/provisioning.h"
 #include "device/recovery_button.h"
 #include "auth/user_store.h"
+#include "core/board.h"
 #include "core/watchdog.h"
 #include "net/wifi_manager.h"
 
@@ -14,6 +15,7 @@ void setup() {
   Serial.begin(115200);
   delay(1500);
   logResetReason();
+  Serial.printf("Board: %s\n", BOARD_NAME);
   configLoad();
   userStoreLoad();
   apiKeyStoreLoad();
