@@ -9,25 +9,15 @@
 #include "config.h"
 #include "config_store.h"
 #include "api_key_store.h"
-#include "html_escape.h"
-#include "html_template.h"
+#include "json_util.h"
 #include "user_store.h"
 #include "wifi_manager.h"
 
 static_assert(!SETUP_AP_PASSWORD_ENABLED || sizeof(SETUP_AP_PASSWORD) - 1 >= 8,
               "SETUP_AP_PASSWORD must be at least 8 characters (WPA2)");
 
-#define EMBEDDED(name) \
-  extern "C" const uint8_t _binary_web_##name##_start[]; \
-  extern "C" const uint8_t _binary_web_##name##_end[]
-
-EMBEDDED(setup_page_html);
-EMBEDDED(setup_form_html);
-EMBEDDED(setup_networks_html);
-EMBEDDED(setup_option_html);
-EMBEDDED(setup_status_html);
-
-#define RENDER(name, ...) renderTemplate(_binary_web_##name##_start, _binary_web_##name##_end, __VA_ARGS__)
+extern "C" const uint8_t _binary_web_setup_html_start[];
+extern "C" const uint8_t _binary_web_setup_html_end[];
 
 static const uint16_t DNS_PORT = 53;
 static const uint32_t CONNECT_TIMEOUT_MS = 20000;
@@ -97,32 +87,29 @@ static String apName() {
   return name;
 }
 
-static bool isHtmxRequest() {
-  return portal->hasHeader("HX-Request");
-}
-
-// htmx requests get the bare fragment; a plain browser request (first visit, or a
-// browser without JavaScript) gets the same fragment inside the full page.
-static void sendPage(int status, const String &body, bool refresh = false) {
-  portal->sendHeader("Cache-Control", "no-store");
-  portal->sendHeader("X-Content-Type-Options", "nosniff");
-  if (isHtmxRequest()) {
-    portal->send(status, "text/html; charset=utf-8", body);
-    return;
-  }
-
-  String html = RENDER(setup_page_html, {{"refresh", refresh ? "1" : ""}, {"content", body}});
-
-  portal->sendHeader("Content-Security-Policy",
-                     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
-                     "base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
-  portal->send(status, "text/html; charset=utf-8", html);
-}
-
 static void redirect(const String &location) {
   portal->sendHeader("Location", location);
   portal->sendHeader("Cache-Control", "no-store");
   portal->send(303);
+}
+
+static void sendJson(int status, const String &body) {
+  portal->sendHeader("Cache-Control", "no-store");
+  portal->sendHeader("X-Content-Type-Options", "nosniff");
+  portal->send(status, "application/json; charset=utf-8", body);
+}
+
+static void sendError(int status, const char *message) {
+  String body = "{\"error\":\"";
+  appendJsonEscaped(body, message);
+  body += "\"}";
+  sendJson(status, body);
+}
+
+static bool requireActive() {
+  if (active) return true;
+  sendError(404, "setup is closed");
+  return false;
 }
 
 static void startScan() {
@@ -130,7 +117,7 @@ static void startScan() {
   WiFi.scanNetworks(true);
 }
 
-static size_t renderNetworkOptions(String &html) {
+static void appendNetworksJson(String &out) {
   int found = WiFi.scanComplete();
   int order[MAX_NETWORKS];
   size_t count = 0;
@@ -155,21 +142,12 @@ static size_t renderNetworkOptions(String &html) {
   }
 
   for (size_t i = 0; i < count; i++) {
-    html += RENDER(setup_option_html, {{"name", WiFi.SSID(order[i])},
-                                       {"open", WiFi.encryptionType(order[i]) == WIFI_AUTH_OPEN ? "1" : ""},
-                                       {"rssi", String(WiFi.RSSI(order[i]))}});
+    if (i) out += ',';
+    out += "{\"ssid\":\"";
+    appendJsonEscaped(out, WiFi.SSID(order[i]).c_str());
+    out += "\",\"rssi\":" + String(WiFi.RSSI(order[i]));
+    out += WiFi.encryptionType(order[i]) == WIFI_AUTH_OPEN ? ",\"open\":true}" : ",\"open\":false}";
   }
-  return count;
-}
-
-static size_t renderNetworks(String &html) {
-  bool scanning = WiFi.scanComplete() == WIFI_SCAN_RUNNING;
-  String options;
-  size_t networks = renderNetworkOptions(options);
-  html += RENDER(setup_networks_html, {{"scanning", scanning ? "1" : ""},
-                                       {"empty", !scanning && !networks ? "1" : ""},
-                                       {"options", options}});
-  return networks;
 }
 
 static const char *accountError(const String &username, const String &password, const String &confirm) {
@@ -180,55 +158,63 @@ static const char *accountError(const String &username, const String &password, 
   return nullptr;
 }
 
-static void renderForm(int status, const String &error, const String &username) {
-  String networks;
-  if (!accountOnly) renderNetworks(networks);
-  sendPage(status, RENDER(setup_form_html, {{"error", error},
-                                            {"claim", accountOnly ? "1" : ""},
-                                            {"networks", networks},
-                                            {"username", username}}));
+static String addressText() {
+  String address = connectedIp;
+  if (HTTP_PORT != 80) address += ":" + String(HTTP_PORT);
+  return address;
 }
 
-static void handleRoot() {
+static const char *stateName() {
+  switch (state) {
+    case State::Connecting: return "connecting";
+    case State::Connected:  return "connected";
+    case State::Failed:     return "failed";
+    default:                return "idle";
+  }
+}
+
+static void handlePage() {
   if (!active) {
-    portal->sendHeader("Location", "/");
-    portal->send(303);
+    redirect("/");
     return;
   }
-  if (state == State::Connecting || state == State::Connected) {
-    redirect("/setup/status");
-    return;
-  }
-
-  String error;
-  if (state == State::Failed) error = "Could not join " + pendingSsid + ": " + failReason + " Try again below.";
-  renderForm(200, error, pendingUser.length() ? pendingUser : String("admin"));
+  portal->sendHeader("Cache-Control", "no-store");
+  portal->sendHeader("X-Content-Type-Options", "nosniff");
+  portal->sendHeader("Content-Security-Policy",
+                     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+                     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  portal->send_P(200, "text/html; charset=utf-8", (PGM_P)_binary_web_setup_html_start,
+                 _binary_web_setup_html_end - _binary_web_setup_html_start);
 }
 
-static void handleRescan() {
-  if (!active) {
-    portal->sendHeader("Location", "/");
-    portal->send(303);
-    return;
+static void handleState() {
+  if (!requireActive()) return;
+
+  String body = String("{\"mode\":\"") + (accountOnly ? "claim" : "full") + "\",\"state\":\"" + stateName() + "\"";
+  body += ",\"scanning\":";
+  body += !accountOnly && WiFi.scanComplete() == WIFI_SCAN_RUNNING ? "true" : "false";
+  body += ",\"networks\":[";
+  if (!accountOnly) appendNetworksJson(body);
+  body += "],\"ssid\":\"";
+  appendJsonEscaped(body, pendingSsid.c_str());
+  body += "\",\"user\":\"";
+  appendJsonEscaped(body, pendingUser.c_str());
+  body += "\",\"address\":\"";
+  if (connectedIp.length()) appendJsonEscaped(body, addressText().c_str());
+  body += "\",\"reason\":\"";
+  appendJsonEscaped(body, failReason.c_str());
+  body += "\"}";
+  sendJson(200, body);
+
+  if (state == State::Connected && (int32_t)(closeAt - (millis() + SUCCESS_GRACE_MS)) > 0) {
+    closeAt = millis() + SUCCESS_GRACE_MS;
   }
-  startScan();
-  if (!isHtmxRequest()) {
-    redirect("/setup");
-    return;
-  }
-  String html;
-  renderNetworks(html);
-  sendPage(200, html);
 }
 
-static void handleNetworks() {
-  if (!active || !isHtmxRequest()) {
-    redirect("/setup");
-    return;
-  }
-  String html;
-  renderNetworks(html);
-  sendPage(200, html);
+static void handleScan() {
+  if (!requireActive()) return;
+  if (!accountOnly) startScan();
+  sendJson(202, "{}");
 }
 
 static void handleClaim() {
@@ -240,14 +226,14 @@ static void handleClaim() {
 
   const char *error = accountError(username, accountPassword, accountConfirm);
   if (error) {
-    renderForm(400, error, username);
+    sendError(400, error);
     return;
   }
 
   userStoreReset();
   apiKeyStoreReset();
   if (!userCreate(username, accountPassword, Role::Admin)) {
-    renderForm(500, "The admin account could not be saved.", username);
+    sendError(500, "The admin account could not be saved.");
     return;
   }
 
@@ -257,17 +243,13 @@ static void handleClaim() {
   state = State::Connected;
   closeAt = millis() + SUCCESS_MAX_WAIT_MS;
   Serial.printf("Setup: admin account \"%s\" created\n", username.c_str());
-  redirect("/setup/status");
+  sendJson(202, "{}");
 }
 
 static void handleSave() {
-  if (!active) {
-    portal->sendHeader("Location", "/");
-    portal->send(303);
-    return;
-  }
+  if (!requireActive()) return;
   if (state == State::Connecting || state == State::Connected) {
-    redirect("/setup/status");
+    sendError(409, "Setup is already in progress.");
     return;
   }
   if (accountOnly) {
@@ -298,7 +280,7 @@ static void handleSave() {
   else error = accountError(username, accountPassword, accountConfirm);
 
   if (error) {
-    renderForm(400, error, username);
+    sendError(400, error);
     return;
   }
 
@@ -312,55 +294,17 @@ static void handleSave() {
   attemptFailReason = 0;
   state = State::Connecting;
   connectDeadline = millis() + CONNECT_TIMEOUT_MS;
-  redirect("/setup/status");
+  sendJson(202, "{}");
   WiFi.disconnect();
   WiFi.begin(pendingSsid.c_str(), pendingPassword.c_str());
   Serial.printf("Setup: trying to join \"%s\"\n", pendingSsid.c_str());
 }
 
-static String addressText() {
-  String address = connectedIp;
-  if (HTTP_PORT != 80) address += ":" + String(HTTP_PORT);
-  return address;
-}
-
-static void handleStatus() {
-  if (!active) {
-    portal->sendHeader("Location", "/");
-    portal->send(303);
-    return;
-  }
-  if (state == State::Idle) {
-    redirect("/setup");
-    return;
-  }
-
-  bool connecting = state == State::Connecting;
-  bool joined = state == State::Connected && !accountOnly;
-  bool claimed = state == State::Connected && accountOnly;
-  bool failed = state == State::Failed;
-  String html = RENDER(setup_status_html, {{"connecting", connecting ? "1" : ""},
-                                           {"joined", joined ? "1" : ""},
-                                           {"claimed", claimed ? "1" : ""},
-                                           {"failed", failed ? "1" : ""},
-                                           {"ssid", pendingSsid},
-                                           {"user", pendingUser},
-                                           {"address", connectedIp.length() ? addressText() : String()},
-                                           {"reason", failReason}});
-  sendPage(200, html, connecting);
-  if (state == State::Connected && (int32_t)(closeAt - (millis() + SUCCESS_GRACE_MS)) > 0) {
-    closeAt = millis() + SUCCESS_GRACE_MS;
-  }
-}
-
 static void handleRetry() {
-  if (!active) {
-    portal->sendHeader("Location", "/");
-    portal->send(303);
-    return;
-  }
+  if (!requireActive()) return;
   if (state == State::Failed) state = State::Idle;
-  redirect("/setup");
+  portal->sendHeader("Cache-Control", "no-store");
+  portal->send(204);
 }
 
 bool provisioningHandleNotFound(WebServer &server) {
@@ -377,12 +321,11 @@ bool provisioningActive() {
 
 void provisioningRegister(WebServer &server) {
   portal = &server;
-  server.on("/setup", HTTP_GET, handleRoot);
-  server.on("/setup/rescan", HTTP_GET, handleRescan);
-  server.on("/setup/networks", HTTP_GET, handleNetworks);
-  server.on("/setup/save", HTTP_POST, handleSave);
-  server.on("/setup/status", HTTP_GET, handleStatus);
-  server.on("/setup/retry", HTTP_GET, handleRetry);
+  server.on("/setup", HTTP_GET, handlePage);
+  server.on("/setup/api/state", HTTP_GET, handleState);
+  server.on("/setup/api/scan", HTTP_POST, handleScan);
+  server.on("/setup/api/save", HTTP_POST, handleSave);
+  server.on("/setup/api/retry", HTTP_POST, handleRetry);
 
   static const char *probes[] = {"/generate_204", "/gen_204", "/hotspot-detect.html", "/library/test/success.html",
                                  "/connecttest.txt", "/ncsi.txt", "/redirect", "/canonical.html", "/success.txt",

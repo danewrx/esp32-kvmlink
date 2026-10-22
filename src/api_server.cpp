@@ -7,7 +7,6 @@
 #include "auth_api.h"
 #include "json_util.h"
 #include "keys_api.h"
-#include "keys_ui.h"
 #include "user_store.h"
 #include "action_log.h"
 #include "action_runner.h"
@@ -51,7 +50,13 @@ static void handleActions() {
     appendJsonEscaped(body, a.label);
     body += "\",\"group\":\"";
     appendJsonEscaped(body, a.group);
-    body += "\"}";
+    body += "\"";
+    if (a.confirm) {
+      body += ",\"confirm\":\"";
+      appendJsonEscaped(body, a.confirm);
+      body += "\"";
+    }
+    body += "}";
   }
   body += ']';
   sendJson(200, body);
@@ -90,7 +95,7 @@ static void handleAction() {
 }
 
 static void handleLog() {
-  int denied = authorise(server, SCOPE_LOG_READ);
+  int denied = authorise(server, SCOPE_LOG_READ, nullptr, false);
   if (denied) {
     sendJson(denied, denied == 401 ? "{\"error\":\"unauthorised\"}" : "{\"error\":\"forbidden\"}");
     return;
@@ -132,13 +137,12 @@ static void handleNotFound() {
 }
 
 void apiSetup() {
-  static const char *collected[] = {"Authorization", "HX-Request"};
-  server.collectHeaders(collected, 2);
+  static const char *collected[] = {"Authorization"};
+  server.collectHeaders(collected, 1);
   if (userCount() == 0) Serial.println("WARNING: no admin account yet, nobody can sign in");
   webUiRegister(server);
   authRegister(server);
   keysRegister(server);
-  keysUiRegister(server);
   provisioningRegister(server);
   server.on("/health", HTTP_GET, handleHealth);
   server.on("/actions", HTTP_GET, handleActions);
