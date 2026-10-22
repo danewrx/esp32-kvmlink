@@ -4,13 +4,6 @@
 #include "secrets.h"
 #endif
 
-#ifndef WIFI_SSID
-#define WIFI_SSID ""
-#endif
-#ifndef WIFI_PASS
-#define WIFI_PASS ""
-#endif
-
 // The setup network is open by default. Enable WPA2 with -DSETUP_AP_PASSWORD_ENABLED=1.
 #ifndef SETUP_AP_PASSWORD_ENABLED
 #define SETUP_AP_PASSWORD_ENABLED 0

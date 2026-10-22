@@ -1,7 +1,6 @@
 #pragma once
 
 #include <Arduino.h>
-// default from secrets.h is used (empty when there is no secrets.h).
 void configLoad();
 
 const String &configWifiSsid();
