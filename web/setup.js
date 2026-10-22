@@ -63,6 +63,7 @@
 
   const apply = (state) => {
     setMode(state.mode);
+    if (!$('username').value) $('username').value = state.username;
     let again = false;
 
     if (state.state === 'idle') {
@@ -77,8 +78,8 @@
       const view = state.mode === 'claim' ? 'claimed' : 'joined';
       fill(view, state);
       if (view === 'claimed') {
-        $('claimed-address').hidden = !state.address;
-        $('claimed-no-address').hidden = !!state.address;
+        $('claimed-address').hidden = !state.url;
+        $('claimed-no-address').hidden = !!state.url;
       }
       show(view);
     } else {
@@ -97,7 +98,7 @@
       clearTimeout(timer);
       timer = setTimeout(poll, POLL_MS);
     } else if (result.status === 404) {
-      showError((result.data && result.data.error) || 'Setup is closed.');
+      showError((result.data && result.data.message) || 'Setup is closed.');
       show('');
     } else if (result.ok) {
       apply(result.data);
@@ -115,7 +116,7 @@
     if (!result) {
       showError('Cannot reach the KVM. Check you are still on the setup network.');
     } else if (!result.ok) {
-      showError((result.data && result.data.error) || 'The settings could not be saved.');
+      showError((result.data && result.data.message) || 'The settings could not be saved.');
     } else {
       poll();
     }

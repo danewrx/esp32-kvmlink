@@ -26,11 +26,11 @@
         <h2>Change password</h2>
         <p id="password-message" role="status"></p>
         <label for="current-password">Current password</label>
-        <input id="current-password" type="password" autocomplete="current-password" required>
+        <input id="current-password" type="password" autocomplete="current-password">
         <label for="new-password">New password</label>
-        <input id="new-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+        <input id="new-password" type="password" autocomplete="new-password">
         <label for="confirm-password">Confirm new password</label>
-        <input id="confirm-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+        <input id="confirm-password" type="password" autocomplete="new-password">
         <button type="submit">Change password</button>
         <p class="muted">Your other signed-in sessions will be signed out.</p>
       </form>
@@ -44,24 +44,16 @@
       <form id="key-form">
         <h3>New key</h3>
         <label for="key-name">Name</label>
-        <input id="key-name" name="name" maxlength="64" autocomplete="off" placeholder="for example: rofi menu" required>
+        <input id="key-name" name="name" autocomplete="off" placeholder="for example: rofi menu">
         <label for="key-expiry">Expiration</label>
-        <select id="key-expiry" name="expiry">
-          <option value="7">7 days</option>
-          <option value="30" selected>30 days</option>
-          <option value="60">60 days</option>
-          <option value="90">90 days</option>
-          <option value="custom">Custom</option>
-          <option value="never">No expiration</option>
-        </select>
-        <input id="key-custom-days" name="custom_days" type="number" min="1" max="3650" placeholder="Days (1 to 3650)" hidden>
-        <p id="key-clock-note" class="muted" hidden>The board's clock is not set yet, so only keys that never expire can be created.</p>
-        <p id="key-never-warning" class="warn" hidden>A key that never expires stays valid until you revoke it.</p>
+        <select id="key-expiry" name="expiry"></select>
+        <input id="key-custom-days" name="custom_days" inputmode="numeric" hidden>
+        <p id="key-expiry-warning" class="warn" hidden></p>
         <fieldset class="scopes">
           <legend>Scopes</legend>
-          <label><input type="checkbox" id="scope-all"> <strong>All actions</strong> <code>actions</code></label>
+          <label><input type="checkbox" id="scope-all"> <strong id="scope-all-label"></strong> <code id="scope-all-name"></code></label>
           <div id="scope-groups"></div>
-          <label><input type="checkbox" name="scope" value="log:read"> <strong>Read the action log</strong> <code>log:read</code></label>
+          <label><input type="checkbox" id="scope-log" name="scope"> <strong id="scope-log-label"></strong> <code id="scope-log-name"></code></label>
         </fieldset>
         <button type="submit">Generate key</button>
       </form>
@@ -71,9 +63,9 @@
       <h2>Sign in</h2>
       <p id="login-error" class="err" role="alert" hidden></p>
       <label for="username">Username</label>
-      <input id="username" autocomplete="username" autocapitalize="none" required>
+      <input id="username" autocomplete="username" autocapitalize="none">
       <label for="password">Password</label>
-      <input id="password" type="password" autocomplete="current-password" required>
+      <input id="password" type="password" autocomplete="current-password">
       <button type="submit">Sign in</button>
     </form>
 
@@ -121,7 +113,7 @@
   <template id="tpl-keys">
     <div>
       <p class="muted" data-f="usage"></p>
-      <p class="err" data-f="clock" hidden>The board's clock is not set yet, so keys with an expiry cannot be created or used until it is.</p>
+      <p class="err" data-f="notice" hidden></p>
       <p class="muted" data-f="empty" hidden>No API keys yet.</p>
       <table hidden>
         <thead><tr><th>Name</th><th>Access</th><th>Created</th><th>Expires</th><th>Last used</th><th></th></tr></thead>

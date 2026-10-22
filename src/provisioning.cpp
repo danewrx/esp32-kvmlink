@@ -19,6 +19,7 @@ static_assert(!SETUP_AP_PASSWORD_ENABLED || sizeof(SETUP_AP_PASSWORD) - 1 >= 8,
 extern "C" const uint8_t _binary_web_setup_html_start[];
 extern "C" const uint8_t _binary_web_setup_html_end[];
 
+static const char *DEFAULT_ADMIN_NAME = "admin";
 static const uint16_t DNS_PORT = 53;
 static const uint32_t CONNECT_TIMEOUT_MS = 20000;
 static const uint32_t SUCCESS_GRACE_MS = 5000;
@@ -100,10 +101,7 @@ static void sendJson(int status, const String &body) {
 }
 
 static void sendError(int status, const char *message) {
-  String body = "{\"error\":\"";
-  appendJsonEscaped(body, message);
-  body += "\"}";
-  sendJson(status, body);
+  sendJson(status, jsonError(message));
 }
 
 static bool requireActive() {
@@ -199,8 +197,10 @@ static void handleState() {
   appendJsonEscaped(body, pendingSsid.c_str());
   body += "\",\"user\":\"";
   appendJsonEscaped(body, pendingUser.c_str());
-  body += "\",\"address\":\"";
-  if (connectedIp.length()) appendJsonEscaped(body, addressText().c_str());
+  body += "\",\"username\":\"";
+  appendJsonEscaped(body, pendingUser.length() ? pendingUser.c_str() : DEFAULT_ADMIN_NAME);
+  body += "\",\"url\":\"";
+  if (connectedIp.length()) appendJsonEscaped(body, ("http://" + addressText() + "/").c_str());
   body += "\",\"reason\":\"";
   appendJsonEscaped(body, failReason.c_str());
   body += "\"}";

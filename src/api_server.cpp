@@ -40,6 +40,7 @@ static void handleHealth() {
 }
 
 static void handleActions() {
+  bool authenticated = authenticate(server, false).authenticated;
   String body = "[";
   for (size_t i = 0; i < actionCount(); i++) {
     const Action &a = actionAt(i);
@@ -56,6 +57,11 @@ static void handleActions() {
       appendJsonEscaped(body, a.confirm);
       body += "\"";
     }
+    LogEntry last;
+    if (authenticated && logLastSuccess(a.id, last)) {
+      body += ",\"last\":{\"epoch\":" + String((unsigned long)last.lastEpoch);
+      body += ",\"uptime\":" + String((unsigned long)(last.uptimeMs / 1000)) + "}";
+    }
     body += "}";
   }
   body += ']';
@@ -70,7 +76,7 @@ static void handleAction() {
   Principal who = authenticate(server);
   if (!who.authenticated) {
     recordUnauthorised(client, startMs);
-    sendJson(401, "{\"error\":\"unauthorised\"}");
+    sendJson(401, jsonError("unauthorised"));
     return;
   }
 
@@ -85,13 +91,12 @@ static void handleAction() {
     appendJsonEscaped(body, action->label);
     body += "\"}";
   } else if (status == 404) {
-    body = "{\"error\":\"unknown action ";
-    appendJsonEscaped(body, id.c_str());
-    body += "\",\"message\":\"Unknown action\"}";
+    String error = "unknown action " + id;
+    body = jsonError(error.c_str(), "Unknown action");
   } else if (status == 403) {
-    body = "{\"error\":\"forbidden\",\"message\":\"Your account is not allowed to do that\"}";
+    body = jsonError("forbidden", "Your account is not allowed to do that");
   } else {
-    body = "{\"error\":\"keyboard not connected\",\"message\":\"Keyboard not connected\"}";
+    body = jsonError("keyboard not connected", "Keyboard not connected");
   }
   sendJson(status, body);
 }
@@ -110,7 +115,7 @@ static const char *resultText(uint16_t status) {
 static void handleLog() {
   int denied = authorise(server, SCOPE_LOG_READ, nullptr, false);
   if (denied) {
-    sendJson(denied, denied == 401 ? "{\"error\":\"unauthorised\"}" : "{\"error\":\"forbidden\"}");
+    sendJson(denied, jsonError(denied == 401 ? "unauthorised" : "forbidden"));
     return;
   }
 
@@ -140,6 +145,16 @@ static void handleLog() {
     body += "\",\"status\":" + String(e.status);
     body += ",\"result\":\"";
     body += resultText(e.status);
+    body += "\",\"ok\":";
+    body += e.status == 200 ? "true" : "false";
+    String whoText = "-";
+    if (e.whoKind != LogWho::None && e.who[0]) {
+      whoText = e.who;
+      if (e.whoKind == LogWho::Key) whoText = "key: " + whoText;
+      else if (e.whoKind == LogWho::Attempt) whoText = "tried: " + whoText;
+    }
+    body += ",\"whoText\":\"";
+    appendJsonEscaped(body, whoText.c_str());
     body += "\"";
     body += ",\"ms\":" + String(e.durationMs) + "}";
   }
@@ -149,7 +164,7 @@ static void handleLog() {
 
 static void handleNotFound() {
   if (provisioningHandleNotFound(server)) return;
-  sendJson(404, "{\"error\":\"not found\"}");
+  sendJson(404, jsonError("not found"));
 }
 
 void apiSetup() {

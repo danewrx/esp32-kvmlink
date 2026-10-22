@@ -10,8 +10,6 @@
   const logEl = document.getElementById('log');
   const resultEl = document.getElementById('result');
 
-  let lastRuns = new Map();
-
   const show = (text, className) => {
     const message = document.createElement('span');
     message.className = className;
@@ -35,15 +33,6 @@
     actionsEl.dataset.keyboard = d.keyboard ? 'on' : 'off';
   };
 
-  const applyLastRuns = () => {
-    actionsEl.querySelectorAll('button[data-id]').forEach((button) => {
-      const small = button.querySelector('small');
-      const entry = lastRuns.get(button.dataset.id);
-      small.hidden = !entry;
-      if (entry) small.textContent = 'last ' + (entry.last ? window.kvm.when(entry.last, 'time') : 'up ' + window.kvm.uptime(entry.uptime));
-    });
-  };
-
   const refreshActions = async () => {
     if (!window.kvm.signedIn()) return;
     const r = await api('/actions');
@@ -62,12 +51,14 @@
         const button = fill(tpl('tpl-action'), { label: a.label });
         button.dataset.id = a.id;
         if (a.confirm) button.dataset.confirm = a.confirm;
+        const small = button.querySelector('small');
+        small.hidden = !a.last;
+        if (a.last) small.textContent = 'last ' + (a.last.epoch ? window.kvm.when(a.last.epoch, 'time') : 'up ' + window.kvm.uptime(a.last.uptime));
         section.querySelector('.buttons').append(button);
       });
       sections.push(section);
     });
     actionsEl.replaceChildren(...sections);
-    applyLastRuns();
   };
 
   const refreshLog = async () => {
@@ -76,11 +67,6 @@
     if (!r || !r.ok) return;
 
     const entries = r.data.entries;
-    lastRuns = new Map();
-    entries.forEach((e) => {
-      if (e.status === 200 && !lastRuns.has(e.action)) lastRuns.set(e.action, e);
-    });
-    applyLastRuns();
 
     if (!entries.length) {
       const empty = document.createElement('p');
@@ -96,23 +82,13 @@
       const row = fill(tpl('tpl-log-row'), {
         time: e.last ? window.kvm.when(e.last) : 'up ' + window.kvm.uptime(e.uptime),
         client: e.client,
-        who: '',
+        who: e.whoText,
         action: e.action || '-',
         result: e.status + ' ' + e.result + (e.count > 1 ? ' ×' + e.count : ''),
         took: e.ms + ' ms',
       });
-      row.className = 's' + e.status;
+      row.className = e.ok ? '' : 'failed';
 
-      const who = row.querySelector('[data-f="who"]');
-      if (e.whoType === 'attempt') {
-        const tried = document.createElement('span');
-        tried.className = 'muted';
-        tried.textContent = 'tried:';
-        who.append(tried, ' ');
-      } else if (e.whoType === 'key') {
-        who.append('key: ');
-      }
-      who.append(e.whoType === 'none' || !e.who ? '-' : e.who);
       body.append(row);
     });
     logEl.replaceChildren(table);
@@ -122,10 +98,6 @@
     const button = e.target.closest('button[data-id]');
     if (!button) return;
 
-    if (actionsEl.dataset.keyboard === 'off') {
-      show('The keyboard is not connected to the KVM.', 'err');
-      return;
-    }
     if (button.dataset.confirm && !window.confirm(button.dataset.confirm)) return;
 
     const buttons = actionsEl.querySelectorAll('button');
@@ -134,7 +106,8 @@
     buttons.forEach((b) => { b.disabled = false; });
 
     if (!r || r.status === 401) return;
-    show((r.data && r.data.message) || 'The action failed', r.ok ? 'ok' : 'err');
+    show(window.kvm.message(r.data, 'The action failed'), r.ok ? 'ok' : 'err');
+    refreshActions();
     refreshLog();
   });
 
@@ -147,7 +120,6 @@
     actionsEl.replaceChildren();
     logEl.replaceChildren();
     resultEl.replaceChildren();
-    lastRuns = new Map();
   });
 
   refreshStatus();

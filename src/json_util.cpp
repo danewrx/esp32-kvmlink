@@ -15,3 +15,21 @@ void appendJsonEscaped(String &out, const char *s) {
     }
   }
 }
+
+String jsonError(const char *error, const char *message) {
+  String text;
+  if (message) {
+    text = message;
+  } else {
+    text = error;
+    if (text.length()) text.setCharAt(0, toupper((unsigned char)text[0]));
+    char last = text.length() ? text[text.length() - 1] : '.';
+    if (last != '.' && last != '!' && last != '?') text += '.';
+  }
+  String body = "{\"error\":\"";
+  appendJsonEscaped(body, error);
+  body += "\",\"message\":\"";
+  appendJsonEscaped(body, text.c_str());
+  body += "\"}";
+  return body;
+}
