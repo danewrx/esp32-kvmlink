@@ -108,7 +108,7 @@ static void sendError(int status, const char *message) {
 
 static bool requireActive() {
   if (active) return true;
-  sendError(404, "setup is closed");
+  sendError(404, "Setup is closed. Restart the KVM to open it again.");
   return false;
 }
 

@@ -97,7 +97,7 @@
       clearTimeout(timer);
       timer = setTimeout(poll, POLL_MS);
     } else if (result.status === 404) {
-      showError('Setup is closed. Restart the KVM to open it again.');
+      showError((result.data && result.data.error) || 'Setup is closed.');
       show('');
     } else if (result.ok) {
       apply(result.data);

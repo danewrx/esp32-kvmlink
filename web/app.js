@@ -129,7 +129,7 @@
     } else if (r.status === 429) {
       showLogin('Too many attempts. Try again in ' + r.data.retryAfter + ' seconds.');
     } else {
-      showLogin('Invalid username or password.');
+      showLogin(kvm.errorText(r.data, 'Invalid username or password.'));
     }
   });
 
