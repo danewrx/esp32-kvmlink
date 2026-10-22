@@ -10,16 +10,11 @@ static const size_t MAX_PASSWORD = 63;
 static String ssid;
 static String password;
 
-static String stored(Preferences &prefs, const char *key, const char *fallback) {
-  String value = prefs.getString(key, "");
-  return value.length() ? value : String(fallback);
-}
-
 void configLoad() {
   Preferences prefs;
   prefs.begin(NAMESPACE, true);
-  ssid = stored(prefs, "ssid", WIFI_SSID);
-  password = stored(prefs, "pass", WIFI_PASS);
+  ssid = prefs.getString("ssid", "");
+  password = prefs.getString("pass", "");
   prefs.end();
 }
 
