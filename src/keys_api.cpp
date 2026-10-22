@@ -16,10 +16,7 @@ static void sendJson(int status, const String &body) {
 }
 
 static void sendError(int status, const char *message) {
-  String body = "{\"error\":\"";
-  appendJsonEscaped(body, message);
-  body += "\"}";
-  sendJson(status, body);
+  sendJson(status, jsonError(message));
 }
 
 static bool requireSession(Principal &who) {
@@ -27,6 +24,46 @@ static bool requireSession(Principal &who) {
   if (!denied) return true;
   sendError(denied, denied == 401 ? "unauthorised" : "forbidden");
   return false;
+}
+
+static const unsigned EXPIRY_PRESET_DAYS[] = {7, 30, 60, 90};
+static const unsigned EXPIRY_DEFAULT_DAYS = 30;
+
+static String describeAccess(uint32_t mask) {
+  String out;
+  if ((mask & SCOPES_ACTIONS_ALL) == SCOPES_ACTIONS_ALL) {
+    out = "All actions";
+  } else {
+    for (size_t g = 0; g < scopeGroupCount(); g++) {
+      const ScopeGroup &group = scopeGroup(g);
+      uint32_t part = mask & group.mask;
+      if (!part) continue;
+      if (out.length()) out += ", ";
+      out += group.label;
+      if (part != group.mask) out += " (" + String(__builtin_popcount(part)) + " of " + String(__builtin_popcount(group.mask)) + ")";
+    }
+  }
+  if (mask & SCOPE_LOG_READ) {
+    if (out.length()) out += ", ";
+    out += "Read log";
+  }
+  return out;
+}
+
+static void appendExpiryJson(String &out, bool clockSet) {
+  const char *never = "{\"id\":\"never\",\"label\":\"No expiration\",\"days\":0,\"warning\":\"A key that never expires stays valid until you revoke it.\"}";
+  if (!clockSet) {
+    out += "{\"default\":\"never\",\"options\":[{\"id\":\"never\",\"label\":\"No expiration (the clock is not set)\",\"days\":0,"
+           "\"warning\":\"A key that never expires stays valid until you revoke it.\"}]}";
+    return;
+  }
+  out += "{\"default\":\"" + String(EXPIRY_DEFAULT_DAYS) + "\",\"options\":[";
+  for (unsigned days : EXPIRY_PRESET_DAYS) {
+    out += "{\"id\":\"" + String(days) + "\",\"label\":\"" + String(days) + " days\",\"days\":" + String(days) + "},";
+  }
+  out += "{\"id\":\"custom\",\"label\":\"Custom\",\"custom\":true,\"placeholder\":\"Days (1 to " + String((unsigned long)MAX_KEY_EXPIRY_DAYS) + ")\"},";
+  out += never;
+  out += "]}";
 }
 
 static void appendKeyJson(String &out, const ApiKeyInfo &k) {
@@ -38,7 +75,9 @@ static void appendKeyJson(String &out, const ApiKeyInfo &k) {
   appendJsonEscaped(out, k.owner);
   out += "\",\"scopes\":[";
   appendScopeNamesJson(out, k.scopes);
-  out += "],\"created\":" + String((unsigned long)k.created);
+  out += "],\"access\":\"";
+  appendJsonEscaped(out, describeAccess(k.scopes).c_str());
+  out += "\",\"created\":" + String((unsigned long)k.created);
   out += ",\"expires\":" + String((unsigned long)k.expires);
   out += ",\"lastUsed\":" + String((unsigned long)k.lastUsed);
   time_t now = clockNow();
@@ -53,7 +92,11 @@ static void handleList() {
   if (!requireSession(who)) return;
 
   String body = "{\"max\":" + String((unsigned)MAX_API_KEYS) + ",\"clockSet\":";
-  body += clockNow() ? "true" : "false";
+  bool clockSet = clockNow() != 0;
+  body += clockSet ? "true" : "false";
+  if (!clockSet) body += ",\"notice\":\"The board's clock is not set yet, so keys with an expiry cannot be created or used until it is.\"";
+  body += ",\"expiry\":";
+  appendExpiryJson(body, clockSet);
   body += ",\"keys\":[";
   ApiKeyInfo k;
   for (size_t i = 0; apiKeyAt(i, k); i++) {
@@ -100,7 +143,7 @@ static void handleCreate() {
   String daysArg = web->arg("expires_in_days");
   if (daysArg.length()) {
     if (!allDigits(daysArg) || daysArg.length() > 5 || (uint32_t)daysArg.toInt() > MAX_KEY_EXPIRY_DAYS) {
-      sendError(400, "expires_in_days must be a number from 0 (never) to 3650");
+      sendError(400, "the expiry must be a whole number of days, from 0 (never) to 3650");
       return;
     }
     days = daysArg.toInt();
@@ -181,7 +224,7 @@ static void handleScopes() {
     }
     body += "]}";
   }
-  body += "],\"all\":\"actions\",\"log\":\"log:read\"}";
+  body += "],\"all\":\"actions\",\"allLabel\":\"All actions\",\"log\":\"log:read\",\"logLabel\":\"Read the action log\"}";
   sendJson(200, body);
 }
 

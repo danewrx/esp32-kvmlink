@@ -106,16 +106,11 @@
     return m + 'm ' + (seconds % 60) + 's';
   };
 
-  kvm.errorText = (data, fallback) => {
-    const text = data && data.error;
-    if (!text) return fallback;
-    const sentence = text.charAt(0).toUpperCase() + text.slice(1);
-    return /[.!?]$/.test(sentence) ? sentence : sentence + '.';
-  };
+  kvm.message = (data, fallback) => (data && data.message) || fallback;
 
   login.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const body = new URLSearchParams({ username: usernameInput.value.trim(), password: passwordInput.value });
+    const body = new URLSearchParams({ username: usernameInput.value, password: passwordInput.value });
     passwordInput.value = '';
 
     const r = await kvm.api('/api/login', { method: 'POST', body, anonymous: true });
@@ -126,10 +121,8 @@
       sessionStorage.setItem(USER_KEY, r.data.user);
       showSignedIn();
       emit('kvm:signin');
-    } else if (r.status === 429) {
-      showLogin('Too many attempts. Try again in ' + r.data.retryAfter + ' seconds.');
     } else {
-      showLogin(kvm.errorText(r.data, 'Invalid username or password.'));
+      showLogin(kvm.message(r.data, 'The sign-in failed.'));
     }
   });
 
@@ -143,21 +136,18 @@
     const current = document.getElementById('current-password').value;
     const next = document.getElementById('new-password').value;
     const confirm = document.getElementById('confirm-password').value;
-    if (next !== confirm) {
-      say('The two new passwords do not match.', false);
-      return;
-    }
 
-    const r = await kvm.api('/api/password', { method: 'POST', body: new URLSearchParams({ current_password: current, new_password: next }) });
+    const r = await kvm.api('/api/password', {
+      method: 'POST',
+      body: new URLSearchParams({ current_password: current, new_password: next, confirm_password: confirm }),
+    });
     if (!r) {
       say('Cannot reach the board.', false);
     } else if (r.ok) {
       passwordForm.reset();
       say('Password changed. Your other sessions were signed out.', true);
-    } else if (r.status === 429) {
-      say('Too many attempts. Try again in ' + r.data.retryAfter + ' seconds.', false);
     } else if (r.status !== 401) {
-      say(kvm.errorText(r.data, 'The password could not be changed.'), false);
+      say(kvm.message(r.data, 'The password could not be changed.'), false);
     }
   });
 

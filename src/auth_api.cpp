@@ -14,6 +14,15 @@ static void sendJson(int status, const String &body) {
   web->send(status, "application/json; charset=utf-8", body);
 }
 
+static void sendTooManyAttempts(uint32_t wait) {
+  String message = "Too many attempts. Try again in " + String(wait) + " seconds.";
+  String body = jsonError("too many attempts", message.c_str());
+  body.remove(body.length() - 1);
+  body += ",\"retryAfter\":" + String(wait) + "}";
+  web->sendHeader("Retry-After", String(wait));
+  sendJson(429, body);
+}
+
 static uint32_t clientIp() {
   return (uint32_t)web->client().remoteIP();
 }
@@ -24,34 +33,34 @@ static void handleLogin() {
 
   uint32_t wait = loginRetryAfter(clientIp());
   if (wait) {
-    web->sendHeader("Retry-After", String(wait));
-    sendJson(429, "{\"error\":\"too many attempts\",\"retryAfter\":" + String(wait) + "}");
+    sendTooManyAttempts(wait);
     return;
   }
 
   String username = web->arg("username");
+  username.trim();
   String password = web->arg("password");
   if (username.isEmpty() || username.length() > 64 || password.isEmpty() || password.length() > 256) {
-    sendJson(400, "{\"error\":\"username and password are required\"}");
+    sendJson(400, jsonError("username and password are required"));
     return;
   }
 
   Role role;
   if (!userVerify(username, password, &role)) {
     loginFailed(clientIp());
-    Serial.printf("API %s: failed sign-in\\n", client.c_str());
+    Serial.printf("API %s: failed sign-in\n", client.c_str());
     String tried = username;
     tried.toLowerCase();
     if (userNameValid(tried)) logAdd(client.c_str(), "login", 401, millis() - startMs, tried.c_str(), LogWho::Attempt);
     else logAdd(client.c_str(), "login", 401, millis() - startMs);
-    sendJson(401, "{\"error\":\"invalid username or password\"}");
+    sendJson(401, jsonError("invalid username or password"));
     return;
   }
 
   loginSucceeded(clientIp());
   username.toLowerCase();
   String token = sessionCreate(username, role);
-  Serial.printf("API %s: %s signed in\\n", client.c_str(), username.c_str());
+  Serial.printf("API %s: %s signed in\n", client.c_str(), username.c_str());
   logAdd(client.c_str(), "login", 200, millis() - startMs, username.c_str(), LogWho::User);
   sendJson(200, "{\"token\":\"" + token + "\",\"user\":\"" + username + "\",\"role\":\"admin\",\"expiresIn\":" +
                     String((unsigned long)(SESSION_IDLE_MS / 1000)) + "}");
@@ -61,7 +70,7 @@ static void handleLogout() {
   Principal who;
   int denied = authoriseSession(*web, &who);
   if (denied) {
-    sendJson(denied, denied == 401 ? "{\"error\":\"unauthorised\"}" : "{\"error\":\"forbidden\"}");
+    sendJson(denied, jsonError(denied == 401 ? "unauthorised" : "forbidden"));
     return;
   }
   sessionDestroy(who.token);
@@ -76,21 +85,25 @@ static void handlePassword() {
   Principal who;
   int denied = authoriseSession(*web, &who);
   if (denied) {
-    sendJson(denied, denied == 401 ? "{\"error\":\"unauthorised\"}" : "{\"error\":\"forbidden\"}");
+    sendJson(denied, jsonError(denied == 401 ? "unauthorised" : "forbidden"));
     return;
   }
 
   uint32_t wait = loginRetryAfter(clientIp());
   if (wait) {
-    web->sendHeader("Retry-After", String(wait));
-    sendJson(429, "{\"error\":\"too many attempts\",\"retryAfter\":" + String(wait) + "}");
+    sendTooManyAttempts(wait);
     return;
   }
 
   String current = web->arg("current_password");
   String next = web->arg("new_password");
   if (current.isEmpty() || current.length() > 256 || next.isEmpty() || next.length() > 256) {
-    sendJson(400, "{\"error\":\"current and new password are required\"}");
+    sendJson(400, jsonError("current and new password are required"));
+    return;
+  }
+
+  if (web->hasArg("confirm_password") && web->arg("confirm_password") != next) {
+    sendJson(400, jsonError("the two new passwords do not match"));
     return;
   }
 
@@ -98,7 +111,7 @@ static void handlePassword() {
     loginFailed(clientIp());
     Serial.printf("API %s: %s gave the wrong current password\n", client.c_str(), who.user.c_str());
     logAdd(client.c_str(), "password", 400, millis() - startMs, who.user.c_str(), LogWho::User);
-    sendJson(400, "{\"error\":\"the current password is incorrect\"}");
+    sendJson(400, jsonError("the current password is incorrect"));
     return;
   }
   loginSucceeded(clientIp());
@@ -108,12 +121,12 @@ static void handlePassword() {
   else if (next == current) problem = "the new password must be different from the current one";
   else if (next.equalsIgnoreCase(who.user)) problem = "the new password must not be the same as the username";
   if (problem) {
-    sendJson(400, String("{\"error\":\"") + problem + "\"}");
+    sendJson(400, jsonError(problem));
     return;
   }
 
   if (!userSetPassword(who.user, next)) {
-    sendJson(500, "{\"error\":\"the password could not be saved\"}");
+    sendJson(500, jsonError("the password could not be saved"));
     return;
   }
   sessionDestroyUserExcept(who.user, who.token);
@@ -125,7 +138,7 @@ static void handlePassword() {
 static void handleSession() {
   Principal who = authenticate(*web);
   if (!who.authenticated) {
-    sendJson(401, "{\"error\":\"unauthorised\"}");
+    sendJson(401, jsonError("unauthorised"));
     return;
   }
 
