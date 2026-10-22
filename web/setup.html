@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KVM setup</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/setup.js" defer></script>
+</head>
+<body class="setup">
+  <main id="setup">
+    <h1>KVM setup</h1>
+    <noscript><p class="err">This page needs JavaScript.</p></noscript>
+    <p id="setup-error" class="err" role="alert" hidden></p>
+    <p id="setup-loading" class="muted">Loading...</p>
+
+    <form id="setup-form" hidden>
+      <p data-only="claim">This KVM has no admin account yet. Create one to finish setting it up.</p>
+
+      <div data-only="full">
+        <h2>Wi-Fi network</h2>
+        <p class="muted">Choose the network this KVM should join. Only 2.4 GHz networks work.</p>
+        <label for="ssid">Network</label>
+        <select id="ssid" name="ssid"></select>
+        <p id="no-networks" class="muted" hidden>No networks found. Scan again, or type the network name below.</p>
+        <label for="manual">Or type a network name</label>
+        <input id="manual" name="ssid_manual" maxlength="32" autocomplete="off" autocapitalize="none">
+        <label for="password">Wi-Fi password</label>
+        <input id="password" name="password" type="password" maxlength="63" autocomplete="off">
+      </div>
+
+      <h2>Admin account</h2>
+      <p class="muted">You will sign in to the KVM with this.</p>
+      <label for="username">Username</label>
+      <input id="username" name="username" value="admin" maxlength="32" autocomplete="username" autocapitalize="none" required>
+      <label for="account_password">Password</label>
+      <input id="account_password" name="account_password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+      <label for="account_confirm">Confirm password</label>
+      <input id="account_confirm" name="account_confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+      <button id="setup-submit" type="submit"><span data-only="full">Connect and create account</span><span data-only="claim">Create account</span></button>
+      <p data-only="full"><a id="rescan" href="#">Scan again</a> <span class="muted">(this can disconnect you for a few seconds)</span></p>
+    </form>
+
+    <section id="setup-connecting" hidden>
+      <p>Connecting to <strong data-f="ssid"></strong>...</p>
+      <p class="muted">If this page stops updating, reconnect to this setup network and reload.</p>
+    </section>
+
+    <section id="setup-joined" hidden>
+      <p class="ok">Connected to <strong data-f="ssid"></strong>.</p>
+      <p>Join your own Wi-Fi again, then open:</p>
+      <p><strong>http://<span data-f="address"></span>/</strong></p>
+      <p>Your admin account is <strong data-f="user"></strong>.</p>
+      <p class="muted">This setup network closes in a few seconds, and your phone should return to your own Wi-Fi.</p>
+    </section>
+
+    <section id="setup-claimed" hidden>
+      <p class="ok">Your admin account <strong data-f="user"></strong> is ready.</p>
+      <p id="claimed-address">Open <strong>http://<span data-f="address"></span>/</strong> and sign in.</p>
+      <p id="claimed-no-address">Open your KVM's address and sign in.</p>
+      <p class="muted">This setup network closes in a few seconds.</p>
+    </section>
+
+    <section id="setup-failed" hidden>
+      <p class="err">Could not join <strong data-f="ssid"></strong>: <span data-f="reason"></span></p>
+      <p><a id="retry" href="#">Try again</a></p>
+    </section>
+  </main>
+</body>
+</html>

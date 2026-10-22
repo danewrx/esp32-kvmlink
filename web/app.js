@@ -1,7 +1,7 @@
 (() => {
   const TOKEN_KEY = 'kvm-token';
   const USER_KEY = 'kvm-user';
-  const PROTECTED = ['/ui/actions', '/ui/log', '/ui/action/', '/ui/keys'];
+  const TIMEOUT_MS = 20000;
 
   const login = document.getElementById('login');
   const loginError = document.getElementById('login-error');
@@ -15,9 +15,23 @@
   const keysPanel = document.getElementById('keys-panel');
   const signout = document.getElementById('signout');
   const banner = document.getElementById('banner');
-  const actions = document.getElementById('actions');
-  const log = document.getElementById('log');
-  const result = document.getElementById('result');
+
+  const kvm = {};
+  window.kvm = kvm;
+
+  kvm.signedIn = () => !!sessionStorage.getItem(TOKEN_KEY);
+
+  const emit = (name) => document.dispatchEvent(new CustomEvent(name));
+
+  const showBanner = (text) => {
+    banner.textContent = text;
+    banner.hidden = false;
+  };
+
+  const clearSession = () => {
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(USER_KEY);
+  };
 
   const showLogin = (message) => {
     login.hidden = false;
@@ -26,14 +40,11 @@
     account.open = false;
     keysPanel.hidden = true;
     keysPanel.open = false;
-    keysPanel.querySelectorAll('#keys-result, #keys-list, #keys-form').forEach((el) => el.replaceChildren());
     passwordForm.reset();
     passwordMessage.textContent = '';
     loginError.hidden = !message;
     loginError.textContent = message || '';
-    actions.replaceChildren();
-    log.replaceChildren();
-    result.replaceChildren();
+    emit('kvm:signout');
     usernameInput.focus();
   };
 
@@ -46,83 +57,79 @@
     whoamiName.textContent = sessionStorage.getItem(USER_KEY) || '';
   };
 
-  const clearSession = () => {
-    sessionStorage.removeItem(TOKEN_KEY);
-    sessionStorage.removeItem(USER_KEY);
+  // Resolves to { status, ok, data }, or null when the board cannot be reached.
+  // A 401 on a signed-in request ends the session. Pass { anonymous: true } to skip both.
+  kvm.api = async (path, options = {}) => {
+    const token = options.anonymous ? null : sessionStorage.getItem(TOKEN_KEY);
+    const headers = token ? { Authorization: 'Bearer ' + token } : {};
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    try {
+      const response = await fetch(path, { method: options.method || 'GET', headers, body: options.body, signal: controller.signal });
+      banner.hidden = true;
+      const data = response.status === 204 ? null : await response.json().catch(() => null);
+      if (response.status === 401 && token) {
+        clearSession();
+        showLogin('Your session has ended. Sign in again.');
+      }
+      return { status: response.status, ok: response.ok, data };
+    } catch (err) {
+      showBanner(err.name === 'AbortError' ? 'The board is not responding. Retrying...' : 'Cannot reach the board. Retrying...');
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
   };
 
-  const showBanner = (text) => {
-    banner.textContent = text;
-    banner.hidden = false;
-  };
+  kvm.tpl = (id) => document.getElementById(id).content.firstElementChild.cloneNode(true);
 
-  document.body.addEventListener('htmx:configRequest', (e) => {
-    const path = e.detail.path;
-    const token = sessionStorage.getItem(TOKEN_KEY);
-
-    if (path.startsWith('/ui/action/') && actions.dataset.keyboard === 'off') {
-      e.preventDefault();
-      const message = document.createElement('span');
-      message.className = 'err';
-      message.textContent = 'The keyboard is not connected to the KVM.';
-      result.replaceChildren(message);
-      return;
-    }
-
-    if (token) {
-      e.detail.headers['Authorization'] = 'Bearer ' + token;
-    } else if (PROTECTED.some((p) => path.startsWith(p))) {
-      e.preventDefault();
-    }
-  });
-
-  document.body.addEventListener('htmx:responseError', (e) => {
-    if (e.detail.xhr.status === 401) {
-      clearSession();
-      showLogin('Your session has ended. Sign in again.');
-    }
-  });
-
-  document.body.addEventListener('htmx:sendError', () => showBanner('Cannot reach the board. Retrying...'));
-  document.body.addEventListener('htmx:timeout', () => showBanner('The board is not responding. Retrying...'));
-
-  document.body.addEventListener('htmx:afterRequest', (e) => {
-    if (e.detail.xhr.status > 0) banner.hidden = true;
-  });
-
-  document.body.addEventListener('htmx:afterSwap', (e) => {
-    const target = e.detail.target;
-    target.querySelectorAll('time[data-epoch]').forEach((t) => {
-      const date = new Date(Number(t.dataset.epoch) * 1000);
-      const format = { time: 'toLocaleTimeString', date: 'toLocaleDateString' }[t.dataset.fmt] || 'toLocaleString';
-      t.textContent = date[format]();
+  kvm.fill = (node, values) => {
+    node.querySelectorAll('[data-f]').forEach((el) => {
+      if (el.dataset.f in values) el.textContent = values[el.dataset.f];
     });
+    return node;
+  };
 
-    const status = target.querySelector('[data-keyboard]');
-    if (status && target.id === 'status') actions.dataset.keyboard = status.dataset.keyboard;
-  });
+  kvm.when = (epoch, kind) => {
+    const date = new Date(epoch * 1000);
+    if (kind === 'time') return date.toLocaleTimeString();
+    if (kind === 'date') return date.toLocaleDateString();
+    return date.toLocaleString();
+  };
+
+  kvm.uptime = (seconds) => {
+    const d = Math.floor(seconds / 86400);
+    const h = Math.floor(seconds / 3600) % 24;
+    const m = Math.floor(seconds / 60) % 60;
+    if (d) return d + 'd ' + h + 'h ' + m + 'm';
+    if (h) return h + 'h ' + m + 'm';
+    return m + 'm ' + (seconds % 60) + 's';
+  };
+
+  kvm.errorText = (data, fallback) => {
+    const text = data && data.error;
+    if (!text) return fallback;
+    const sentence = text.charAt(0).toUpperCase() + text.slice(1);
+    return /[.!?]$/.test(sentence) ? sentence : sentence + '.';
+  };
 
   login.addEventListener('submit', async (e) => {
     e.preventDefault();
     const body = new URLSearchParams({ username: usernameInput.value.trim(), password: passwordInput.value });
     passwordInput.value = '';
 
-    try {
-      const response = await fetch('/api/login', { method: 'POST', body });
-      if (response.ok) {
-        const data = await response.json();
-        sessionStorage.setItem(TOKEN_KEY, data.token);
-        sessionStorage.setItem(USER_KEY, data.user);
-        showSignedIn();
-        htmx.trigger(document.body, 'tokenSet');
-      } else if (response.status === 429) {
-        const data = await response.json();
-        showLogin('Too many attempts. Try again in ' + data.retryAfter + ' seconds.');
-      } else {
-        showLogin('Invalid username or password.');
-      }
-    } catch (err) {
+    const r = await kvm.api('/api/login', { method: 'POST', body, anonymous: true });
+    if (!r) {
       showLogin('Cannot reach the board.');
+    } else if (r.ok) {
+      sessionStorage.setItem(TOKEN_KEY, r.data.token);
+      sessionStorage.setItem(USER_KEY, r.data.user);
+      showSignedIn();
+      emit('kvm:signin');
+    } else if (r.status === 429) {
+      showLogin('Too many attempts. Try again in ' + r.data.retryAfter + ' seconds.');
+    } else {
+      showLogin('Invalid username or password.');
     }
   });
 
@@ -141,88 +148,16 @@
       return;
     }
 
-    try {
-      const response = await fetch('/api/password', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + sessionStorage.getItem(TOKEN_KEY) },
-        body: new URLSearchParams({ current_password: current, new_password: next }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (response.ok) {
-        passwordForm.reset();
-        say('Password changed. Your other sessions were signed out.', true);
-      } else if (response.status === 401) {
-        clearSession();
-        showLogin('Your session has ended. Sign in again.');
-      } else if (response.status === 429) {
-        say('Too many attempts. Try again in ' + data.retryAfter + ' seconds.', false);
-      } else {
-        const text = data.error || 'The password could not be changed.';
-        say(text.charAt(0).toUpperCase() + text.slice(1) + '.', false);
-      }
-    } catch (err) {
+    const r = await kvm.api('/api/password', { method: 'POST', body: new URLSearchParams({ current_password: current, new_password: next }) });
+    if (!r) {
       say('Cannot reach the board.', false);
-    }
-  });
-
-  const children = (group) => keysPanel.querySelectorAll('input[data-parent="' + group + '"]');
-
-  const syncScopes = () => {
-    const parents = keysPanel.querySelectorAll('.scope-parent');
-    let all = true;
-    let some = false;
-    parents.forEach((parent) => {
-      const boxes = [...children(parent.dataset.group)];
-      const checked = boxes.filter((b) => b.checked).length;
-      parent.checked = checked === boxes.length;
-      parent.indeterminate = checked > 0 && checked < boxes.length;
-      all = all && parent.checked;
-      some = some || checked > 0;
-    });
-    const top = keysPanel.querySelector('#scope-all');
-    if (top) {
-      top.checked = all;
-      top.indeterminate = some && !all;
-    }
-  };
-
-  keysPanel.addEventListener('change', (e) => {
-    const t = e.target;
-    if (t.id === 'scope-all') {
-      keysPanel.querySelectorAll('input[data-parent]').forEach((b) => { b.checked = t.checked; });
-      syncScopes();
-    } else if (t.classList.contains('scope-parent')) {
-      children(t.dataset.group).forEach((b) => { b.checked = t.checked; });
-      syncScopes();
-    } else if (t.dataset.parent) {
-      syncScopes();
-    } else if (t.id === 'key-expiry') {
-      keysPanel.querySelector('#key-custom-days').hidden = t.value !== 'custom';
-      keysPanel.querySelector('#key-never-warning').hidden = t.value !== 'never';
-    }
-  });
-
-  keysPanel.addEventListener('click', (e) => {
-    const button = e.target.closest('[data-copy]');
-    if (!button) return;
-    const input = document.getElementById(button.dataset.copy);
-    input.select();
-    let copied = false;
-    try {
-      copied = document.execCommand('copy');
-    } catch (err) {
-      copied = false;
-    }
-    button.textContent = copied ? 'Copied' : 'Press Ctrl+C';
-  });
-
-  document.body.addEventListener('keyCreated', () => {
-    const form = keysPanel.querySelector('#key-form');
-    if (form) {
-      form.reset();
-      syncScopes();
-      keysPanel.querySelector('#key-custom-days').hidden = true;
-      keysPanel.querySelector('#key-never-warning').hidden = true;
+    } else if (r.ok) {
+      passwordForm.reset();
+      say('Password changed. Your other sessions were signed out.', true);
+    } else if (r.status === 429) {
+      say('Too many attempts. Try again in ' + r.data.retryAfter + ' seconds.', false);
+    } else if (r.status !== 401) {
+      say(kvm.errorText(r.data, 'The password could not be changed.'), false);
     }
   });
 
@@ -237,6 +172,6 @@
     }
   });
 
-  if (sessionStorage.getItem(TOKEN_KEY)) showSignedIn();
+  if (kvm.signedIn()) showSignedIn();
   else showLogin();
 })();
