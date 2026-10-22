@@ -62,3 +62,9 @@ bool logGet(size_t index, LogEntry &out) {
   out = ring[(head + LOG_CAPACITY - 1 - index) % LOG_CAPACITY];
   return true;
 }
+
+void logClear() {
+  head = 0;
+  used = 0;
+  nextSeq = 1;
+}
