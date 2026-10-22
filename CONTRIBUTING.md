@@ -76,7 +76,7 @@ Logic that doesn't need the board is tested on your computer:
 pio test -e native
 ```
 
-Each folder under `test/` is one suite. A file in `src/` can be tested once it is listed in `build_src_filter` of `[env:native]` in `platformio.ini`. It must not include any hardware header: put the hardware part in its own file, as `recovery_button.cpp` does next to `hold_tracker.cpp`. CI runs the same command on every pull request.
+Each folder under `test/` is one suite. A file in `src/` can be tested once it is listed in `build_src_filter` of `[env:native]` in `platformio.ini`. It must not include any hardware header: put the hardware part in its own file, as `device/recovery_button.cpp` does next to `device/hold_tracker.cpp`. CI runs the same command on every pull request.
 
 ## Pull requests
 

@@ -1,5 +1,5 @@
 #include <unity.h>
-#include "scopes.h"
+#include "auth/scopes.h"
 
 void setUp() {}
 void tearDown() {}

@@ -1,5 +1,5 @@
 #include <unity.h>
-#include "hold_tracker.h"
+#include "device/hold_tracker.h"
 
 void setUp() {}
 void tearDown() {}

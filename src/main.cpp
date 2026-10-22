@@ -1,14 +1,14 @@
 #include <Arduino.h>
-#include "api_server.h"
-#include "api_key_store.h"
-#include "config_store.h"
-#include "kvm_keyboard.h"
-#include "net_services.h"
-#include "provisioning.h"
-#include "recovery_button.h"
-#include "user_store.h"
-#include "watchdog.h"
-#include "wifi_manager.h"
+#include "http/api_server.h"
+#include "auth/api_key_store.h"
+#include "core/config_store.h"
+#include "kvm/kvm_keyboard.h"
+#include "net/net_services.h"
+#include "net/provisioning.h"
+#include "device/recovery_button.h"
+#include "auth/user_store.h"
+#include "core/watchdog.h"
+#include "net/wifi_manager.h"
 
 void setup() {
   Serial.begin(115200);
