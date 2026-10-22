@@ -193,7 +193,7 @@
     const r = await api('/api/keys/' + encodeURIComponent(button.dataset.id), { method: 'DELETE' });
     if (!r || r.status === 401) return;
     if (r.ok) say('Key revoked.', 'ok');
-    else say('That key no longer exists.', 'err');
+    else say(window.kvm.errorText(r.data, 'The key could not be revoked.'), 'err');
     refreshList();
   });
 

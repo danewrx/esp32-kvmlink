@@ -81,17 +81,30 @@ static void handleAction() {
   if (status == 200) {
     body = "{\"ok\":true,\"action\":\"";
     appendJsonEscaped(body, action->id);
+    body += "\",\"message\":\"Sent: ";
+    appendJsonEscaped(body, action->label);
     body += "\"}";
   } else if (status == 404) {
     body = "{\"error\":\"unknown action ";
     appendJsonEscaped(body, id.c_str());
-    body += "\"}";
+    body += "\",\"message\":\"Unknown action\"}";
   } else if (status == 403) {
-    body = "{\"error\":\"forbidden\"}";
+    body = "{\"error\":\"forbidden\",\"message\":\"Your account is not allowed to do that\"}";
   } else {
-    body = "{\"error\":\"keyboard not connected\"}";
+    body = "{\"error\":\"keyboard not connected\",\"message\":\"Keyboard not connected\"}";
   }
   sendJson(status, body);
+}
+
+static const char *resultText(uint16_t status) {
+  switch (status) {
+    case 200: return "ok";
+    case 401: return "unauthorised";
+    case 403: return "forbidden";
+    case 404: return "unknown action";
+    case 503: return "keyboard not connected";
+    default:  return "error";
+  }
 }
 
 static void handleLog() {
@@ -125,6 +138,9 @@ static void handleLog() {
     body += "\",\"whoType\":\"";
     body += e.whoKind == LogWho::User ? "user" : e.whoKind == LogWho::Key ? "key" : e.whoKind == LogWho::Attempt ? "attempt" : "none";
     body += "\",\"status\":" + String(e.status);
+    body += ",\"result\":\"";
+    body += resultText(e.status);
+    body += "\"";
     body += ",\"ms\":" + String(e.durationMs) + "}";
   }
   body += "]}";
