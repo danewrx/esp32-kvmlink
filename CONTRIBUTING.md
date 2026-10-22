@@ -78,6 +78,16 @@ pio test -e native
 
 Each folder under `test/` is one suite. A file in `src/` can be tested once it is listed in `build_src_filter` of `[env:native]` in `platformio.ini`. It must not include any hardware header: put the hardware part in its own file, as `device/recovery_button.cpp` does next to `device/hold_tracker.cpp`. CI runs the same command on every pull request.
 
+## Adding a board
+
+The firmware needs a chip with a USB device port: an ESP32-S2 or ESP32-S3. Everything that differs between boards is in one place:
+
+1. Copy `boards/esp32-s3-devkitc-1.h` to `boards/<board>.h` and set the name, the BOOT button GPIO, and the status LED (`BOARD_LED_RGB`, `BOARD_LED_GPIO` with `BOARD_STATUS_LED_ACTIVE_LOW` if needed, or leave it out for no LED).
+2. Add an `[env:<board>]` block to `platformio.ini` that `extends = common` and sets `board`, the flash size, the partition table and the PSRAM mode, plus `-DBOARD_HEADER="<board>.h"` in `build_flags` (keep `${common.build_flags}`).
+3. Add the environment name to the `board` list in the `build` job of `.github/workflows/pr-checks.yml`, so CI builds it.
+
+If the board has a screen, define `BOARD_HAS_DISPLAY 1` in its file and put the driver behind that macro. `src/core/board.h` explains what each setting does and stops the build with a clear message if one is missing.
+
 ## Pull requests
 
 - The **PR title** uses the same format as a commit subject, e.g. `fix(usb): re-enumerate after reset`.
