@@ -1,0 +1,4 @@
+<div id="networks"{{#scanning}} hx-get="/setup/networks" hx-trigger="load delay:2s" hx-swap="outerHTML"{{/scanning}}>
+<select id="ssid" name="ssid">{{#scanning}}<option value="">Scanning...</option>{{/scanning}}{{&options}}</select>
+{{#empty}}<p class="muted">No networks found. Scan again, or type the network name below.</p>{{/empty}}
+</div>

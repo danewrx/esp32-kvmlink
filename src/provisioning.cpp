@@ -10,14 +10,24 @@
 #include "config_store.h"
 #include "api_key_store.h"
 #include "html_escape.h"
+#include "html_template.h"
 #include "user_store.h"
 #include "wifi_manager.h"
 
 static_assert(!SETUP_AP_PASSWORD_ENABLED || sizeof(SETUP_AP_PASSWORD) - 1 >= 8,
               "SETUP_AP_PASSWORD must be at least 8 characters (WPA2)");
 
-extern "C" const uint8_t _binary_web_setup_html_start[];
-extern "C" const uint8_t _binary_web_setup_html_end[];
+#define EMBEDDED(name) \
+  extern "C" const uint8_t _binary_web_##name##_start[]; \
+  extern "C" const uint8_t _binary_web_##name##_end[]
+
+EMBEDDED(setup_page_html);
+EMBEDDED(setup_form_html);
+EMBEDDED(setup_networks_html);
+EMBEDDED(setup_option_html);
+EMBEDDED(setup_status_html);
+
+#define RENDER(name, ...) renderTemplate(_binary_web_##name##_start, _binary_web_##name##_end, __VA_ARGS__)
 
 static const uint16_t DNS_PORT = 53;
 static const uint32_t CONNECT_TIMEOUT_MS = 20000;
@@ -101,10 +111,7 @@ static void sendPage(int status, const String &body, bool refresh = false) {
     return;
   }
 
-  String html(reinterpret_cast<const char *>(_binary_web_setup_html_start),
-              _binary_web_setup_html_end - _binary_web_setup_html_start);
-  html.replace("<!--refresh-->", refresh ? "<noscript><meta http-equiv=\"refresh\" content=\"3\"></noscript>" : "");
-  html.replace("<!--content-->", body);
+  String html = RENDER(setup_page_html, {{"refresh", refresh ? "1" : ""}, {"content", body}});
 
   portal->sendHeader("Content-Security-Policy",
                      "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
@@ -148,27 +155,20 @@ static size_t renderNetworkOptions(String &html) {
   }
 
   for (size_t i = 0; i < count; i++) {
-    String name = WiFi.SSID(order[i]);
-    html += "<option value=\"";
-    appendHtmlEscaped(html, name.c_str());
-    html += "\">";
-    appendHtmlEscaped(html, name.c_str());
-    html += WiFi.encryptionType(order[i]) == WIFI_AUTH_OPEN ? " (open) " : " ";
-    html += String(WiFi.RSSI(order[i])) + " dBm</option>";
+    html += RENDER(setup_option_html, {{"name", WiFi.SSID(order[i])},
+                                       {"open", WiFi.encryptionType(order[i]) == WIFI_AUTH_OPEN ? "1" : ""},
+                                       {"rssi", String(WiFi.RSSI(order[i]))}});
   }
   return count;
 }
 
 static size_t renderNetworks(String &html) {
   bool scanning = WiFi.scanComplete() == WIFI_SCAN_RUNNING;
-  html += scanning ? "<div id=\"networks\" hx-get=\"/setup/networks\" hx-trigger=\"load delay:2s\" hx-swap=\"outerHTML\">"
-                   : "<div id=\"networks\">";
-  html += "<select id=\"ssid\" name=\"ssid\">";
-  if (scanning) html += "<option value=\"\">Scanning...</option>";
-  size_t networks = renderNetworkOptions(html);
-  html += "</select>";
-  if (!scanning && !networks) html += "<p class=\"muted\">No networks found. Scan again, or type the network name below.</p>";
-  html += "</div>";
+  String options;
+  size_t networks = renderNetworkOptions(options);
+  html += RENDER(setup_networks_html, {{"scanning", scanning ? "1" : ""},
+                                       {"empty", !scanning && !networks ? "1" : ""},
+                                       {"options", options}});
   return networks;
 }
 
@@ -181,40 +181,12 @@ static const char *accountError(const String &username, const String &password, 
 }
 
 static void renderForm(int status, const String &error, const String &username) {
-  String html = "<h1>KVM setup</h1>";
-  if (error.length()) {
-    html += "<p class=\"err\">";
-    appendHtmlEscaped(html, error.c_str());
-    html += "</p>";
-  }
-  html += "<form method=\"post\" action=\"/setup/save\" hx-post=\"/setup/save\" hx-target=\"#setup\" hx-swap=\"innerHTML\">";
-  if (accountOnly) {
-    html += "<p>This KVM has no admin account yet. Create one to finish setting it up.</p>";
-  } else {
-    html += "<h2>Wi-Fi network</h2>"
-            "<p class=\"muted\">Choose the network this KVM should join. Only 2.4 GHz networks work.</p>"
-            "<label for=\"ssid\">Network</label>";
-    renderNetworks(html);
-    html += "<label for=\"manual\">Or type a network name</label>"
-            "<input id=\"manual\" name=\"ssid_manual\" maxlength=\"32\" autocomplete=\"off\" autocapitalize=\"none\">"
-            "<label for=\"password\">Wi-Fi password</label>"
-            "<input id=\"password\" name=\"password\" type=\"password\" maxlength=\"63\" autocomplete=\"off\">";
-  }
-  html += "<h2>Admin account</h2>"
-          "<p class=\"muted\">You will sign in to the KVM with this.</p>"
-          "<label for=\"username\">Username</label>"
-          "<input id=\"username\" name=\"username\" maxlength=\"32\" autocomplete=\"username\" autocapitalize=\"none\" value=\"";
-  appendHtmlEscaped(html, username.c_str());
-  html += "\" required>"
-          "<label for=\"account_password\">Password</label>"
-          "<input id=\"account_password\" name=\"account_password\" type=\"password\" minlength=\"8\" maxlength=\"128\" autocomplete=\"new-password\" required>"
-          "<label for=\"account_confirm\">Confirm password</label>"
-          "<input id=\"account_confirm\" name=\"account_confirm\" type=\"password\" minlength=\"8\" maxlength=\"128\" autocomplete=\"new-password\" required>";
-  html += accountOnly ? "<button type=\"submit\">Create account</button></form>"
-                      : "<button type=\"submit\">Connect and create account</button></form>"
-                        "<p><a href=\"/setup/rescan\" hx-get=\"/setup/rescan\" hx-target=\"#networks\" hx-swap=\"outerHTML\">Scan again</a> "
-                        "<span class=\"muted\">(this can disconnect you for a few seconds)</span></p>";
-  sendPage(status, html);
+  String networks;
+  if (!accountOnly) renderNetworks(networks);
+  sendPage(status, RENDER(setup_form_html, {{"error", error},
+                                            {"claim", accountOnly ? "1" : ""},
+                                            {"networks", networks},
+                                            {"username", username}}));
 }
 
 static void handleRoot() {
@@ -346,63 +318,38 @@ static void handleSave() {
   Serial.printf("Setup: trying to join \"%s\"\n", pendingSsid.c_str());
 }
 
+static String addressText() {
+  String address = connectedIp;
+  if (HTTP_PORT != 80) address += ":" + String(HTTP_PORT);
+  return address;
+}
+
 static void handleStatus() {
   if (!active) {
     portal->sendHeader("Location", "/");
     portal->send(303);
     return;
   }
-  String html = "<h1>KVM setup</h1>";
-  switch (state) {
-    case State::Idle:
-      redirect("/setup");
-      return;
-    case State::Connecting:
-      html = "<div hx-get=\"/setup/status\" hx-trigger=\"every 2s\" hx-swap=\"outerHTML\"><h1>KVM setup</h1>"
-             "<p>Connecting to <strong>";
-      appendHtmlEscaped(html, pendingSsid.c_str());
-      html += "</strong>...</p><p class=\"muted\">If this page stops updating, reconnect to this setup network and reload.</p></div>";
-      sendPage(200, html, true);
-      return;
-    case State::Connected:
-      if (accountOnly) {
-        html += "<p class=\"ok\">Your admin account <strong>";
-        appendHtmlEscaped(html, pendingUser.c_str());
-        html += "</strong> is ready.</p>";
-        if (connectedIp.length()) {
-          html += "<p>Open <strong>http://";
-          appendHtmlEscaped(html, connectedIp.c_str());
-          if (HTTP_PORT != 80) html += ":" + String(HTTP_PORT);
-          html += "/</strong> and sign in.</p>";
-        } else {
-          html += "<p>Open your KVM's address and sign in.</p>";
-        }
-        html += "<p class=\"muted\">This setup network closes in a few seconds.</p>";
-        sendPage(200, html);
-        if ((int32_t)(closeAt - (millis() + SUCCESS_GRACE_MS)) > 0) closeAt = millis() + SUCCESS_GRACE_MS;
-        return;
-      }
-      html += "<p class=\"ok\">Connected to <strong>";
-      appendHtmlEscaped(html, pendingSsid.c_str());
-      html += "</strong>.</p><p>Join your own Wi-Fi again, then open:</p>"
-              "<p><strong>http://";
-      appendHtmlEscaped(html, connectedIp.c_str());
-      if (HTTP_PORT != 80) html += ":" + String(HTTP_PORT);
-      html += "/</strong></p><p>Your admin account is <strong>";
-      appendHtmlEscaped(html, pendingUser.c_str());
-      html += "</strong>.</p>"
-              "<p class=\"muted\">This setup network closes in a few seconds, and your phone should return to your own Wi-Fi.</p>";
-      sendPage(200, html);
-      if ((int32_t)(closeAt - (millis() + SUCCESS_GRACE_MS)) > 0) closeAt = millis() + SUCCESS_GRACE_MS;
-      return;
-    case State::Failed:
-      html += "<p class=\"err\">Could not join <strong>";
-      appendHtmlEscaped(html, pendingSsid.c_str());
-      html += "</strong>: ";
-      appendHtmlEscaped(html, failReason.c_str());
-      html += "</p><p><a href=\"/setup/retry\" hx-get=\"/setup/retry\" hx-target=\"#setup\" hx-swap=\"innerHTML\">Try again</a></p>";
-      sendPage(200, html);
-      return;
+  if (state == State::Idle) {
+    redirect("/setup");
+    return;
+  }
+
+  bool connecting = state == State::Connecting;
+  bool joined = state == State::Connected && !accountOnly;
+  bool claimed = state == State::Connected && accountOnly;
+  bool failed = state == State::Failed;
+  String html = RENDER(setup_status_html, {{"connecting", connecting ? "1" : ""},
+                                           {"joined", joined ? "1" : ""},
+                                           {"claimed", claimed ? "1" : ""},
+                                           {"failed", failed ? "1" : ""},
+                                           {"ssid", pendingSsid},
+                                           {"user", pendingUser},
+                                           {"address", connectedIp.length() ? addressText() : String()},
+                                           {"reason", failReason}});
+  sendPage(200, html, connecting);
+  if (state == State::Connected && (int32_t)(closeAt - (millis() + SUCCESS_GRACE_MS)) > 0) {
+    closeAt = millis() + SUCCESS_GRACE_MS;
   }
 }
 

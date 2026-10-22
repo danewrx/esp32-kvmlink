@@ -1,0 +1,24 @@
+<h1>KVM setup</h1>
+{{#error}}<p class="err">{{error}}</p>{{/error}}
+<form method="post" action="/setup/save" hx-post="/setup/save" hx-target="#setup" hx-swap="innerHTML">
+{{#claim}}<p>This KVM has no admin account yet. Create one to finish setting it up.</p>{{/claim}}
+{{^claim}}<h2>Wi-Fi network</h2>
+<p class="muted">Choose the network this KVM should join. Only 2.4 GHz networks work.</p>
+<label for="ssid">Network</label>
+{{&networks}}
+<label for="manual">Or type a network name</label>
+<input id="manual" name="ssid_manual" maxlength="32" autocomplete="off" autocapitalize="none">
+<label for="password">Wi-Fi password</label>
+<input id="password" name="password" type="password" maxlength="63" autocomplete="off">
+{{/claim}}
+<h2>Admin account</h2>
+<p class="muted">You will sign in to the KVM with this.</p>
+<label for="username">Username</label>
+<input id="username" name="username" maxlength="32" autocomplete="username" autocapitalize="none" value="{{username}}" required>
+<label for="account_password">Password</label>
+<input id="account_password" name="account_password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+<label for="account_confirm">Confirm password</label>
+<input id="account_confirm" name="account_confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+<button type="submit">{{#claim}}Create account{{/claim}}{{^claim}}Connect and create account{{/claim}}</button>
+</form>
+{{^claim}}<p><a href="/setup/rescan" hx-get="/setup/rescan" hx-target="#networks" hx-swap="outerHTML">Scan again</a> <span class="muted">(this can disconnect you for a few seconds)</span></p>{{/claim}}

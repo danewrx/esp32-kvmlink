@@ -7,9 +7,9 @@
   <title>KVM setup</title>
   <link rel="stylesheet" href="/assets/style.css">
   <script src="/assets/htmx.min.js" defer></script>
-  <!--refresh-->
+  {{#refresh}}<noscript><meta http-equiv="refresh" content="3"></noscript>{{/refresh}}
 </head>
 <body class="setup">
-  <main id="setup"><!--content--></main>
+  <main id="setup">{{&content}}</main>
 </body>
 </html>
