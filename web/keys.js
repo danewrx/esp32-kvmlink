@@ -138,6 +138,8 @@
       if (k.lastUsed) setCell(lastUsed, window.kvm.when(k.lastUsed));
       else setCell(lastUsed, 'not since restart', 'muted');
 
+      row.classList.toggle('inactive', !k.active);
+
       const revoke = row.querySelector('button');
       revoke.dataset.id = k.id;
       revoke.dataset.name = k.name;

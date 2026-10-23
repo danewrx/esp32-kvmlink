@@ -5,6 +5,7 @@
 #include "core/clock_util.h"
 #include "core/crypto_util.h"
 #include "auth/scopes.h"
+#include "kvm/profiles.h"
 
 static const char *NAMESPACE = "kvm_keys";
 static const size_t ID_HEX = RECORD_KEY_ID_LEN;
@@ -33,8 +34,13 @@ void apiKeyStoreLoad() {
     size_t length = prefs.getBytesLength(key.c_str());
     if (length == sizeof(KeyRecord)) {
       prefs.getBytes(key.c_str(), &records[i], sizeof(KeyRecord));
-      used[i] = records[i].version == RECORD_VERSION;
+      used[i] = records[i].version == KEY_RECORD_VERSION;
       if (!used[i]) Serial.printf("Keys: slot %u has record version %u, which this firmware cannot read\n", (unsigned)i, records[i].version);
+    } else if (length == sizeof(KeyRecordV1)) {
+      KeyRecordV1 old;
+      prefs.getBytes(key.c_str(), &old, sizeof(old));
+      records[i] = migrateKeyRecord(old);
+      used[i] = upgraded[i] = true;
     } else if (length == sizeof(KeyRecordV0)) {
       KeyRecordV0 old;
       prefs.getBytes(key.c_str(), &old, sizeof(old));
@@ -47,7 +53,7 @@ void apiKeyStoreLoad() {
   prefs.end();
 
   for (size_t i = 0; i < MAX_API_KEYS; i++) {
-    if (upgraded[i] && saveSlot(i)) Serial.printf("Keys: upgraded slot %u to record version %u\n", (unsigned)i, RECORD_VERSION);
+    if (upgraded[i] && saveSlot(i)) Serial.printf("Keys: upgraded slot %u to record version %u\n", (unsigned)i, KEY_RECORD_VERSION);
   }
 }
 
@@ -64,6 +70,7 @@ static void fill(size_t slot, ApiKeyInfo &info) {
   strlcpy(info.id, r.id, sizeof(info.id));
   strlcpy(info.name, r.name, sizeof(info.name));
   strlcpy(info.owner, r.owner, sizeof(info.owner));
+  strlcpy(info.kvm, r.kvm, sizeof(info.kvm));
   info.scopes = r.scopes;
   info.created = r.created;
   info.expires = r.expires;
@@ -92,7 +99,8 @@ KeyCreate apiKeyCreate(const String &name, const String &owner, uint64_t scopes,
   if (slot < 0) return KeyCreate::Full;
 
   KeyRecord rec = {};
-  rec.version = RECORD_VERSION;
+  rec.version = KEY_RECORD_VERSION;
+  strlcpy(rec.kvm, kvmProfile().id, sizeof(rec.kvm));
   uint8_t raw[SECRET_BYTES];
   do {
     uint8_t idBytes[ID_HEX / 2];
@@ -139,6 +147,12 @@ bool apiKeyVerify(const String &presented, ApiKeyInfo &info) {
   if (records[slot].expires) {
     time_t now = clockNow();
     if (now == 0 || (uint32_t)now >= records[slot].expires) return false;
+  }
+
+  if (strcmp(records[slot].kvm, kvmProfile().id) != 0) {
+    Serial.printf("Keys: %s was made for another KVM (%s) and cannot be used with %s\n", records[slot].id,
+                  records[slot].kvm, kvmProfile().id);
+    return false;
   }
 
   time_t now = clockNow();

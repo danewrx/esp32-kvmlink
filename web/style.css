@@ -74,3 +74,10 @@ body.setup p { margin: .4rem 0; }
 body.setup label { display: block; margin: .8rem 0 .2rem; font-weight: 600; }
 body.setup input, body.setup select, body.setup button { width: 100%; box-sizing: border-box; padding: .6rem; font: inherit; }
 body.setup button { margin-top: 1rem; }
+tr.inactive td { opacity: .55; }
+#kvm-panel { margin: .5rem 0 1rem; }
+#kvm-panel summary { cursor: pointer; font-weight: 600; }
+#kvm-form { max-width: 22rem; }
+#kvm-form label { display: block; margin: .6rem 0 .2rem; font-weight: 600; }
+#kvm-form select { width: 100%; box-sizing: border-box; padding: .5rem; font: inherit; }
+#kvm-form button { margin-top: 1rem; width: 100%; }

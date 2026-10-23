@@ -28,6 +28,7 @@
       ip: d.ip,
       signal: d.rssi + ' dBm',
       uptime: window.kvm.uptime(d.uptime),
+      kvm: d.kvm.name,
       version: d.version,
     });
     node.querySelector('[data-f="keyboard"]').className = d.keyboard ? 'ok' : 'err';

@@ -8,6 +8,8 @@
 #include "core/config.h"
 #include "core/json_util.h"
 #include "http/keys_api.h"
+#include "http/kvm_api.h"
+#include "kvm/profiles.h"
 #include "auth/user_store.h"
 #include "core/action_log.h"
 #include "http/action_runner.h"
@@ -36,7 +38,11 @@ static void handleHealth() {
   body += ",\"uptime\":" + String((unsigned long)(millis() / 1000));
   body += ",\"version\":\"";
   appendJsonEscaped(body, FW_VERSION);
-  body += "\"}";
+  body += "\",\"kvm\":{\"id\":\"";
+  appendJsonEscaped(body, kvmProfile().id);
+  body += "\",\"name\":\"";
+  appendJsonEscaped(body, kvmProfile().name);
+  body += "\"}}";
   sendJson(200, body);
 }
 
@@ -175,6 +181,7 @@ void apiSetup() {
   webUiRegister(server);
   authRegister(server);
   keysRegister(server);
+  kvmApiRegister(server);
   provisioningRegister(server);
   server.on("/health", HTTP_GET, handleHealth);
   server.on("/actions", HTTP_GET, handleActions);

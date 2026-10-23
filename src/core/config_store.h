@@ -9,5 +9,9 @@ bool configHasWifi();
 
 bool configSetWifi(const String &ssid, const String &password);
 
+// Id of the KVM profile in use, or empty for the default.
+const String &configKvmProfile();
+bool configSetKvmProfile(const String &id);
+
 // Removes every stored value, so the compile-time defaults apply again.
 void configReset();

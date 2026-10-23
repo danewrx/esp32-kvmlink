@@ -9,6 +9,7 @@
   <script src="/assets/app.js" defer></script>
   <script src="/assets/dashboard.js" defer></script>
   <script src="/assets/keys.js" defer></script>
+  <script src="/assets/kvm-panel.js" defer></script>
 </head>
 <body class="pending">
   <main>
@@ -34,6 +35,17 @@
         <input id="confirm-password" type="password" autocomplete="new-password">
         <button type="submit">Change password</button>
         <p class="muted">Your other signed-in sessions will be signed out.</p>
+      </form>
+    </details>
+
+    <details id="kvm-panel" hidden>
+      <summary>KVM</summary>
+      <p class="muted">Choose which KVM this board controls. Each KVM has its own actions and its own API keys.</p>
+      <p id="kvm-result" role="status"></p>
+      <form id="kvm-form">
+        <label for="kvm-select">KVM</label>
+        <select id="kvm-select"></select>
+        <button type="submit">Use this KVM</button>
       </form>
     </details>
 
@@ -78,6 +90,7 @@
       <div><dt>Address</dt><dd data-f="ip"></dd></div>
       <div><dt>Signal</dt><dd data-f="signal"></dd></div>
       <div><dt>Uptime</dt><dd data-f="uptime"></dd></div>
+      <div><dt>KVM</dt><dd data-f="kvm"></dd></div>
       <div><dt>Version</dt><dd data-f="version"></dd></div>
     </dl>
   </template>

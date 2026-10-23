@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include "core/validation.h"
+#include "kvm/profile.h"
 
 static const size_t MAX_API_KEYS = 16;
 static const uint32_t MAX_KEY_EXPIRY_DAYS = 3650;
@@ -14,6 +15,7 @@ struct ApiKeyInfo {
   char id[9];
   char name[65];   // 32 characters max, stored as UTF-8
   char owner[33];
+  char kvm[KVM_ID_MAX + 1];  // id of the KVM profile the key was made for
   uint64_t scopes;
   uint32_t created;   // 0 if the clock was not set at the time
   uint32_t expires;   // 0 = never

@@ -36,7 +36,7 @@ void userStoreLoad() {
     size_t length = prefs.getBytesLength(key.c_str());
     if (length == sizeof(UserRecord)) {
       prefs.getBytes(key.c_str(), &users[i], sizeof(UserRecord));
-      used[i] = users[i].version == RECORD_VERSION;
+      used[i] = users[i].version == USER_RECORD_VERSION;
       if (!used[i]) Serial.printf("Users: slot %u has record version %u, which this firmware cannot read\n", (unsigned)i, users[i].version);
     } else if (length == sizeof(UserRecordV0)) {
       UserRecordV0 old;
@@ -50,7 +50,7 @@ void userStoreLoad() {
   prefs.end();
 
   for (size_t i = 0; i < MAX_USERS; i++) {
-    if (upgraded[i] && saveSlot(i)) Serial.printf("Users: upgraded slot %u to record version %u\n", (unsigned)i, RECORD_VERSION);
+    if (upgraded[i] && saveSlot(i)) Serial.printf("Users: upgraded slot %u to record version %u\n", (unsigned)i, USER_RECORD_VERSION);
   }
 }
 
@@ -87,7 +87,7 @@ bool userCreate(const String &name, const String &password, Role role) {
   if (slot < 0) return false;
 
   UserRecord rec = {};
-  rec.version = RECORD_VERSION;
+  rec.version = USER_RECORD_VERSION;
   strlcpy(rec.name, key.c_str(), sizeof(rec.name));
   rec.role = (uint8_t)role;
   if (!hashPassword(password, rec)) return false;
