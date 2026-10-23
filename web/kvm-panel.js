@@ -19,7 +19,6 @@
     if (!r || !r.ok) return;
     select.replaceChildren(...r.data.profiles.map((p) => new Option(p.name, p.id)));
     select.value = r.data.active.id;
-    // with one KVM there is nothing to change to
     submit.disabled = r.data.profiles.length < 2;
     panel.hidden = false;
   };
