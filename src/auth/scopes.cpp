@@ -5,7 +5,7 @@
 
 struct ActionScope {
   const char *id;
-  uint32_t bit;
+  uint64_t bit;
 };
 
 static const ActionScope ACTION_SCOPES[] = {
@@ -29,7 +29,7 @@ static const ScopeGroup GROUPS[] = {
   {"actions:settings",  "KVM settings",  SCOPES_SETTINGS},
 };
 
-uint32_t scopeForAction(const Action &action) {
+uint64_t scopeForAction(const Action &action) {
   for (const ActionScope &s : ACTION_SCOPES) {
     if (strcmp(s.id, action.id) == 0) return s.bit;
   }
@@ -44,7 +44,7 @@ const ScopeGroup &scopeGroup(size_t index) {
   return GROUPS[index];
 }
 
-const char *scopeName(uint32_t bit) {
+const char *scopeName(uint64_t bit) {
   static char names[sizeof(ACTION_SCOPES) / sizeof(ACTION_SCOPES[0])][24];
   if (bit == SCOPE_LOG_READ) return "log:read";
   for (size_t i = 0; i < sizeof(ACTION_SCOPES) / sizeof(ACTION_SCOPES[0]); i++) {
@@ -55,9 +55,9 @@ const char *scopeName(uint32_t bit) {
   return "";
 }
 
-void appendScopeNamesJson(String &out, uint32_t mask) {
+void appendScopeNamesJson(String &out, uint64_t mask) {
   bool first = true;
-  for (uint32_t bit = 1; bit && bit <= SCOPE_LOG_READ; bit <<= 1) {
+  for (uint64_t bit = 1; bit && bit <= SCOPE_LOG_READ; bit <<= 1) {
     if (!(mask & bit)) continue;
     const char *name = scopeName(bit);
     if (!name[0]) continue;
@@ -69,7 +69,7 @@ void appendScopeNamesJson(String &out, uint32_t mask) {
   }
 }
 
-static bool scopeFromName(const String &name, uint32_t &mask) {
+static bool scopeFromName(const String &name, uint64_t &mask) {
   if (name == "actions") {
     mask |= SCOPES_ACTIONS_ALL;
     return true;
@@ -93,7 +93,7 @@ static bool scopeFromName(const String &name, uint32_t &mask) {
   return false;
 }
 
-bool scopesFromNames(const String &list, uint32_t &mask, String &bad) {
+bool scopesFromNames(const String &list, uint64_t &mask, String &bad) {
   mask = 0;
   int start = 0;
   while (start <= (int)list.length()) {

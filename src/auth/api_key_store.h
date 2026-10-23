@@ -14,7 +14,7 @@ struct ApiKeyInfo {
   char id[9];
   char name[65];   // 32 characters max, stored as UTF-8
   char owner[33];
-  uint32_t scopes;
+  uint64_t scopes;
   uint32_t created;   // 0 if the clock was not set at the time
   uint32_t expires;   // 0 = never
   uint32_t lastUsed;  // 0 = not since boot
@@ -25,7 +25,7 @@ enum class KeyCreate { Ok, Invalid, Full, ClockNotSet, SaveFailed };
 void apiKeyStoreLoad();
 
 // On success `keyOut` holds the full key (kvm_<id>_<secret>)
-KeyCreate apiKeyCreate(const String &name, const String &owner, uint32_t scopes, uint32_t expiresInDays,
+KeyCreate apiKeyCreate(const String &name, const String &owner, uint64_t scopes, uint32_t expiresInDays,
                        String &keyOut, ApiKeyInfo &info);
 
 // Checks the key expiry (which needs a set clock) and records
