@@ -78,6 +78,17 @@ pio test -e native
 
 Each folder under `test/` is one suite. A file in `src/` can be tested once it is listed in `build_src_filter` of `[env:native]` in `platformio.ini`. It must not include any hardware header: put the hardware part in its own file, as `device/recovery_button.cpp` does next to `device/hold_tracker.cpp`. CI runs the same command on every pull request.
 
+## Working on the web UI
+
+The pages in `web/` can be edited without flashing the board. A local server serves them from disk, so a browser refresh shows your changes:
+
+```bash
+scripts/dev-server.py --mock                          # fake data, sign in with the account it prints
+scripts/dev-server.py --board http://192.168.10.199   # real board; actions you run really type on the KVM
+```
+
+In mock mode, `http://127.0.0.1:8080/__dev` switches scenarios: keyboard unplugged, clock not set, empty or full log, API keys, and the setup page states. The mock reads the action and scope tables from `src/`, so it follows firmware changes. A new API endpoint needs adding to the mock in `scripts/dev-server.py`.
+
 ## Adding a board
 
 The firmware needs a chip with a USB device port: an ESP32-S2 or ESP32-S3. Everything that differs between boards is in one place:
