@@ -1,24 +1,15 @@
 #include "auth/api_key_store.h"
 
 #include <Preferences.h>
+#include "auth/records.h"
 #include "core/clock_util.h"
 #include "core/crypto_util.h"
 #include "auth/scopes.h"
 
 static const char *NAMESPACE = "kvm_keys";
-static const size_t ID_HEX = 8;
+static const size_t ID_HEX = RECORD_KEY_ID_LEN;
 static const size_t SECRET_BYTES = 32;
 static const char PREFIX[] = "kvm_";
-
-struct KeyRecord {
-  char id[ID_HEX + 1];
-  char name[KEY_NAME_MAX_BYTES + 1];
-  char owner[33];
-  uint8_t hash[SHA256_LEN];
-  uint32_t scopes;
-  uint32_t created;
-  uint32_t expires;
-};
 
 static KeyRecord records[MAX_API_KEYS];
 static bool used[MAX_API_KEYS];
@@ -28,19 +19,36 @@ static String slotKey(size_t index) {
   return "k" + String(index);
 }
 
+static bool saveSlot(size_t index);
+
 void apiKeyStoreLoad() {
   memset(used, 0, sizeof(used));
   memset(lastUsed, 0, sizeof(lastUsed));
+  bool upgraded[MAX_API_KEYS] = {};
   Preferences prefs;
   if (!prefs.begin(NAMESPACE, true)) return;
   for (size_t i = 0; i < MAX_API_KEYS; i++) {
     String key = slotKey(i);
-    if (prefs.getBytesLength(key.c_str()) == sizeof(KeyRecord)) {
+    if (!prefs.isKey(key.c_str())) continue;
+    size_t length = prefs.getBytesLength(key.c_str());
+    if (length == sizeof(KeyRecord)) {
       prefs.getBytes(key.c_str(), &records[i], sizeof(KeyRecord));
-      used[i] = true;
+      used[i] = records[i].version == RECORD_VERSION;
+      if (!used[i]) Serial.printf("Keys: slot %u has record version %u, which this firmware cannot read\n", (unsigned)i, records[i].version);
+    } else if (length == sizeof(KeyRecordV0)) {
+      KeyRecordV0 old;
+      prefs.getBytes(key.c_str(), &old, sizeof(old));
+      records[i] = migrateKeyRecord(old);
+      used[i] = upgraded[i] = true;
+    } else {
+      Serial.printf("Keys: slot %u has an unreadable record (%u bytes)\n", (unsigned)i, (unsigned)length);
     }
   }
   prefs.end();
+
+  for (size_t i = 0; i < MAX_API_KEYS; i++) {
+    if (upgraded[i] && saveSlot(i)) Serial.printf("Keys: upgraded slot %u to record version %u\n", (unsigned)i, RECORD_VERSION);
+  }
 }
 
 static bool saveSlot(size_t index) {
@@ -69,7 +77,7 @@ static int findById(const char *id) {
   return -1;
 }
 
-KeyCreate apiKeyCreate(const String &name, const String &owner, uint32_t scopes, uint32_t expiresInDays,
+KeyCreate apiKeyCreate(const String &name, const String &owner, uint64_t scopes, uint32_t expiresInDays,
                        String &keyOut, ApiKeyInfo &info) {
   if (!apiKeyNameValid(name) || scopes == 0 || (scopes & ~SCOPE_ALL) || expiresInDays > MAX_KEY_EXPIRY_DAYS) {
     return KeyCreate::Invalid;
@@ -84,6 +92,7 @@ KeyCreate apiKeyCreate(const String &name, const String &owner, uint32_t scopes,
   if (slot < 0) return KeyCreate::Full;
 
   KeyRecord rec = {};
+  rec.version = RECORD_VERSION;
   uint8_t raw[SECRET_BYTES];
   do {
     uint8_t idBytes[ID_HEX / 2];

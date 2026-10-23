@@ -70,7 +70,7 @@ def load_firmware_tables():
     scopes_h = read(os.path.join(SRC, "auth", "scopes.h"))
     action_bit = dict(re.findall(r'\{"([a-z0-9-]+)",\s*(SCOPE_[A-Z0-9_]+)\}', scopes_cpp))
     masks = {name: [b.strip() for b in body.split("|")]
-             for name, body in re.findall(r"static const uint32_t (SCOPES_[A-Z_]+)\s*=\s*([^;]+);", scopes_h)}
+             for name, body in re.findall(r"static const uint(?:32|64)_t (SCOPES_[A-Z_]+)\s*=\s*([^;]+);", scopes_h)}
     groups = []
     for scope, label, mask in re.findall(r'\{"(actions:[a-z-]+)",\s*"([^"]+)",\s*(SCOPES_[A-Z_]+)\}', scopes_cpp):
         bits = set(masks[mask])

@@ -29,18 +29,18 @@ static bool requireSession(Principal &who) {
 static const unsigned EXPIRY_PRESET_DAYS[] = {7, 30, 60, 90};
 static const unsigned EXPIRY_DEFAULT_DAYS = 30;
 
-static String describeAccess(uint32_t mask) {
+static String describeAccess(uint64_t mask) {
   String out;
   if ((mask & SCOPES_ACTIONS_ALL) == SCOPES_ACTIONS_ALL) {
     out = "All actions";
   } else {
     for (size_t g = 0; g < scopeGroupCount(); g++) {
       const ScopeGroup &group = scopeGroup(g);
-      uint32_t part = mask & group.mask;
+      uint64_t part = mask & group.mask;
       if (!part) continue;
       if (out.length()) out += ", ";
       out += group.label;
-      if (part != group.mask) out += " (" + String(__builtin_popcount(part)) + " of " + String(__builtin_popcount(group.mask)) + ")";
+      if (part != group.mask) out += " (" + String(__builtin_popcountll(part)) + " of " + String(__builtin_popcountll(group.mask)) + ")";
     }
   }
   if (mask & SCOPE_LOG_READ) {
@@ -127,7 +127,7 @@ static void handleCreate() {
     return;
   }
 
-  uint32_t scopes = 0;
+  uint64_t scopes = 0;
   String bad;
   if (!scopesFromNames(web->arg("scopes"), scopes, bad)) {
     if (bad.length()) {
@@ -210,7 +210,7 @@ static void handleScopes() {
     bool first = true;
     for (size_t i = 0; i < actionCount(); i++) {
       const Action &a = actionAt(i);
-      uint32_t bit = scopeForAction(a);
+      uint64_t bit = scopeForAction(a);
       if (!(group.mask & bit)) continue;
       if (!first) body += ',';
       first = false;

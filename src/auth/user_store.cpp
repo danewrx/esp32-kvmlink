@@ -1,19 +1,14 @@
 #include "auth/user_store.h"
 
 #include <Preferences.h>
+#include "auth/records.h"
 #include "core/crypto_util.h"
 
 static const char *NAMESPACE = "kvm_auth";
-static const size_t SALT_LEN = 16;
+static const size_t SALT_LEN = RECORD_SALT_LEN;
 static const uint32_t ITERATIONS = 5000;
 
-struct UserRecord {
-  char name[USER_NAME_MAX + 1];
-  uint8_t role;
-  uint32_t iterations;
-  uint8_t salt[SALT_LEN];
-  uint8_t hash[SHA256_LEN];
-};
+static_assert(RECORD_HASH_LEN == SHA256_LEN, "stored hashes are SHA-256 sized");
 
 static UserRecord users[MAX_USERS];
 static bool used[MAX_USERS];
@@ -28,18 +23,35 @@ static String slotKey(size_t index) {
   return "u" + String(index);
 }
 
+static bool saveSlot(size_t index);
+
 void userStoreLoad() {
   memset(used, 0, sizeof(used));
+  bool upgraded[MAX_USERS] = {};
   Preferences prefs;
   if (!prefs.begin(NAMESPACE, true)) return;
   for (size_t i = 0; i < MAX_USERS; i++) {
     String key = slotKey(i);
-    if (prefs.getBytesLength(key.c_str()) == sizeof(UserRecord)) {
+    if (!prefs.isKey(key.c_str())) continue;
+    size_t length = prefs.getBytesLength(key.c_str());
+    if (length == sizeof(UserRecord)) {
       prefs.getBytes(key.c_str(), &users[i], sizeof(UserRecord));
-      used[i] = true;
+      used[i] = users[i].version == RECORD_VERSION;
+      if (!used[i]) Serial.printf("Users: slot %u has record version %u, which this firmware cannot read\n", (unsigned)i, users[i].version);
+    } else if (length == sizeof(UserRecordV0)) {
+      UserRecordV0 old;
+      prefs.getBytes(key.c_str(), &old, sizeof(old));
+      users[i] = migrateUserRecord(old);
+      used[i] = upgraded[i] = true;
+    } else {
+      Serial.printf("Users: slot %u has an unreadable record (%u bytes)\n", (unsigned)i, (unsigned)length);
     }
   }
   prefs.end();
+
+  for (size_t i = 0; i < MAX_USERS; i++) {
+    if (upgraded[i] && saveSlot(i)) Serial.printf("Users: upgraded slot %u to record version %u\n", (unsigned)i, RECORD_VERSION);
+  }
 }
 
 static bool saveSlot(size_t index) {
@@ -75,6 +87,7 @@ bool userCreate(const String &name, const String &password, Role role) {
   if (slot < 0) return false;
 
   UserRecord rec = {};
+  rec.version = RECORD_VERSION;
   strlcpy(rec.name, key.c_str(), sizeof(rec.name));
   rec.role = (uint8_t)role;
   if (!hashPassword(password, rec)) return false;

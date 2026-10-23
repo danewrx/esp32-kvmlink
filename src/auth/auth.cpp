@@ -35,7 +35,7 @@ Principal authenticate(WebServer &server, bool refresh) {
   return who;
 }
 
-int authorise(WebServer &server, uint32_t scope, Principal *out, bool refresh) {
+int authorise(WebServer &server, uint64_t scope, Principal *out, bool refresh) {
   Principal who = authenticate(server, refresh);
   if (out) *out = who;
   if (!who.authenticated) return 401;
