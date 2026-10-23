@@ -16,6 +16,7 @@ EMBEDDED(style_css);
 EMBEDDED(app_js);
 EMBEDDED(dashboard_js);
 EMBEDDED(keys_js);
+EMBEDDED(kvm_panel_js);
 EMBEDDED(setup_js);
 
 struct Asset {
@@ -35,6 +36,7 @@ static const Asset ASSETS[] = {
   {"/assets/app.js",       "text/javascript; charset=utf-8", _binary_web_app_js_start,         _binary_web_app_js_end},
   {"/assets/dashboard.js", "text/javascript; charset=utf-8", _binary_web_dashboard_js_start,   _binary_web_dashboard_js_end},
   {"/assets/keys.js",      "text/javascript; charset=utf-8", _binary_web_keys_js_start,        _binary_web_keys_js_end},
+  {"/assets/kvm-panel.js", "text/javascript; charset=utf-8", _binary_web_kvm_panel_js_start,   _binary_web_kvm_panel_js_end},
   {"/assets/setup.js",     "text/javascript; charset=utf-8", _binary_web_setup_js_start,       _binary_web_setup_js_end},
 };
 

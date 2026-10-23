@@ -25,3 +25,5 @@ static const uint8_t HID_PGUP   = 0x4B;
 static const uint8_t HID_PGDN   = 0x4E;
 static const uint8_t HID_RIGHT  = 0x4F;
 static const uint8_t HID_LEFT   = 0x50;
+static const uint8_t HID_DOWN   = 0x51;
+static const uint8_t HID_UP     = 0x52;

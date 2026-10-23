@@ -28,7 +28,7 @@ void test_every_profile_is_well_formed() {
   TEST_ASSERT_TRUE(kvmProfileCount() >= 1);
   for (size_t p = 0; p < kvmProfileCount(); p++) {
     const KvmProfile &profile = kvmProfileAt(p);
-    TEST_ASSERT_TRUE_MESSAGE(validId(profile.id, 40), profile.id);
+    TEST_ASSERT_TRUE_MESSAGE(validId(profile.id, KVM_ID_MAX), profile.id);
     TEST_ASSERT_TRUE(strlen(profile.name) > 0);
     TEST_ASSERT_TRUE(profile.hotkeys.prefixTaps >= 1 && profile.hotkeys.prefixTaps <= 8);
     TEST_ASSERT_TRUE(profile.hotkeys.holdMs > 0 && profile.hotkeys.gapMs > 0);
@@ -117,12 +117,19 @@ void test_only_risky_actions_ask_for_confirmation() {
   TEST_ASSERT_NULL(findAction("pc1")->confirm);
 }
 
-static void expectSequence(const char *id, std::initializer_list<uint8_t> expected) {
+static void expectSequenceFor(const char *profileId, const char *id, std::initializer_list<uint8_t> expected) {
   uint8_t out[16];
-  size_t count = kvmHotkeySequence(*kvmProfileById("tesmart-dks202-m24"), *findAction(id), out, sizeof(out));
+  const KvmProfile &profile = *kvmProfileById(profileId);
+  kvmSelectProfile(profileId);
+  size_t count = kvmHotkeySequence(profile, *findAction(id), out, sizeof(out));
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(expected.size(), count, id);
   size_t i = 0;
   for (uint8_t usage : expected) TEST_ASSERT_EQUAL_UINT8_MESSAGE(usage, out[i++], id);
+  kvmSelectProfile("tesmart-dks202-m24");
+}
+
+static void expectSequence(const char *id, std::initializer_list<uint8_t> expected) {
+  expectSequenceFor("tesmart-dks202-m24", id, expected);
 }
 
 // The keys typed to the KVM must stay exactly as the manual describes
@@ -136,6 +143,50 @@ void test_tesmart_hotkey_sequences() {
   expectSequence("buzzer", {HID_RCTRL, HID_RCTRL, HID_F11});
   expectSequence("rgb-off", {HID_RCTRL, HID_RCTRL, HID_L, HID_0});
   expectSequence("rgb-breath", {HID_RCTRL, HID_RCTRL, HID_L, HID_3});
+}
+
+void test_dks203_monitor_hotkeys() {
+  expectSequenceFor("tesmart-dks203-m24", "mon1", {HID_RCTRL, HID_RCTRL, HID_LEFT});
+  expectSequenceFor("tesmart-dks203-m24", "mon2", {HID_RCTRL, HID_RCTRL, HID_DOWN});
+  expectSequenceFor("tesmart-dks203-m24", "mon3", {HID_RCTRL, HID_RCTRL, HID_RIGHT});
+  expectSequenceFor("tesmart-dks203-m24", "focus", {HID_RALT, HID_RALT});
+}
+
+void test_dks203_has_one_more_action_than_the_dks202() {
+  const KvmProfile &a = *kvmProfileById("tesmart-dks202-m24");
+  const KvmProfile &b = *kvmProfileById("tesmart-dks203-m24");
+  TEST_ASSERT_EQUAL_STRING("TESmart DKS203-M24", b.name);
+  TEST_ASSERT_EQUAL_UINT32(a.actionCount + 1, b.actionCount);
+  TEST_ASSERT_EQUAL_UINT32(a.groupCount, b.groupCount);
+  TEST_ASSERT_EQUAL_UINT8(a.hotkeys.prefixTaps, b.hotkeys.prefixTaps);
+  TEST_ASSERT_EQUAL_UINT16(a.hotkeys.holdMs, b.hotkeys.holdMs);
+  TEST_ASSERT_EQUAL_UINT16(a.hotkeys.gapMs, b.hotkeys.gapMs);
+}
+
+// Every DKS202 action is on the DKS203 with the same id and scope bit, except the monitor 2 key
+void test_dks203_shares_the_dks202_ids_and_scope_bits() {
+  const KvmProfile &a = *kvmProfileById("tesmart-dks202-m24");
+  const KvmProfile &b = *kvmProfileById("tesmart-dks203-m24");
+  for (size_t i = 0; i < a.actionCount; i++) {
+    const Action *match = nullptr;
+    for (size_t j = 0; j < b.actionCount; j++) {
+      if (strcmp(a.actions[i].id, b.actions[j].id) == 0) match = &b.actions[j];
+    }
+    TEST_ASSERT_NOT_NULL_MESSAGE(match, a.actions[i].id);
+    TEST_ASSERT_EQUAL_UINT64_MESSAGE(a.actions[i].scope, match->scope, a.actions[i].id);
+    TEST_ASSERT_EQUAL_STRING(a.actions[i].group, match->group);
+  }
+}
+
+void test_dks203_monitor_3_has_its_own_bit_past_the_log_scope() {
+  const Action *mon3 = nullptr;
+  const KvmProfile &b = *kvmProfileById("tesmart-dks203-m24");
+  for (size_t i = 0; i < b.actionCount; i++) {
+    if (strcmp(b.actions[i].id, "mon3") == 0) mon3 = &b.actions[i];
+  }
+  TEST_ASSERT_NOT_NULL(mon3);
+  TEST_ASSERT_EQUAL_UINT64(1ull << 19, mon3->scope);
+  TEST_ASSERT_EQUAL_STRING("monitors", mon3->group);
 }
 
 void test_a_sequence_never_overruns_the_buffer() {
@@ -154,6 +205,10 @@ int main(int, char **) {
   RUN_TEST(test_tesmart_profile_matches_the_manual);
   RUN_TEST(test_only_risky_actions_ask_for_confirmation);
   RUN_TEST(test_tesmart_hotkey_sequences);
+  RUN_TEST(test_dks203_monitor_hotkeys);
+  RUN_TEST(test_dks203_has_one_more_action_than_the_dks202);
+  RUN_TEST(test_dks203_shares_the_dks202_ids_and_scope_bits);
+  RUN_TEST(test_dks203_monitor_3_has_its_own_bit_past_the_log_scope);
   RUN_TEST(test_a_sequence_never_overruns_the_buffer);
   return UNITY_END();
 }

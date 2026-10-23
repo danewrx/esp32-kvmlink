@@ -6,8 +6,8 @@
 
 static const size_t NAME_LEN = 40;
 
-// Rebuilt when the KVM in use changes
-static const KvmProfile *built = nullptr;
+// Rebuilt when the KVM in use, or its content, changes
+static uint32_t builtRevision = 0;
 static ScopeGroup groups[KVM_MAX_GROUPS];
 static char groupNames[KVM_MAX_GROUPS][NAME_LEN];
 static char actionNames[KVM_MAX_ACTIONS][NAME_LEN];
@@ -15,8 +15,8 @@ static uint64_t actionsAll = 0;
 
 static void build() {
   const KvmProfile &profile = kvmProfile();
-  if (built == &profile) return;
-  built = &profile;
+  if (builtRevision == kvmProfileRevision()) return;
+  builtRevision = kvmProfileRevision();
 
   actionsAll = 0;
   for (size_t i = 0; i < profile.actionCount && i < KVM_MAX_ACTIONS; i++) {

@@ -2,12 +2,17 @@
 
 #include <stdint.h>
 #include "core/validation.h"
+#include "kvm/profile.h"
 
 // Layouts of the account and API key records saved in flash. Every saved record starts with a version byte.
 // To change a layout: add a new struct, bump RECORD_VERSION, keep the old struct below as a migration source,
 // and extend the migrate functions. Records saved by older firmware are upgraded when they are loaded.
 
-static const uint8_t RECORD_VERSION = 1;
+static const uint8_t USER_RECORD_VERSION = 1;
+static const uint8_t KEY_RECORD_VERSION = 2;
+
+// Keys saved before they were tied to a KVM were all made for this one.
+#define LEGACY_KEY_KVM "tesmart-dks202-m24"
 
 static const size_t RECORD_SALT_LEN = 16;
 static const size_t RECORD_HASH_LEN = 32;
@@ -25,6 +30,20 @@ struct UserRecord {
 };
 
 struct KeyRecord {
+  uint8_t version;
+  uint8_t reserved[7];
+  uint64_t scopes;
+  uint32_t created;
+  uint32_t expires;
+  char id[RECORD_KEY_ID_LEN + 1];
+  char name[KEY_NAME_MAX_BYTES + 1];
+  char owner[RECORD_KEY_OWNER_LEN + 1];
+  uint8_t hash[RECORD_HASH_LEN];
+  char kvm[KVM_ID_MAX + 1];  // id of the KVM profile the key was made for
+};
+
+// Keys of version 1, before they were tied to a KVM.
+struct KeyRecordV1 {
   uint8_t version;
   uint8_t reserved[7];
   uint64_t scopes;
@@ -59,7 +78,10 @@ struct KeyRecordV0 {
 static_assert(sizeof(UserRecordV0) == 88, "the stored layout of the old user record changed");
 static_assert(sizeof(KeyRecordV0) == 152, "the stored layout of the old key record changed");
 static_assert(sizeof(UserRecord) != sizeof(UserRecordV0), "user record versions must differ in size");
+static_assert(sizeof(KeyRecordV1) == 168, "the stored layout of the version 1 key record changed");
 static_assert(sizeof(KeyRecord) != sizeof(KeyRecordV0), "key record versions must differ in size");
+static_assert(sizeof(KeyRecord) != sizeof(KeyRecordV1), "key record versions must differ in size");
 
 UserRecord migrateUserRecord(const UserRecordV0 &old);
 KeyRecord migrateKeyRecord(const KeyRecordV0 &old);
+KeyRecord migrateKeyRecord(const KeyRecordV1 &old);

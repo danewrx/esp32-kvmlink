@@ -10,6 +10,7 @@
 // so never renumber or reuse one within a profile. Bit 18 is reserved for the "read the log" scope.
 #define KVM_SCOPE(bit) (1ull << (bit))
 
+static const size_t KVM_ID_MAX = 40;  // longest profile id; it is saved with settings and API keys
 static const size_t KVM_MAX_KEYS = 4;
 static const size_t KVM_MAX_GROUPS = 16;
 static const size_t KVM_MAX_ACTIONS = 62;  // bits 0..63, minus the reserved log bit and one spare

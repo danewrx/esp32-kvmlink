@@ -3,6 +3,7 @@
 #include "auth/api_key_store.h"
 #include "core/config_store.h"
 #include "kvm/driver.h"
+#include "kvm/profiles.h"
 #include "net/net_services.h"
 #include "net/provisioning.h"
 #include "device/recovery_button.h"
@@ -17,6 +18,10 @@ void setup() {
   logResetReason();
   Serial.printf("Board: %s\n", BOARD_NAME);
   configLoad();
+  if (configKvmProfile().length() && !kvmSelectProfile(configKvmProfile().c_str())) {
+    Serial.printf("KVM: unknown profile \"%s\", using %s\n", configKvmProfile().c_str(), kvmProfile().id);
+  }
+  Serial.printf("KVM: %s\n", kvmProfile().name);
   userStoreLoad();
   apiKeyStoreLoad();
   kvmSetup();

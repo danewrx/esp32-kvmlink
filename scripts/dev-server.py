@@ -61,22 +61,39 @@ def read(path):
 
 
 def profile_files():
-    """The KVM profile the firmware uses by default: the first one listed in src/kvm/profiles.cpp."""
+    """The files of the KVM profiles the firmware lists in src/kvm/profiles.cpp, in order (the first is the default)."""
     registry = read(os.path.join(SRC, "kvm", "profiles.cpp"))
-    listed = re.findall(r"&([A-Z0-9_]+),", registry.split("PROFILES[]", 1)[-1])
+    listed = re.findall(r"&([A-Z0-9_]+),", registry.split("profiles[KVM_MAX_PROFILES]", 1)[-1].split("};", 1)[0])
     if not listed:
         sys.exit("dev-server: could not find the list of KVM profiles in src/kvm/profiles.cpp. "
                  "Update profile_files() in scripts/dev-server.py.")
     folder = os.path.join(SRC, "kvm", "profiles")
-    for name in sorted(os.listdir(folder)):
-        path = os.path.join(folder, name)
-        if name.endswith(".cpp") and ("const KvmProfile %s =" % listed[0]) in read(path):
-            return path
-    sys.exit("dev-server: no file under src/kvm/profiles/ defines %s." % listed[0])
+    paths = []
+    for symbol in listed:
+        for name in sorted(os.listdir(folder)):
+            path = os.path.join(folder, name)
+            if name.endswith(".cpp") and ("const KvmProfile %s =" % symbol) in read(path):
+                paths.append(path)
+                break
+        else:
+            sys.exit("dev-server: no file under src/kvm/profiles/ defines %s." % symbol)
+    return paths
 
 
-def load_firmware_tables():
-    text = read(profile_files())
+def build_groups(actions, group_defs):
+    return [{"scope": "actions:" + gid, "label": label, "actions": [
+        {"scope": "actions:" + a["id"], "id": a["id"], "label": a["label"]} for a in actions if a["group_id"] == gid]}
+        for gid, label in group_defs]
+
+
+def load_profiles():
+    """Every profile the firmware lists, read from its source, so the fake data cannot drift from it."""
+    return [load_firmware_profile(path) for path in profile_files()]
+
+
+def load_firmware_profile(path):
+    text = read(path)
+    header = re.search(r'const KvmProfile \w+ = \{\s*"([^"]+)",\s*"([^"]+)"', text)
     group_block = text.split("KvmGroup GROUPS[]", 1)[-1].split("};", 1)[0]
     group_defs = re.findall(r'\{"([a-z0-9-]+)",\s*"([^"]+)"\}', group_block)
 
@@ -87,16 +104,12 @@ def load_firmware_tables():
         actions.append({"id": m.group(1), "label": m.group(2), "group_id": m.group(3),
                         "group": labels.get(m.group(3), m.group(3)), "confirm": m.group(4)})
 
-    groups = []
-    for gid, label in group_defs:
-        members = [a for a in actions if a["group_id"] == gid]
-        groups.append({"scope": "actions:" + gid, "label": label, "actions": [
-            {"scope": "actions:" + a["id"], "id": a["id"], "label": a["label"]} for a in members]})
+    groups = build_groups(actions, group_defs)
 
-    if not actions or not groups or sum(len(g["actions"]) for g in groups) != len(actions):
-        sys.exit("dev-server: could not read the groups and actions from the KVM profile in src/kvm/profiles/. "
-                 "Update load_firmware_tables() in scripts/dev-server.py.")
-    return actions, groups
+    if not header or not actions or not groups or sum(len(g["actions"]) for g in groups) != len(actions):
+        sys.exit("dev-server: could not read the KVM profile in %s. " % path +
+                 "Update load_firmware_profile() in scripts/dev-server.py.")
+    return {"id": header.group(1), "name": header.group(2), "actions": actions, "groups": groups}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -127,6 +140,7 @@ DEFAULT_SCENARIO = {
     "setup": "full",             # full | claim | closed
     "setup_networks": "some",    # some | none
     "setup_outcome": "joined",   # joined | failed
+    "kvm_models": "two",         # one | two
 }
 SCENARIO_CHOICES = {
     "keyboard": ["connected", "disconnected"],
@@ -136,12 +150,13 @@ SCENARIO_CHOICES = {
     "setup": ["full", "claim", "closed"],
     "setup_networks": ["some", "none"],
     "setup_outcome": ["joined", "failed"],
+    "kvm_models": ["one", "two"],
 }
 
 
 class MockBoard:
     def __init__(self, user, password):
-        self.actions, self.groups = load_firmware_tables()
+        self.profiles = load_profiles()
         self.user, self.password = user, password
         self.started = time.time()
         self.lock = threading.Lock()
@@ -150,7 +165,19 @@ class MockBoard:
 
     # -- state --------------------------------------------------------------------------------
 
+    def use_profile(self, profile_id):
+        self.profile = next(p for p in self.profiles if p["id"] == profile_id)
+        self.actions, self.groups = self.profile["actions"], self.profile["groups"]
+
+    def profile_name(self, profile_id):
+        profile = next((p for p in self.profiles if p["id"] == profile_id), None)
+        return profile["name"] if profile else profile_id
+
+    def listed_profiles(self):
+        return self.profiles[:1] if self.scenario["kvm_models"] == "one" else self.profiles
+
     def reset_runtime(self):
+        self.use_profile(self.profiles[0]["id"])
         self.sessions = {}
         self.failures = 0
         self.locked_until = 0
@@ -237,13 +264,17 @@ class MockBoard:
         ]
         for name, scopes, created, expires, used in sets:
             self.keys.append(self.new_key(name, scopes, created, expires, used))
+        other = [p for p in self.profiles if p["id"] != self.profile["id"]]
+        if other:
+            scopes = [a["scope"] for g in other[0]["groups"] for a in g["actions"]]
+            self.keys.append(self.new_key("other KVM remote", scopes, now - 5 * day, 0, 0, other[0]["id"]))
         if mode == "full":
             for i in range(MAX_KEYS - len(self.keys)):
                 self.keys.append(self.new_key("key %d" % (i + 4), ["log:read"], now - day, 0, 0))
 
-    def new_key(self, name, scopes, created, expires, used):
+    def new_key(self, name, scopes, created, expires, used, kvm=None):
         return {"id": secrets.token_hex(4), "name": name, "owner": self.user, "scopes": scopes,
-                "created": created, "expires": expires, "lastUsed": used}
+                "created": created, "expires": expires, "lastUsed": used, "kvm": kvm or self.profile["id"]}
 
     def access_text(self, scopes):
         have = set(scopes)
@@ -262,9 +293,12 @@ class MockBoard:
 
     def key_json(self, k):
         expired = bool(k["expires"] and self.clock_set() and self.now() >= k["expires"])
-        return {"id": k["id"], "name": k["name"], "owner": k["owner"], "scopes": k["scopes"],
-                "access": self.access_text(k["scopes"]), "created": k["created"], "expires": k["expires"],
-                "lastUsed": k["lastUsed"], "expired": expired}
+        active = k["kvm"] == self.profile["id"]
+        access = self.access_text(k["scopes"]) if active else \
+            "Made for %s, which is not selected" % self.profile_name(k["kvm"])
+        return {"id": k["id"], "name": k["name"], "owner": k["owner"], "scopes": k["scopes"] if active else [],
+                "access": access, "kvm": k["kvm"], "kvmName": self.profile_name(k["kvm"]), "active": active,
+                "created": k["created"], "expires": k["expires"], "lastUsed": k["lastUsed"], "expired": expired}
 
     def expiry_json(self):
         never = {"id": "never", "label": "No expiration", "days": 0,
@@ -315,7 +349,21 @@ class MockBoard:
         if path == "/health" and method == "GET":
             keyboard = self.scenario["keyboard"] == "connected"
             return 200, {"ok": True, "keyboard": keyboard, "ip": "192.168.10.99", "rssi": -58,
-                         "uptime": self.uptime(), "version": "dev-mock"}
+                         "uptime": self.uptime(), "version": "dev-mock",
+                         "kvm": {"id": self.profile["id"], "name": self.profile["name"]}}
+
+        if path == "/api/kvm" and method in ("GET", "PUT"):
+            if not user:
+                return deny()
+            if method == "PUT":
+                wanted = form.get("profile", "").strip()
+                if wanted not in [p["id"] for p in self.listed_profiles()]:
+                    return 404, json_error("no such KVM")
+                if wanted != self.profile["id"]:
+                    self.use_profile(wanted)
+                    self.add_log("127.0.0.1", "kvm:select", 200, user, "user")
+            return 200, {"active": {"id": self.profile["id"], "name": self.profile["name"]},
+                         "profiles": [{"id": p["id"], "name": p["name"]} for p in self.listed_profiles()]}
 
         if path == "/actions" and method == "GET":
             out = []
@@ -558,7 +606,7 @@ button{margin-top:1rem}code{background:#8882;padding:.1rem .3rem}</style>
 <script>
 const choices = %CHOICES%;
 const labels = {keyboard: 'Keyboard', clock: 'Board clock', log: 'Log', keys: 'API keys', setup: 'Setup page',
-  setup_networks: 'Setup: Wi-Fi networks found', setup_outcome: 'Setup: result of joining Wi-Fi'};
+  setup_networks: 'Setup: Wi-Fi networks found', setup_outcome: 'Setup: result of joining Wi-Fi', kvm_models: 'KVM models available'};
 const form = document.getElementById('f');
 async function load() {
   const state = await (await fetch('/__dev/state')).json();
@@ -681,7 +729,7 @@ class Handler(BaseHTTPRequestHandler):
         extra = {k: v for k, v in response.getheaders() if k.lower() in ("retry-after", "cache-control")}
         self.send(response.status, data, response.getheader("Content-Type"), extra)
 
-    do_GET = do_POST = do_DELETE = do_HEAD = handle_request
+    do_GET = do_POST = do_PUT = do_DELETE = do_HEAD = handle_request
 
 
 def watch_for_changes():

@@ -8,6 +8,7 @@
 #include "core/json_util.h"
 #include "auth/scopes.h"
 #include "kvm/actions.h"
+#include "kvm/profiles.h"
 
 static WebServer *web = nullptr;
 
@@ -67,6 +68,15 @@ static void appendExpiryJson(String &out, bool clockSet) {
   out += "]}";
 }
 
+static bool madeForThisKvm(const ApiKeyInfo &k) {
+  return strcmp(k.kvm, kvmProfile().id) == 0;
+}
+
+static String kvmNameOf(const char *id) {
+  const KvmProfile *profile = kvmProfileById(id);
+  return profile ? String(profile->name) : String(id);
+}
+
 static void appendKeyJson(String &out, const ApiKeyInfo &k) {
   out += "{\"id\":\"";
   out += k.id;
@@ -75,10 +85,17 @@ static void appendKeyJson(String &out, const ApiKeyInfo &k) {
   out += "\",\"owner\":\"";
   appendJsonEscaped(out, k.owner);
   out += "\",\"scopes\":[";
-  appendScopeNamesJson(out, k.scopes);
+  if (madeForThisKvm(k)) appendScopeNamesJson(out, k.scopes);  // the bits mean other actions on another KVM
   out += "],\"access\":\"";
-  appendJsonEscaped(out, describeAccess(k.scopes).c_str());
-  out += "\",\"created\":" + String((unsigned long)k.created);
+  if (madeForThisKvm(k)) appendJsonEscaped(out, describeAccess(k.scopes).c_str());
+  else appendJsonEscaped(out, ("Made for " + kvmNameOf(k.kvm) + ", which is not selected").c_str());
+  out += "\",\"kvm\":\"";
+  appendJsonEscaped(out, k.kvm);
+  out += "\",\"kvmName\":\"";
+  appendJsonEscaped(out, kvmNameOf(k.kvm).c_str());
+  out += "\",\"active\":";
+  out += madeForThisKvm(k) ? "true" : "false";
+  out += ",\"created\":" + String((unsigned long)k.created);
   out += ",\"expires\":" + String((unsigned long)k.expires);
   out += ",\"lastUsed\":" + String((unsigned long)k.lastUsed);
   time_t now = clockNow();
