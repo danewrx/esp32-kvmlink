@@ -24,6 +24,9 @@
 #error "The board file must define BOARD_BOOT_BUTTON_GPIO, the button used for recovery."
 #endif
 
+#ifndef BOARD_BOOT_BUTTON_NAME
+#define BOARD_BOOT_BUTTON_NAME "BOOT"  // as printed on the board
+#endif
 #ifndef BOARD_STATUS_LED_KIND
 #define BOARD_STATUS_LED_KIND BOARD_LED_NONE
 #endif

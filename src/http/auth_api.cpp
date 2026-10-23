@@ -6,6 +6,8 @@
 #include "auth/login_limiter.h"
 #include "auth/session_store.h"
 #include "auth/user_store.h"
+#include "device/recovery_help.h"
+#include "net/provisioning.h"
 
 static WebServer *web = nullptr;
 
@@ -157,10 +159,15 @@ static void handleSession() {
   sendJson(200, body);
 }
 
+static void handleRecovery() {
+  sendJson(200, recoveryHelpJson(provisioningNetworkName()));
+}
+
 void authRegister(WebServer &server) {
   web = &server;
   server.on("/api/login", HTTP_POST, handleLogin);
   server.on("/api/logout", HTTP_POST, handleLogout);
   server.on("/api/session", HTTP_GET, handleSession);
   server.on("/api/password", HTTP_POST, handlePassword);
+  server.on("/api/recovery", HTTP_GET, handleRecovery);
 }

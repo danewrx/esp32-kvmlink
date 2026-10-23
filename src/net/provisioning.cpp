@@ -314,6 +314,10 @@ bool provisioningHandleNotFound(WebServer &server) {
   return true;
 }
 
+String provisioningNetworkName() {
+  return apName();
+}
+
 bool provisioningActive() {
   return active;
 }

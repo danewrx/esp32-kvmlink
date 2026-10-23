@@ -1,4 +1,6 @@
 (() => {
+  if (!window.kvm.signedIn()) return;
+
   const { api, tpl, fill } = window.kvm;
 
   const panel = document.getElementById('keys-panel');
@@ -109,7 +111,6 @@
   };
 
   const refreshList = async () => {
-    if (!window.kvm.signedIn()) return;
     if (!scopeInfo && !(await loadScopes())) return;
     const r = await api('/api/keys');
     if (!r || !r.ok) return;
@@ -215,16 +216,6 @@
 
   panel.addEventListener('toggle', () => {
     if (panel.open) refreshList();
-  });
-
-  document.addEventListener('kvm:signin', refreshList);
-
-  document.addEventListener('kvm:signout', () => {
-    result.replaceChildren();
-    list.replaceChildren();
-    groupsEl.replaceChildren();
-    scopeInfo = null;
-    resetForm();
   });
 
   refreshList();
