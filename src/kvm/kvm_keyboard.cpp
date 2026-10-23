@@ -5,9 +5,6 @@
 #include <class/hid/hid.h>
 #include <tusb.h>
 
-static const uint32_t KEY_HOLD_MS = 50;
-static const uint32_t KEY_GAP_MS  = 80;
-static const size_t   MAX_SEQ_KEYS = 2;
 static const uint32_t SEND_TIMEOUT_MS = 1000;
 static const uint32_t USB_DETACH_MS = 1500;
 
@@ -182,18 +179,14 @@ bool keyboardMounted() {
   return mounted;
 }
 
-static void tapKey(uint8_t usage) {
-  Keyboard.press(usage);
-  delay(KEY_HOLD_MS);
-  Keyboard.release(usage);
-  delay(KEY_GAP_MS);
-}
-
-bool typeSequence(uint8_t modifier, const uint8_t *keys, size_t count) {
-  if (!mounted || count > MAX_SEQ_KEYS) return false;
-  tapKey(modifier);
-  tapKey(modifier);
-  for (size_t i = 0; i < count; i++) tapKey(keys[i]);
+bool typeKeys(const uint8_t *usages, size_t count, uint16_t holdMs, uint16_t gapMs) {
+  if (!mounted) return false;
+  for (size_t i = 0; i < count; i++) {
+    Keyboard.press(usages[i]);
+    delay(holdMs);
+    Keyboard.release(usages[i]);
+    delay(gapMs);
+  }
   Keyboard.releaseAll();
   return true;
 }

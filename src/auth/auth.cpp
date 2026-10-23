@@ -29,7 +29,7 @@ Principal authenticate(WebServer &server, bool refresh) {
 
   who.authenticated = true;
   who.admin = role == Role::Admin;
-  who.scopes = SCOPE_ALL;
+  who.scopes = scopeAll();
   who.user = user;
   who.token = token;
   return who;

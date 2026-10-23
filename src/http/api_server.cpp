@@ -13,7 +13,7 @@
 #include "http/action_runner.h"
 #include "kvm/actions.h"
 #include "auth/auth.h"
-#include "kvm/kvm_keyboard.h"
+#include "kvm/driver.h"
 #include "net/provisioning.h"
 #include "http/web_ui.h"
 
@@ -30,7 +30,7 @@ static void sendJson(int status, const String &body) {
 
 static void handleHealth() {
   String body = "{\"ok\":true,\"keyboard\":";
-  body += keyboardMounted() ? "true" : "false";
+  body += kvmReady() ? "true" : "false";
   body += ",\"ip\":\"" + WiFi.localIP().toString() + "\"";
   body += ",\"rssi\":" + String(WiFi.RSSI());
   body += ",\"uptime\":" + String((unsigned long)(millis() / 1000));
@@ -51,7 +51,7 @@ static void handleActions() {
     body += "\",\"label\":\"";
     appendJsonEscaped(body, a.label);
     body += "\",\"group\":\"";
-    appendJsonEscaped(body, a.group);
+    appendJsonEscaped(body, actionGroupLabel(a));
     body += "\"";
     if (a.confirm) {
       body += ",\"confirm\":\"";

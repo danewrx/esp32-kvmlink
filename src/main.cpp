@@ -2,7 +2,7 @@
 #include "http/api_server.h"
 #include "auth/api_key_store.h"
 #include "core/config_store.h"
-#include "kvm/kvm_keyboard.h"
+#include "kvm/driver.h"
 #include "net/net_services.h"
 #include "net/provisioning.h"
 #include "device/recovery_button.h"
@@ -19,7 +19,7 @@ void setup() {
   configLoad();
   userStoreLoad();
   apiKeyStoreLoad();
-  keyboardSetup();
+  kvmSetup();
   netServicesSetup();
   wifiSetup();
   provisioningSetup();

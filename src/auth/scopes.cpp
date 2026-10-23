@@ -2,62 +2,70 @@
 
 #include <string.h>
 #include "core/json_util.h"
+#include "kvm/profiles.h"
 
-struct ActionScope {
-  const char *id;
-  uint64_t bit;
-};
+static const size_t NAME_LEN = 40;
 
-static const ActionScope ACTION_SCOPES[] = {
-  {"pc1", SCOPE_PC1},           {"pc2", SCOPE_PC2},
-  {"prev", SCOPE_PREV},         {"next", SCOPE_NEXT},
-  {"mon1", SCOPE_MON1},         {"mon2", SCOPE_MON2},
-  {"focus", SCOPE_FOCUS},       {"follow", SCOPE_FOLLOW},
-  {"usb-audio", SCOPE_USB_AUDIO},
-  {"km-mode", SCOPE_KM_MODE},   {"network", SCOPE_NETWORK},
-  {"edid", SCOPE_EDID},         {"wheel", SCOPE_WHEEL},
-  {"buzzer", SCOPE_BUZZER},
-  {"rgb-off", SCOPE_RGB_OFF},   {"rgb-follow", SCOPE_RGB_FOLLOW},
-  {"rgb-marquee", SCOPE_RGB_MARQUEE}, {"rgb-breath", SCOPE_RGB_BREATH},
-};
+// Rebuilt when the KVM in use changes
+static const KvmProfile *built = nullptr;
+static ScopeGroup groups[KVM_MAX_GROUPS];
+static char groupNames[KVM_MAX_GROUPS][NAME_LEN];
+static char actionNames[KVM_MAX_ACTIONS][NAME_LEN];
+static uint64_t actionsAll = 0;
 
-static const ScopeGroup GROUPS[] = {
-  {"actions:switch-pc", "Switch PC",     SCOPES_SWITCH_PC},
-  {"actions:monitors",  "Monitors",      SCOPES_MONITORS},
-  {"actions:audio-usb", "Audio and USB", SCOPES_AUDIO_USB},
-  {"actions:lighting",  "Lighting",      SCOPES_LIGHTING},
-  {"actions:settings",  "KVM settings",  SCOPES_SETTINGS},
-};
+static void build() {
+  const KvmProfile &profile = kvmProfile();
+  if (built == &profile) return;
+  built = &profile;
 
-uint64_t scopeForAction(const Action &action) {
-  for (const ActionScope &s : ACTION_SCOPES) {
-    if (strcmp(s.id, action.id) == 0) return s.bit;
+  actionsAll = 0;
+  for (size_t i = 0; i < profile.actionCount && i < KVM_MAX_ACTIONS; i++) {
+    snprintf(actionNames[i], NAME_LEN, "actions:%s", profile.actions[i].id);
+    actionsAll |= profile.actions[i].scope;
   }
-  return 0;
+  for (size_t g = 0; g < profile.groupCount && g < KVM_MAX_GROUPS; g++) {
+    snprintf(groupNames[g], NAME_LEN, "actions:%s", profile.groups[g].id);
+    groups[g].name = groupNames[g];
+    groups[g].label = profile.groups[g].label;
+    groups[g].mask = 0;
+    for (size_t i = 0; i < profile.actionCount; i++) {
+      if (strcmp(profile.actions[i].group, profile.groups[g].id) == 0) groups[g].mask |= profile.actions[i].scope;
+    }
+  }
+}
+
+uint64_t scopeActionsAll() {
+  build();
+  return actionsAll;
+}
+
+uint64_t scopeAll() {
+  return scopeActionsAll() | SCOPE_LOG_READ;
 }
 
 size_t scopeGroupCount() {
-  return sizeof(GROUPS) / sizeof(GROUPS[0]);
+  build();
+  return kvmProfile().groupCount;
 }
 
 const ScopeGroup &scopeGroup(size_t index) {
-  return GROUPS[index];
+  build();
+  return groups[index];
 }
 
 const char *scopeName(uint64_t bit) {
-  static char names[sizeof(ACTION_SCOPES) / sizeof(ACTION_SCOPES[0])][24];
+  build();
   if (bit == SCOPE_LOG_READ) return "log:read";
-  for (size_t i = 0; i < sizeof(ACTION_SCOPES) / sizeof(ACTION_SCOPES[0]); i++) {
-    if (ACTION_SCOPES[i].bit != bit) continue;
-    snprintf(names[i], sizeof(names[i]), "actions:%s", ACTION_SCOPES[i].id);
-    return names[i];
+  const KvmProfile &profile = kvmProfile();
+  for (size_t i = 0; i < profile.actionCount && i < KVM_MAX_ACTIONS; i++) {
+    if (profile.actions[i].scope == bit) return actionNames[i];
   }
   return "";
 }
 
 void appendScopeNamesJson(String &out, uint64_t mask) {
   bool first = true;
-  for (uint64_t bit = 1; bit && bit <= SCOPE_LOG_READ; bit <<= 1) {
+  for (uint64_t bit = 1; bit; bit <<= 1) {
     if (!(mask & bit)) continue;
     const char *name = scopeName(bit);
     if (!name[0]) continue;
@@ -70,23 +78,25 @@ void appendScopeNamesJson(String &out, uint64_t mask) {
 }
 
 static bool scopeFromName(const String &name, uint64_t &mask) {
+  build();
   if (name == "actions") {
-    mask |= SCOPES_ACTIONS_ALL;
+    mask |= actionsAll;
     return true;
   }
   if (name == "log:read") {
     mask |= SCOPE_LOG_READ;
     return true;
   }
-  for (const ScopeGroup &g : GROUPS) {
-    if (name == g.name) {
-      mask |= g.mask;
+  for (size_t g = 0; g < kvmProfile().groupCount && g < KVM_MAX_GROUPS; g++) {
+    if (name == groups[g].name) {
+      mask |= groups[g].mask;
       return true;
     }
   }
-  for (const ActionScope &s : ACTION_SCOPES) {
-    if (name == String("actions:") + s.id) {
-      mask |= s.bit;
+  const KvmProfile &profile = kvmProfile();
+  for (size_t i = 0; i < profile.actionCount && i < KVM_MAX_ACTIONS; i++) {
+    if (name == actionNames[i]) {
+      mask |= profile.actions[i].scope;
       return true;
     }
   }

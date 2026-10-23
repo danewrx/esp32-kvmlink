@@ -7,6 +7,7 @@
 #include "core/clock_util.h"
 #include "core/json_util.h"
 #include "auth/scopes.h"
+#include "kvm/actions.h"
 
 static WebServer *web = nullptr;
 
@@ -31,7 +32,7 @@ static const unsigned EXPIRY_DEFAULT_DAYS = 30;
 
 static String describeAccess(uint64_t mask) {
   String out;
-  if ((mask & SCOPES_ACTIONS_ALL) == SCOPES_ACTIONS_ALL) {
+  if ((mask & scopeActionsAll()) == scopeActionsAll()) {
     out = "All actions";
   } else {
     for (size_t g = 0; g < scopeGroupCount(); g++) {
@@ -210,7 +211,7 @@ static void handleScopes() {
     bool first = true;
     for (size_t i = 0; i < actionCount(); i++) {
       const Action &a = actionAt(i);
-      uint64_t bit = scopeForAction(a);
+      uint64_t bit = a.scope;
       if (!(group.mask & bit)) continue;
       if (!first) body += ',';
       first = false;
