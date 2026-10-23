@@ -99,6 +99,15 @@ The firmware needs a chip with a USB device port: an ESP32-S2 or ESP32-S3. Every
 
 If the board has a screen, define `BOARD_HAS_DISPLAY 1` in its file and put the driver behind that macro. `src/core/board.h` explains what each setting does and stops the build with a clear message if one is missing.
 
+## Adding a KVM
+
+Each KVM model is a profile: its actions, how they are grouped, and how it is controlled. The web pages, the API and the API key scopes all follow the profile.
+
+1. Copy `src/kvm/profiles/tesmart_dks202_m24.cpp` and its header, and fill in the groups, the actions and the hotkey style (how many times the prefix is tapped, and the hold and gap times).
+2. Give every action its own scope with `KVM_SCOPE(n)`. A scope number is permanent: stored API keys depend on it, so never renumber or reuse one in a profile. Bit 18 is reserved for reading the log.
+3. List the profile in `src/kvm/profiles.cpp`. The first one listed is the default.
+4. Run `pio test -e native`. `test_profiles` checks every profile for unique ids, single-bit scopes and valid groups.
+
 ## Pull requests
 
 - The **PR title** uses the same format as a commit subject, e.g. `fix(usb): re-enumerate after reset`.

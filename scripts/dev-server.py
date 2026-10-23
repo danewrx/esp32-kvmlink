@@ -7,7 +7,7 @@ by passing requests through to a real board or with fake data:
     scripts/dev-server.py --mock
     scripts/dev-server.py --board http://192.168.10.199
 
-It restarts itself when this script or the firmware tables it reads change.
+It restarts itself when this script or the KVM profiles it reads change.
 
 In mock mode, open /__dev to switch scenarios (keyboard unplugged, clock not set, empty or full log,
 setup page states) and sign in with the account printed at startup.
@@ -60,26 +60,41 @@ def read(path):
         return f.read()
 
 
-def load_firmware_tables():
-    actions = []
-    for m in re.finditer(r'^\s*\{"([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*\w+,\s*\{[^}]*\}(?:,\s*"([^"]*)")?\},',
-                         read(os.path.join(SRC, "kvm", "actions.cpp")), re.M):
-        actions.append({"id": m.group(1), "label": m.group(2), "group": m.group(3), "confirm": m.group(4)})
+def profile_files():
+    """The KVM profile the firmware uses by default: the first one listed in src/kvm/profiles.cpp."""
+    registry = read(os.path.join(SRC, "kvm", "profiles.cpp"))
+    listed = re.findall(r"&([A-Z0-9_]+),", registry.split("PROFILES[]", 1)[-1])
+    if not listed:
+        sys.exit("dev-server: could not find the list of KVM profiles in src/kvm/profiles.cpp. "
+                 "Update profile_files() in scripts/dev-server.py.")
+    folder = os.path.join(SRC, "kvm", "profiles")
+    for name in sorted(os.listdir(folder)):
+        path = os.path.join(folder, name)
+        if name.endswith(".cpp") and ("const KvmProfile %s =" % listed[0]) in read(path):
+            return path
+    sys.exit("dev-server: no file under src/kvm/profiles/ defines %s." % listed[0])
 
-    scopes_cpp = read(os.path.join(SRC, "auth", "scopes.cpp"))
-    scopes_h = read(os.path.join(SRC, "auth", "scopes.h"))
-    action_bit = dict(re.findall(r'\{"([a-z0-9-]+)",\s*(SCOPE_[A-Z0-9_]+)\}', scopes_cpp))
-    masks = {name: [b.strip() for b in body.split("|")]
-             for name, body in re.findall(r"static const uint(?:32|64)_t (SCOPES_[A-Z_]+)\s*=\s*([^;]+);", scopes_h)}
+
+def load_firmware_tables():
+    text = read(profile_files())
+    group_block = text.split("KvmGroup GROUPS[]", 1)[-1].split("};", 1)[0]
+    group_defs = re.findall(r'\{"([a-z0-9-]+)",\s*"([^"]+)"\}', group_block)
+
+    labels = dict(group_defs)
+    actions = []
+    for m in re.finditer(r'^\s*\{"([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*\w+,\s*\{[^}]*\},\s*KVM_SCOPE\(\d+\)'
+                         r'(?:,\s*"([^"]*)")?\},', text, re.M):
+        actions.append({"id": m.group(1), "label": m.group(2), "group_id": m.group(3),
+                        "group": labels.get(m.group(3), m.group(3)), "confirm": m.group(4)})
+
     groups = []
-    for scope, label, mask in re.findall(r'\{"(actions:[a-z-]+)",\s*"([^"]+)",\s*(SCOPES_[A-Z_]+)\}', scopes_cpp):
-        bits = set(masks[mask])
-        members = [a for a in actions if action_bit.get(a["id"]) in bits]
-        groups.append({"scope": scope, "label": label, "actions": [
+    for gid, label in group_defs:
+        members = [a for a in actions if a["group_id"] == gid]
+        groups.append({"scope": "actions:" + gid, "label": label, "actions": [
             {"scope": "actions:" + a["id"], "id": a["id"], "label": a["label"]} for a in members]})
 
     if not actions or not groups or sum(len(g["actions"]) for g in groups) != len(actions):
-        sys.exit("dev-server: could not read the action and scope tables from src/. "
+        sys.exit("dev-server: could not read the groups and actions from the KVM profile in src/kvm/profiles/. "
                  "Update load_firmware_tables() in scripts/dev-server.py.")
     return actions, groups
 
@@ -670,9 +685,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def watch_for_changes():
-    """Restart when this script, or the firmware tables the mock is built from, change on disk."""
-    files = [os.path.abspath(__file__)] + [
-        os.path.join(SRC, *p) for p in (("kvm", "actions.cpp"), ("auth", "scopes.cpp"), ("auth", "scopes.h"))]
+    """Restart when this script, or the KVM profiles the mock is built from, change on disk."""
+    profiles = os.path.join(SRC, "kvm", "profiles")
+    files = [os.path.abspath(__file__), os.path.join(SRC, "kvm", "profiles.cpp")] + [
+        os.path.join(profiles, f) for f in sorted(os.listdir(profiles))]
 
     def stamp():
         return [os.stat(f).st_mtime for f in files if os.path.exists(f)]

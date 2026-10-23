@@ -79,7 +79,7 @@ static int findById(const char *id) {
 
 KeyCreate apiKeyCreate(const String &name, const String &owner, uint64_t scopes, uint32_t expiresInDays,
                        String &keyOut, ApiKeyInfo &info) {
-  if (!apiKeyNameValid(name) || scopes == 0 || (scopes & ~SCOPE_ALL) || expiresInDays > MAX_KEY_EXPIRY_DAYS) {
+  if (!apiKeyNameValid(name) || scopes == 0 || (scopes & ~scopeAll()) || expiresInDays > MAX_KEY_EXPIRY_DAYS) {
     return KeyCreate::Invalid;
   }
   time_t now = clockNow();
