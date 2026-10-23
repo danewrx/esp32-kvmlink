@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KVM</title>
   <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/kvm.js" defer></script>
   <script src="/assets/app.js" defer></script>
   <script src="/assets/dashboard.js" defer></script>
   <script src="/assets/keys.js" defer></script>
 </head>
-<body>
+<body class="pending">
   <main>
     <h1>KVM</h1>
     <noscript><p class="err">This page needs JavaScript.</p></noscript>
@@ -18,9 +19,9 @@
 
     <section id="status"></section>
 
-    <p id="whoami" hidden>Signed in as <strong id="whoami-name"></strong> <button id="signout" type="button">Sign out</button></p>
+    <p id="whoami">Signed in as <strong id="whoami-name"></strong> <button id="signout" type="button">Sign out</button></p>
 
-    <details id="account" hidden>
+    <details id="account">
       <summary>Account</summary>
       <form id="password-form">
         <h2>Change password</h2>
@@ -36,7 +37,7 @@
       </form>
     </details>
 
-    <details id="keys-panel" hidden>
+    <details id="keys-panel">
       <summary>API keys</summary>
       <p class="muted">Keys let scripts and other tools run actions without your password. Each key only gets the scopes you choose.</p>
       <div id="keys-result" role="status"></div>
@@ -58,16 +59,6 @@
         <button type="submit">Generate key</button>
       </form>
     </details>
-
-    <form id="login" hidden>
-      <h2>Sign in</h2>
-      <p id="login-error" class="err" role="alert" hidden></p>
-      <label for="username">Username</label>
-      <input id="username" autocomplete="username" autocapitalize="none">
-      <label for="password">Password</label>
-      <input id="password" type="password" autocomplete="current-password">
-      <button type="submit">Sign in</button>
-    </form>
 
     <section>
       <h2>Actions</h2>

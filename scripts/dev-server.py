@@ -7,6 +7,8 @@ by passing requests through to a real board or with fake data:
     scripts/dev-server.py --mock
     scripts/dev-server.py --board http://192.168.10.199
 
+It restarts itself when this script or the firmware tables it reads change.
+
 In mock mode, open /__dev to switch scenarios (keyboard unplugged, clock not set, empty or full log,
 setup page states) and sign in with the account printed at startup.
 """
@@ -27,7 +29,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, "web")
 SRC = os.path.join(ROOT, "src")
 
-PAGES = {"/": "index.html", "/setup": "setup.html"}
+PAGES = {"/": "index.html", "/login": "login.html", "/setup": "setup.html"}
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}
 
 # What the board sends with every page, so a change the real device would block is blocked here too.
@@ -354,6 +356,23 @@ class MockBoard:
             self.add_log("127.0.0.1", "login", 200, self.user, "user", took=480)
             return 200, {"token": token, "user": self.user, "role": "admin", "expiresIn": 1800}
 
+        if path == "/api/recovery" and method == "GET":
+            return 200, {
+                "title": "Forgot your password?",
+                "intro": "Passwords cannot be recovered, but you can reset the accounts from the KVM itself. "
+                         "You need to be next to it.",
+                "options": [
+                    {"title": "Reset the accounts",
+                     "steps": "Hold the BOOT button for 3 seconds until the LED turns amber, then let go.",
+                     "effect": "Removes all accounts and API keys. The Wi-Fi settings are kept."},
+                    {"title": "Reset everything",
+                     "steps": "Hold the BOOT button for 10 seconds until the LED turns red, then let go.",
+                     "effect": "Removes all accounts, API keys and the Wi-Fi settings."},
+                ],
+                "after": "The KVM restarts after the LED flashes green. Join the Wi-Fi network called KVM-Setup-C0E8 "
+                         "and create a new admin account on the page that opens.",
+            }
+
         if path == "/api/logout" and method == "POST":
             if not user:
                 return deny()
@@ -650,6 +669,25 @@ class Handler(BaseHTTPRequestHandler):
     do_GET = do_POST = do_DELETE = do_HEAD = handle_request
 
 
+def watch_for_changes():
+    """Restart when this script, or the firmware tables the mock is built from, change on disk."""
+    files = [os.path.abspath(__file__)] + [
+        os.path.join(SRC, *p) for p in (("kvm", "actions.cpp"), ("auth", "scopes.cpp"), ("auth", "scopes.h"))]
+
+    def stamp():
+        return [os.stat(f).st_mtime for f in files if os.path.exists(f)]
+
+    def loop():
+        seen = stamp()
+        while True:
+            time.sleep(1)
+            if stamp() != seen:
+                print("\nChanged on disk, restarting...", flush=True)
+                os.execv(sys.executable, [sys.executable] + sys.argv)
+
+    threading.Thread(target=loop, daemon=True).start()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = parser.add_mutually_exclusive_group()
@@ -672,8 +710,9 @@ def main():
         print("Mock board. Sign in as %s / %s. Scenarios: http://%s:%d/__dev" % (
             args.user.lower(), args.password, args.host, args.port))
 
+    watch_for_changes()
     server = ThreadingHTTPServer((args.host, args.port), Handler)
-    print("Serving web/ at http://%s:%d/  (setup page: /setup)" % (args.host, args.port))
+    print("Serving web/ at http://%s:%d/  (sign-in: /login, setup page: /setup)" % (args.host, args.port))
     try:
         server.serve_forever()
     except KeyboardInterrupt:

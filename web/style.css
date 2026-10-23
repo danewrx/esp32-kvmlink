@@ -1,5 +1,6 @@
 :root { color-scheme: light dark; font-family: system-ui, sans-serif; --ok: #1a7f37; --err: #cf222e; --line: color-mix(in srgb, currentColor 25%, transparent); }
 body { margin: 0; }
+body.pending main { visibility: hidden; }
 main { max-width: 52rem; margin: 0 auto; padding: 1rem; }
 h1, h2, h3 { margin: 1rem 0 .5rem; }
 h3 { font-size: .9rem; text-transform: uppercase; letter-spacing: .05em; opacity: .7; }
@@ -11,8 +12,22 @@ h3 { font-size: .9rem; text-transform: uppercase; letter-spacing: .05em; opacity
 .status div { display: flex; gap: .4rem; }
 .status dt { opacity: .7; }
 .status dd { margin: 0; font-weight: 600; }
-#login { margin: 1rem 0; padding: .75rem 1rem 1rem; border: 1px solid var(--line); border-radius: .4rem; max-width: 22rem; }
-#login h2 { margin-top: 0; }
+body.auth main { box-sizing: border-box; max-width: none; min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; }
+#backdrop { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; color: CanvasText; opacity: .3; pointer-events: none; }
+body.auth::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at center, transparent 15%, Canvas 90%); }
+.auth-box { width: 100%; max-width: 22rem; }
+.card { container-type: inline-size; padding: 1.5rem; border: 1px solid var(--line); border-radius: .75rem; background: color-mix(in srgb, Canvas 94%, CanvasText 6%); box-shadow: 0 .6rem 2rem rgb(0 0 0 / .22), 0 .1rem .3rem rgb(0 0 0 / .12); }
+.logo { display: flex; justify-content: center; margin: 0 0 1.25rem; }
+.logo pre { margin: 0; font: 7px/1 ui-monospace, "DejaVu Sans Mono", "Cascadia Mono", Consolas, monospace; font-size: calc(100cqw / 33); white-space: pre; }
+.forgot { margin: 1rem 0 0; text-align: center; font-size: .9rem; }
+dialog { box-sizing: border-box; width: min(26rem, calc(100% - 2rem)); padding: 1.25rem 1.5rem; border: 1px solid var(--line); border-radius: .75rem; background: color-mix(in srgb, Canvas 94%, CanvasText 6%); color: inherit; box-shadow: 0 1rem 3rem rgb(0 0 0 / .35); }
+dialog::backdrop { background: rgb(0 0 0 / .55); }
+dialog h2 { margin: 0 0 .5rem; font-size: 1.2rem; }
+dialog .option { margin: .75rem 0; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: .5rem; }
+dialog .option h3 { margin: 0 0 .25rem; font-size: .8rem; }
+dialog .option p { margin: .25rem 0; }
+dialog button { margin-top: .5rem; width: 100%; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 #login label { display: block; margin: .6rem 0 .2rem; font-weight: 600; }
 #login input { width: 100%; box-sizing: border-box; padding: .5rem; font: inherit; }
 #login button { margin-top: 1rem; width: 100%; }

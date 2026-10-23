@@ -1,4 +1,6 @@
 (() => {
+  if (!window.kvm.signedIn()) return;
+
   const { api, tpl, fill } = window.kvm;
 
   const LOG_ROWS = 30;
@@ -34,7 +36,6 @@
   };
 
   const refreshActions = async () => {
-    if (!window.kvm.signedIn()) return;
     const r = await api('/actions');
     if (!r || !r.ok) return;
 
@@ -62,7 +63,6 @@
   };
 
   const refreshLog = async () => {
-    if (!window.kvm.signedIn()) return;
     const r = await api('/log?limit=100');
     if (!r || !r.ok) return;
 
@@ -109,17 +109,6 @@
     show(window.kvm.message(r.data, 'The action failed'), r.ok ? 'ok' : 'err');
     refreshActions();
     refreshLog();
-  });
-
-  document.addEventListener('kvm:signin', () => {
-    refreshActions();
-    refreshLog();
-  });
-
-  document.addEventListener('kvm:signout', () => {
-    actionsEl.replaceChildren();
-    logEl.replaceChildren();
-    resultEl.replaceChildren();
   });
 
   refreshStatus();

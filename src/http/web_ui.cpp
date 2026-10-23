@@ -8,6 +8,10 @@
   extern "C" const uint8_t _binary_web_##name##_end[]
 
 EMBEDDED(index_html);
+EMBEDDED(login_html);
+EMBEDDED(kvm_js);
+EMBEDDED(login_js);
+EMBEDDED(backdrop_js);
 EMBEDDED(style_css);
 EMBEDDED(app_js);
 EMBEDDED(dashboard_js);
@@ -23,6 +27,10 @@ struct Asset {
 
 static const Asset ASSETS[] = {
   {"/",                    "text/html; charset=utf-8",       _binary_web_index_html_start,     _binary_web_index_html_end},
+  {"/login",               "text/html; charset=utf-8",       _binary_web_login_html_start,     _binary_web_login_html_end},
+  {"/assets/kvm.js",       "text/javascript; charset=utf-8", _binary_web_kvm_js_start,         _binary_web_kvm_js_end},
+  {"/assets/login.js",     "text/javascript; charset=utf-8", _binary_web_login_js_start,       _binary_web_login_js_end},
+  {"/assets/backdrop.js",  "text/javascript; charset=utf-8", _binary_web_backdrop_js_start,    _binary_web_backdrop_js_end},
   {"/assets/style.css",    "text/css; charset=utf-8",        _binary_web_style_css_start,      _binary_web_style_css_end},
   {"/assets/app.js",       "text/javascript; charset=utf-8", _binary_web_app_js_start,         _binary_web_app_js_end},
   {"/assets/dashboard.js", "text/javascript; charset=utf-8", _binary_web_dashboard_js_start,   _binary_web_dashboard_js_end},
@@ -33,7 +41,8 @@ static const Asset ASSETS[] = {
 static WebServer *web = nullptr;
 
 static void serveAsset(const Asset &asset) {
-  if (strcmp(asset.path, "/") == 0 && provisioningActive()) {
+  bool isPage = strcmp(asset.path, "/") == 0 || strcmp(asset.path, "/login") == 0;
+  if (isPage && provisioningActive()) {
     web->sendHeader("Location", "/setup");
     web->send(303);
     return;
