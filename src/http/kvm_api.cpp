@@ -18,6 +18,14 @@ static void appendProfile(String &out, const KvmProfile &profile) {
   appendJsonEscaped(out, profile.id);
   out += "\",\"name\":\"";
   appendJsonEscaped(out, profile.name);
+  out += "\",\"brand\":\"";
+  appendJsonEscaped(out, profile.brand);
+  out += "\",\"model\":\"";
+  appendJsonEscaped(out, profile.model);
+  out += "\",\"image\":\"";
+  appendJsonEscaped(out, profile.image);
+  out += "\",\"brandLogo\":\"";
+  appendJsonEscaped(out, profile.brandLogo);
   out += "\"}";
 }
 

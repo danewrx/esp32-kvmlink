@@ -30,11 +30,11 @@ WEB = os.path.join(ROOT, "web")
 SRC = os.path.join(ROOT, "src")
 
 PAGES = {"/": "index.html", "/login": "login.html", "/setup": "setup.html"}
-TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}
+TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".jpg": "image/jpeg", ".png": "image/png"}
 
 # What the board sends with every page, so a change the real device would block is blocked here too.
 SECURITY_HEADERS = {
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; "
                                "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -109,7 +109,12 @@ def load_firmware_profile(path):
     if not header or not actions or not groups or sum(len(g["actions"]) for g in groups) != len(actions):
         sys.exit("dev-server: could not read the KVM profile in %s. " % path +
                  "Update load_firmware_profile() in scripts/dev-server.py.")
-    return {"id": header.group(1), "name": header.group(2), "actions": actions, "groups": groups}
+    presentation = re.search(r'sizeof\(ACTIONS\) / sizeof\(ACTIONS\[0\]\),\s*"([^"]*)",\s*"([^"]*)",\s*"([^"]*)",\s*"([^"]*)"', text)
+    return {"id": header.group(1), "name": header.group(2), "actions": actions, "groups": groups,
+            "brand": presentation.group(1) if presentation else "",
+            "model": presentation.group(2) if presentation else header.group(2),
+            "image": presentation.group(3) if presentation else "",
+            "brandLogo": presentation.group(4) if presentation else ""}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -363,7 +368,7 @@ class MockBoard:
                     self.use_profile(wanted)
                     self.add_log("127.0.0.1", "kvm:select", 200, user, "user")
             return 200, {"active": {"id": self.profile["id"], "name": self.profile["name"]},
-                         "profiles": [{"id": p["id"], "name": p["name"]} for p in self.listed_profiles()]}
+                         "profiles": [{k: p[k] for k in ("id", "name", "brand", "model", "image", "brandLogo")} for p in self.listed_profiles()]}
 
         if path == "/actions" and method == "GET":
             out = []
@@ -653,8 +658,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def static(self, path):
         name = PAGES.get(path)
-        if not name and path.startswith("/assets/") and path.endswith((".css", ".js")):
-            name = os.path.basename(path)
+        if not name and path.startswith("/assets/") and path.endswith((".css", ".js", ".jpg", ".png")):
+            name = path.removeprefix("/assets/")
+            if ".." in name.split("/"):
+                return False
         if not name or os.path.splitext(name)[1] not in TYPES or not os.path.isfile(os.path.join(WEB, name)):
             return False
         with open(os.path.join(WEB, name), "rb") as f:

@@ -52,6 +52,10 @@ struct KvmProfile {
   size_t groupCount;
   const Action *actions;
   size_t actionCount;
+  const char *brand;
+  const char *model;
+  const char *image;
+  const char *brandLogo;
 };
 
 // Label of the group with this id, or the id itself when there is no such group

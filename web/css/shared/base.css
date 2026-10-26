@@ -1,0 +1,29 @@
+:root { color-scheme: light dark; font-family: var(--mono); font-size: 14px; line-height: 1.5; --bg: light-dark(#fafafa, #000); --text: light-dark(#252525, #ddd); --control: light-dark(#ededed, #202020); --ok: #1a7f37; --err: #cf222e; --line: color-mix(in srgb, currentColor 10%, transparent); --panel: light-dark(#f2f2f2, #111); --mono: ui-monospace, "DejaVu Sans Mono", "Cascadia Mono", Consolas, monospace; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+:root { --accent: light-dark(#175cd3, #8ab4ff); }
+:root[data-accent="purple"] { --accent: light-dark(#7135b8, #c4a0ff); }
+:root[data-accent="pink"] { --accent: light-dark(#b42373, #ff9ccc); }
+:root[data-accent="orange"] { --accent: light-dark(#a84908, #ffb47d); }
+:root[data-accent="green"] { --accent: light-dark(#26703b, #8bd89e); }
+:root[data-accent="teal"] { --accent: light-dark(#087573, #7bd8d3); }
+body { margin: 0; background: var(--bg); color: var(--text); accent-color: var(--accent); }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+::selection { background: var(--accent); color: Canvas; }
+main { max-width: 52rem; margin: 0 auto; padding: 1rem; }
+h1, h2, h3 { margin: 1rem 0 .5rem; font-weight: 500; }
+h3 { font-size: .9rem; text-transform: lowercase; letter-spacing: 0; opacity: .7; }
+.ok { color: var(--ok); }
+.err { color: var(--err); }
+.warn { color: #b26a00; font-weight: 600; }
+.muted { opacity: .7; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#banner { margin: .75rem 0; padding: .6rem .75rem; border: 1px solid var(--err); border-radius: .4rem; font-weight: 600; }
+
+button { padding: .5rem .8rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--control); color: inherit; font: inherit; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--line); }
+button:disabled { opacity: .5; cursor: progress; }
+button small { display: block; font-size: .7rem; font-weight: 400; opacity: .65; }
+button.danger { border-color: var(--err); color: var(--err); }
+

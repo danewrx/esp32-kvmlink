@@ -42,4 +42,8 @@ const KvmProfile TESMART_DKS203_M24 = {
   sizeof(GROUPS) / sizeof(GROUPS[0]),
   ACTIONS,
   sizeof(ACTIONS) / sizeof(ACTIONS[0]),
+  "TESmart",
+  "DKS203-M24",
+  "/assets/images/kvm/tesmart/dks203-m24.jpg",
+  "/assets/images/brands/tesmart.png",
 };

@@ -4,13 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KVM</title>
-  <script src="/assets/theme.js"></script>
-  <link rel="stylesheet" href="/assets/style.css">
-  <script src="/assets/kvm.js" defer></script>
-  <script src="/assets/app.js" defer></script>
-  <script src="/assets/dashboard.js" defer></script>
-  <script src="/assets/keys.js" defer></script>
-  <script src="/assets/kvm-panel.js" defer></script>
+  <script src="/assets/js/shared/theme.js"></script>
+  <link rel="stylesheet" href="/assets/css/shared/base.css">
+  <link rel="stylesheet" href="/assets/css/pages/dashboard.css">
+  <link rel="stylesheet" href="/assets/css/pages/login.css">
+  <link rel="stylesheet" href="/assets/css/pages/setup.css">
+  <link rel="stylesheet" href="/assets/css/shared/controls.css">
+  <script src="/assets/js/shared/kvm.js" defer></script>
+  <script src="/assets/js/dashboard/app.js" defer></script>
+  <script src="/assets/js/dashboard/dashboard.js" defer></script>
+  <script src="/assets/js/dashboard/keys.js" defer></script>
+  <script src="/assets/js/dashboard/kvm-panel.js" defer></script>
 </head>
 <body class="app pending">
   <div class="shell">
@@ -23,7 +27,6 @@
         </ul>
       </div>
       <ul>
-          <li><a class="nav-item" href="#kvm" data-view="kvm"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></span><span>kvm</span></a></li>
           <li><a class="nav-item" href="#settings" data-view="settings" aria-label="Settings"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></span><span>settings</span></a></li>
           <li><a class="nav-item" href="#account" data-view="account"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></span><span>account</span></a></li>
           <li><button class="nav-item" id="signout" type="button"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span><span>sign out</span></button></li>
@@ -33,9 +36,22 @@
     <div class="content">
       <header class="topbar">
         <h1 id="view-title"></h1>
+        <div class="kvm-picker">
+          <button class="pill" id="kvm-toggle" type="button" aria-expanded="false" aria-controls="kvm-picker-panel" aria-haspopup="dialog">
+            <span id="pill-kvm" data-f="kvm">KVM</span>
+            <svg class="icon kvm-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div id="kvm-picker-panel" role="dialog" aria-label="Select KVM" hidden>
+            <p class="muted">Choose which KVM this board controls. Each KVM has its own actions and API keys.</p>
+            <p id="kvm-result" role="status"></p>
+            <div class="kvm-browser">
+              <nav id="kvm-brands" class="kvm-brands" aria-label="KVM brands"></nav>
+              <div id="kvm-options" class="kvm-grid"></div>
+            </div>
+          </div>
+        </div>
         <div class="pills">
           <span class="pill" id="pill-keyboard"><span class="dot"></span><span data-f="keyboard"></span></span>
-          <span class="pill" id="pill-kvm" data-f="kvm"></span>
         </div>
       </header>
 
@@ -56,16 +72,6 @@
 
         <section class="view" id="view-log" data-title="Log" hidden>
           <div id="log"></div>
-        </section>
-
-        <section class="view" id="view-kvm" data-title="KVM" hidden>
-          <p class="muted">Choose which KVM this board controls. Each KVM has its own actions and its own API keys.</p>
-          <p id="kvm-result" role="status"></p>
-          <form id="kvm-form" class="panel">
-            <label for="kvm-select">KVM</label>
-            <select id="kvm-select"></select>
-            <button type="submit">Use this KVM</button>
-          </form>
         </section>
 
         <section class="view" id="view-settings" data-title="Settings" hidden>
@@ -162,6 +168,18 @@
       </main>
     </div>
   </div>
+
+  <template id="tpl-kvm-brand">
+    <button type="button"><img class="brand-logo" alt="" width="64" height="20" hidden><span data-f="brand"></span></button>
+  </template>
+
+  <template id="tpl-kvm-option">
+    <button class="kvm-option" type="button">
+      <img alt="" width="240" height="160">
+      <span class="muted" data-f="brand"></span>
+      <strong data-f="model"></strong>
+    </button>
+  </template>
 
   <template id="tpl-status">
     <dl class="status">

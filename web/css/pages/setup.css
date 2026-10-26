@@ -1,0 +1,9 @@
+/* first-run setup page */
+body.setup main { max-width: 28rem; line-height: 1.4; }
+body.setup h1 { font-size: 1.5rem; }
+body.setup h2 { font-size: 1.1rem; margin: 1.6rem 0 .2rem; }
+body.setup p { margin: .4rem 0; }
+body.setup label { display: block; margin: .8rem 0 .2rem; font-weight: 600; }
+body.setup input, body.setup select, body.setup button { width: 100%; box-sizing: border-box; padding: .6rem; font: inherit; }
+body.setup button { margin-top: 1rem; }
+
