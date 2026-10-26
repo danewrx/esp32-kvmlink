@@ -27,6 +27,25 @@ input:not([type=checkbox]):not([type=radio]), select {
   color: inherit;
 }
 .settings-card { box-sizing: border-box; max-width: 44rem; margin-bottom: 1.25rem; padding: 1.5rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); }
+.settings-category { max-width: 44rem; margin-bottom: 2rem; }
+.settings-category > h2 { display: flex; align-items: center; gap: .85rem; margin: 0 0 1rem; font-size: 1rem; font-weight: 600; }
+.settings-category > h2::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.settings-category > .settings-card:last-child { margin-bottom: 0; }
+.settings-card h3 { margin: 0; font-size: 1.15rem; text-transform: none; opacity: 1; }
+#profile-management > p { font-size: .9rem; }
+#packages-result:empty, #import-result:empty { display: none; }
+.package-list { margin: 0; padding: 0; list-style: none; }
+.package-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.1rem 0; border-top: 1px solid var(--line); }
+.package-row:last-child { padding-bottom: 0; }
+.package-details { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.package-details strong { font-weight: 500; }
+.package-details p { margin: .3rem 0 0; font-size: .85rem; }
+.package-details small { margin-left: .5rem; font-size: .75rem; white-space: nowrap; }
+.package-details small[hidden] { display: none; }
+.package-badges { display: flex; flex-wrap: wrap; gap: .4rem; }
+.package-badges span { margin-top: .5rem; padding: .15rem .5rem; border: 1px solid var(--line); border-radius: 999px; font-size: .7rem; opacity: .7; }
+.package-row button { flex: none; margin-left: auto; font-size: .85rem; }
+.package-row button:disabled { cursor: default; }
 .setting { min-width: 0; margin: 0; padding: 0; border: 0; }
 .home-main .group { margin-bottom: 1rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); }
 .home-main .group h3 { margin-top: 0; }
@@ -154,18 +173,22 @@ input:not([type=checkbox]):not([type=radio]), select {
 .kvm-option .kvm-selected { padding: .3rem; border-color: var(--accent); color: var(--accent); }
 .kvm-selected .icon { display: block; width: 1rem; height: 1rem; }
 .kvm-option[aria-pressed="false"] .kvm-selected { display: none; }
-#profile-import-form { margin: 0; padding: 1.15rem; border-top: 1px solid var(--line); }
-#profile-import-form label { display: block; margin-bottom: .5rem; }
-#profile-import-form input { box-sizing: border-box; max-width: 100%; }
-#profile-import-form button { display: block; margin-top: 1rem; }
+.import-heading { display: flex; align-items: center; gap: .8rem; }
+.import-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border-radius: .7rem; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+#profile-import-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem .75rem; align-items: center; margin: 1.25rem 0 0; }
+#profile-import-form label { grid-column: 1 / -1; font-size: .85rem; opacity: .7; }
+#profile-file { box-sizing: border-box; width: 100%; min-width: 0; min-height: 3.25rem; padding: .4rem; font: .85rem var(--mono); }
+#profile-file::file-selector-button { margin-right: .75rem; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--panel); color: var(--text); font: inherit; cursor: pointer; }
+#profile-file:not(:disabled)::file-selector-button:hover { border-color: var(--accent); }
+#profile-import-form button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3.25rem; padding: .6rem 1rem; font-size: .85rem; }
+#profile-import-form button .icon { width: 1.1rem; height: 1.1rem; }
 #view-store .card-heading h2 { font-size: 1.15rem; }
 #view-store > p { margin: .75rem 0; font-size: .9rem; }
 #catalog-result:empty { display: none; }
-.catalog-management { margin-top: 1.5rem; border: 1px solid var(--line); border-radius: .85rem; background: var(--panel); }
-.catalog-management summary { padding: 1rem 1.15rem; font-size: .9rem; cursor: pointer; }
 @media (max-width: 40rem) {
   .catalog-heading { flex-wrap: wrap; gap: .75rem; }
   #kvm-picker-panel { width: calc(100vw - 7rem); }
+  #profile-import-form { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   .catalog-card { transition: none; }

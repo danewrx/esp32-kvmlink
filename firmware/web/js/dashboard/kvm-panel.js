@@ -10,8 +10,12 @@
   const storeResult = document.getElementById('catalog-result');
   const catalogueList = document.getElementById('catalog-list');
   const importForm = document.getElementById('profile-import-form');
+  const importResult = document.getElementById('import-result');
+  const management = document.getElementById('profile-management');
+  const packages = document.getElementById('installed-packages');
+  const packagesResult = document.getElementById('packages-result');
   let animation;
-  let storeRefreshPending = false;
+  let viewRefreshPending = false;
   let catalogueProfiles = [];
   let state;
   let busy = false;
@@ -24,14 +28,14 @@
   const lock = (value) => {
     busy = value;
     toggle.disabled = value && panel.hidden;
-    [panel, catalogue].forEach((container) => {
+    [panel, catalogue, management, importForm].forEach((container) => {
       container.querySelectorAll('button, input, select').forEach((control) => {
         control.disabled = value || control.dataset.unavailable === 'true';
       });
     });
-    if (!value && storeRefreshPending) {
-      storeRefreshPending = false;
-      if (window.kvm.view === 'store') queueMicrotask(() => refreshStore());
+    if (!value && viewRefreshPending) {
+      viewRefreshPending = false;
+      if (['store', 'settings'].includes(window.kvm.view)) queueMicrotask(() => refreshProfiles());
     }
   };
 
@@ -85,13 +89,7 @@
 
   const renderStore = () => {
     if (!state) return;
-    const profiles = [...catalogueProfiles];
-    state.profiles.forEach((profile) => {
-      if (!profiles.some((entry) => entry.id === profile.id)) {
-        profiles.push({ ...profile, profileVersion: profile.version });
-      }
-    });
-    catalogueList.replaceChildren(...profiles.map((profile) => {
+    catalogueList.replaceChildren(...catalogueProfiles.map((profile) => {
       const local = state.profiles.find((entry) => entry.id === profile.id);
       const card = fill(tpl('tpl-catalog-profile'), profile);
       card.querySelector('[data-f="description"]').hidden = !profile.description;
@@ -112,6 +110,21 @@
     lock(busy);
   };
 
+  const renderPackages = () => {
+    if (!state) return;
+    packages.replaceChildren(...state.profiles.map((profile) => {
+      const row = fill(tpl('tpl-installed-package'), { ...profile, model: profile.model || profile.name });
+      row.querySelector('[data-builtin]').hidden = !profile.builtin;
+      row.querySelector('[data-active]').hidden = profile.id !== state.active.id;
+      row.querySelector('small').hidden = !profile.version;
+      const uninstall = row.querySelector('button');
+      uninstall.dataset.profile = profile.id;
+      uninstall.dataset.unavailable = String(!profile.canRemove);
+      return row;
+    }));
+    lock(busy);
+  };
+
   const load = async (target = result) => {
     const r = await api('/api/kvm');
     if (!r || !r.ok) {
@@ -123,6 +136,7 @@
     importForm.querySelector('button').dataset.unavailable = String(!state.storageReady);
     render();
     renderStore();
+    renderPackages();
     return true;
   };
 
@@ -148,15 +162,18 @@
     finally { lock(false); }
   });
 
-  const refreshStore = async () => {
-    if (busy) { storeRefreshPending = true; return; }
-    storeResult.textContent = '';
+  const refreshProfiles = async () => {
+    if (busy) { viewRefreshPending = true; return; }
+    const store = window.kvm.view === 'store';
+    const target = store ? storeResult : packagesResult;
+    target.textContent = '';
     lock(true);
     try {
-      if (await load(storeResult)) await loadCatalogue();
+      if (await load(target) && store) await loadCatalogue();
     } finally { lock(false); }
   };
-  document.getElementById('catalog-refresh').addEventListener('click', refreshStore);
+  document.getElementById('catalog-refresh').addEventListener('click', refreshProfiles);
+  document.getElementById('packages-refresh').addEventListener('click', refreshProfiles);
 
   options.addEventListener('click', async (event) => {
     const button = event.target.closest('button[data-profile]');
@@ -179,14 +196,15 @@
     location.reload();
   });
 
-  const mutate = async (path, request) => {
+  const mutate = async (path, request, target = storeResult) => {
     if (busy) return;
     lock(true);
     try {
       const r = await api(path, request);
-      if (!r || r.status === 401) return;
-      say(window.kvm.message(r.data, ''), r.ok ? 'ok' : 'err');
-      if (r.ok && await load(storeResult)) {
+      if (!r) { say('Cannot reach the board.', 'err', target); return; }
+      if (r.status === 401) return;
+      say(window.kvm.message(r.data, ''), r.ok ? 'ok' : 'err', target);
+      if (r.ok && await load(target)) {
         if (!catalogue.hidden) await loadCatalogue();
       }
     } finally { lock(false); }
@@ -200,6 +218,10 @@
       mutate('/api/kvm/install', { method: 'POST', timeoutMs: 45000, body: new URLSearchParams({ profile: button.dataset.profile }) });
     }
   });
+  packages.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-profile]');
+    if (button) mutate('/api/kvm/profiles/' + encodeURIComponent(button.dataset.profile), { method: 'DELETE' }, packagesResult);
+  });
   importForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (busy || !state) return;
@@ -207,9 +229,9 @@
     let manifest = '';
     if (file) {
       try { manifest = await file.slice(0, state.maxManifestBytes + 1).text(); }
-      catch (err) { say('The selected file could not be read.', 'err'); return; }
+      catch (err) { say('The selected file could not be read.', 'err', importResult); return; }
     }
-    await mutate('/api/kvm/import', { method: 'POST', body: new URLSearchParams({ manifest }) });
+    await mutate('/api/kvm/import', { method: 'POST', body: new URLSearchParams({ manifest }) }, importResult);
   });
 
   document.addEventListener('click', (event) => {
@@ -224,6 +246,6 @@
   });
   document.addEventListener('kvm:view', (event) => {
     close();
-    if (event.detail === 'store') refreshStore();
+    if (['store', 'settings'].includes(event.detail)) refreshProfiles();
   });
 })();
