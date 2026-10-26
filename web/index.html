@@ -69,15 +69,34 @@
         </section>
 
         <section class="view" id="view-settings" data-title="Settings" hidden>
-          <div class="panel">
-            <h3>Appearance</h3>
-            <label for="theme-select">Theme</label>
-            <select id="theme-select" aria-describedby="theme-help">
-              <option value="auto">Auto</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
-            <p class="muted" id="theme-help">Auto follows your device’s appearance. Your choice is saved in this browser.</p>
+          <div class="settings-card">
+          <fieldset class="setting" aria-describedby="theme-help">
+            <legend>theme</legend>
+            <div class="segments">
+              <label><input type="radio" name="theme" value="auto"><span>auto</span></label>
+              <label><input type="radio" name="theme" value="light"><span>light</span></label>
+              <label><input type="radio" name="theme" value="dark"><span>dark</span></label>
+            </div>
+            <p class="muted" id="theme-help">auto theme switches between light and dark depending on your device’s display mode.</p>
+          </fieldset>
+          </div>
+          <div class="settings-card">
+          <fieldset class="setting" aria-describedby="accent-help">
+            <legend>accent colour</legend>
+            <div class="accent-options">
+              <label class="swatch" data-colour="blue" title="blue"><input type="radio" name="accent" value="blue"><span><span class="sr-only">blue</span></span></label>
+              <label class="swatch" data-colour="purple" title="purple"><input type="radio" name="accent" value="purple"><span><span class="sr-only">purple</span></span></label>
+              <label class="swatch" data-colour="pink" title="pink"><input type="radio" name="accent" value="pink"><span><span class="sr-only">pink</span></span></label>
+              <label class="swatch" data-colour="orange" title="orange"><input type="radio" name="accent" value="orange"><span><span class="sr-only">orange</span></span></label>
+              <label class="swatch" data-colour="green" title="green"><input type="radio" name="accent" value="green"><span><span class="sr-only">green</span></span></label>
+              <label class="swatch" data-colour="teal" title="teal"><input type="radio" name="accent" value="teal"><span><span class="sr-only">teal</span></span></label>
+              <div class="custom-swatch">
+                <label class="swatch" title="custom colour"><input type="radio" name="accent" value="custom"><span><span class="sr-only">custom colour</span><svg class="icon picker-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5M14 5l5 5M15 6 4 17v3h3L18 9"/><path d="m14 5 3-3a2.1 2.1 0 0 1 3 3l-3 3"/></svg></span></label>
+                <input type="color" id="custom-accent" value="#8ab4ff" aria-label="Choose custom accent colour" title="Choose custom accent colour">
+              </div>
+            </div>
+            <p class="muted" id="accent-help">used across the site. appearance preferences are saved in this browser.</p>
+          </fieldset>
           </div>
         </section>
 

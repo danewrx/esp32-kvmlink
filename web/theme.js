@@ -1,40 +1,77 @@
 (() => {
-  const key = 'kvm-theme';
-  const normalize = (value) => ['light', 'dark'].includes(value) ? value : 'auto';
-  let theme = 'auto';
+  const preferences = [
+    { name: 'theme', key: 'kvm-theme', values: ['auto', 'light', 'dark'], fallback: 'auto' },
+    { name: 'accent', key: 'kvm-accent', values: ['blue', 'purple', 'pink', 'orange', 'green', 'teal', 'custom'], fallback: 'blue' },
+  ];
 
+  const customKey = 'kvm-custom-accent';
+  const applyCustom = (value) => {
+    const colour = /^#[0-9a-f]{6}$/i.test(value) ? value : '#8ab4ff';
+    document.documentElement.style.setProperty('--custom-accent', colour);
+    const picker = document.getElementById('custom-accent');
+    if (picker) picker.value = colour;
+    return colour;
+  };
+  let customColour;
   try {
-    theme = normalize(localStorage.getItem(key));
+    customColour = localStorage.getItem(customKey);
   } catch (err) {
-    // The theme still works when browser storage is unavailable.
+    // Use the default colour when storage is unavailable.
   }
+  customColour = applyCustom(customColour);
 
-  const apply = (value) => {
-    theme = normalize(value);
-    document.documentElement.dataset.theme = theme;
-    const select = document.getElementById('theme-select');
-    if (select) select.value = theme;
+  const apply = (preference, value) => {
+    preference.value = preference.values.includes(value) ? value : preference.fallback;
+    document.documentElement.dataset[preference.name] = preference.value;
+    document.querySelectorAll('input[name="' + preference.name + '"]').forEach((input) => {
+      input.checked = input.value === preference.value;
+    });
   };
 
-  apply(theme);
+  preferences.forEach((preference) => {
+    let value = preference.fallback;
+    try {
+      value = localStorage.getItem(preference.key);
+    } catch (err) {
+      // Appearance still works when browser storage is unavailable.
+    }
+    apply(preference, value);
+  });
 
   document.addEventListener('DOMContentLoaded', () => {
-    const select = document.getElementById('theme-select');
-    if (!select) return;
-    select.value = theme;
-    select.addEventListener('change', () => {
-      apply(select.value);
+    applyCustom(customColour);
+    const picker = document.getElementById('custom-accent');
+    if (picker) picker.addEventListener('input', () => {
+      customColour = applyCustom(picker.value);
+      const accent = preferences.find((preference) => preference.name === 'accent');
+      apply(accent, 'custom');
       try {
-        localStorage.setItem(key, theme);
+        localStorage.setItem(customKey, customColour);
+        localStorage.setItem(accent.key, 'custom');
       } catch (err) {
-        // Keep the selection for this page when storage is unavailable.
+        // Keep the colour for this page when storage is unavailable.
       }
+    });
+    preferences.forEach((preference) => {
+      apply(preference, preference.value);
+      document.querySelectorAll('input[name="' + preference.name + '"]').forEach((input) => {
+        input.addEventListener('change', () => {
+          if (!input.checked) return;
+          apply(preference, input.value);
+          try {
+            localStorage.setItem(preference.key, preference.value);
+          } catch (err) {
+            // Keep the selection for this page when storage is unavailable.
+          }
+        });
+      });
     });
   });
 
   window.addEventListener('storage', (event) => {
-    if (event.storageArea === localStorage && (event.key === key || event.key === null)) {
-      apply(event.newValue);
-    }
+    if (event.key === customKey || event.key === null) customColour = applyCustom(event.newValue);
+    preferences.forEach((preference) => {
+      if (event.key === preference.key || event.key === null) apply(preference, event.newValue);
+    });
   });
 })();
