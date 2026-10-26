@@ -15,17 +15,15 @@
   <div class="shell">
     <nav class="sidebar" aria-label="Main">
       <div class="nav-group">
-        <a class="brand" href="#actions" aria-label="NET-KVM">KVM</a>
+        <a class="brand" href="#home" aria-label="NET-KVM">KVM</a>
         <ul>
-          <li><a class="nav-item" href="#actions" data-view="actions"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg></span><span>actions</span></a></li>
+          <li><a class="nav-item" href="#home" data-view="home"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span><span>home</span></a></li>
           <li><a class="nav-item" href="#log" data-view="log"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg></span><span>log</span></a></li>
         </ul>
       </div>
       <ul>
           <li><a class="nav-item" href="#kvm" data-view="kvm"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></span><span>kvm</span></a></li>
-          <li><a class="nav-item" href="#keys" data-view="keys"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8"/><path d="m16 7 3 3"/><path d="m14 9 2 2"/></svg></span><span>keys</span></a></li>
           <li><a class="nav-item" href="#account" data-view="account"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></span><span>account</span></a></li>
-          <li><a class="nav-item" href="#status" data-view="status"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg></span><span>status</span></a></li>
           <li><button class="nav-item" id="signout" type="button"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span><span>sign out</span></button></li>
       </ul>
     </nav>
@@ -43,9 +41,15 @@
         <noscript><p class="err">This page needs JavaScript.</p></noscript>
         <p id="banner" class="err" role="alert" hidden></p>
 
-        <section class="view" id="view-actions" data-title="Actions">
-          <div id="actions" data-keyboard="on"></div>
-          <p id="result" role="status"></p>
+        <section class="view home" id="view-home" data-title="Home">
+          <div class="home-main">
+            <div id="actions" data-keyboard="on"></div>
+            <p id="result" role="status"></p>
+          </div>
+          <aside class="home-stats" aria-label="KVM stats">
+            <h2>Stats</h2>
+            <div id="status"></div>
+          </aside>
         </section>
 
         <section class="view" id="view-log" data-title="Log" hidden>
@@ -62,7 +66,22 @@
           </form>
         </section>
 
-        <section class="view" id="view-keys" data-title="API keys" hidden>
+        <section class="view" id="view-account" data-title="Account" hidden>
+          <p>Signed in as <strong id="whoami-name"></strong>.</p>
+          <form id="password-form" class="panel">
+            <h3>Change password</h3>
+            <p id="password-message" role="status"></p>
+            <label for="current-password">Current password</label>
+            <input id="current-password" type="password" autocomplete="current-password">
+            <label for="new-password">New password</label>
+            <input id="new-password" type="password" autocomplete="new-password">
+            <label for="confirm-password">Confirm new password</label>
+            <input id="confirm-password" type="password" autocomplete="new-password">
+            <button type="submit">Change password</button>
+            <p class="muted">Your other signed-in sessions will be signed out.</p>
+          </form>
+
+          <h2>API keys</h2>
           <p class="muted">Keys let scripts and other tools run actions without your password. Each key only gets the scopes you choose.</p>
           <div id="keys-result" role="status"></div>
           <div id="keys-list"></div>
@@ -84,25 +103,6 @@
           </form>
         </section>
 
-        <section class="view" id="view-account" data-title="Account" hidden>
-          <p>Signed in as <strong id="whoami-name"></strong>.</p>
-          <form id="password-form" class="panel">
-            <h3>Change password</h3>
-            <p id="password-message" role="status"></p>
-            <label for="current-password">Current password</label>
-            <input id="current-password" type="password" autocomplete="current-password">
-            <label for="new-password">New password</label>
-            <input id="new-password" type="password" autocomplete="new-password">
-            <label for="confirm-password">Confirm new password</label>
-            <input id="confirm-password" type="password" autocomplete="new-password">
-            <button type="submit">Change password</button>
-            <p class="muted">Your other signed-in sessions will be signed out.</p>
-          </form>
-        </section>
-
-        <section class="view" id="view-status" data-title="Status" hidden>
-          <div id="status"></div>
-        </section>
       </main>
     </div>
   </div>

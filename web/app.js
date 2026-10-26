@@ -19,14 +19,14 @@
   document.getElementById('whoami-name').textContent = kvm.user();
 
   // Scripts for a view listen for kvm:view.
-  const VIEWS = ['actions', 'log', 'kvm', 'keys', 'account', 'status'];
+  const VIEWS = ['home', 'log', 'kvm', 'account'];
   const sections = VIEWS.map((name) => document.getElementById('view-' + name));
   const links = document.querySelectorAll('.nav-item[data-view]');
   const title = document.getElementById('view-title');
 
   const showView = () => {
     const wanted = location.hash.slice(1);
-    const name = VIEWS.includes(wanted) ? wanted : 'actions';
+    const name = VIEWS.includes(wanted) ? wanted : 'home';
     sections.forEach((section) => { section.hidden = section.id !== 'view-' + name; });
     links.forEach((link) => {
       if (link.dataset.view === name) link.setAttribute('aria-current', 'page');

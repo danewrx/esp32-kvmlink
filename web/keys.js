@@ -3,7 +3,7 @@
 
   const { api, tpl, fill } = window.kvm;
 
-  const panel = document.getElementById('view-keys');
+  const panel = document.getElementById('view-account');
   const result = document.getElementById('keys-result');
   const list = document.getElementById('keys-list');
   const form = document.getElementById('key-form');
@@ -217,7 +217,7 @@
   });
 
   document.addEventListener('kvm:view', (e) => {
-    if (e.detail === 'keys') refreshList();
+    if (e.detail === 'account') refreshList();
   });
 
 })();

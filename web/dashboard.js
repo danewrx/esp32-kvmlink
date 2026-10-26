@@ -119,7 +119,7 @@
   });
 
   document.addEventListener('kvm:view', (e) => {
-    if (e.detail === 'actions') refreshActions();
+    if (e.detail === 'home') refreshActions();
     if (e.detail === 'log') refreshLog();
   });
 
