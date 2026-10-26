@@ -124,6 +124,26 @@ The dashboard can import a manifest without the catalogue. Installed profiles pe
 
 The mock serves the local catalogue and simulates install/import/remove. It reads its profile data from the manifests. Editing a catalogue file restarts the dev server.
 
+## Testing the catalogue locally
+
+Start the catalogue server from the repository root:
+
+```bash
+python3 tools/catalog/server.py --host 0.0.0.0 --port 8081
+```
+
+The index is at `http://127.0.0.1:8081/index.json`. The server exposes only catalogue JSON files and images. It validates and generates the index on each request, so edits take effect immediately. Without `--host`, it binds to loopback only.
+
+For a board on the same LAN, use this computer's LAN address rather than `localhost`. Build the dedicated test environment with that address:
+
+```bash
+KVM_CATALOG_URL=http://192.168.1.10:8081/ pio run -d firmware -e local_catalog
+```
+
+Replace the example IP with your computer's address. This command builds without flashing. The `local_catalog` environment enables HTTP downloads and HTTP catalogue images for testing; normal firmware builds continue to require HTTPS and validate certificates. Manifest validation and checksum checks apply in both environments.
+
+The server and catalogue checks run with `python3 -m unittest discover -s tools/catalog -p 'test_*.py'`. The dashboard mock continues to use its own local catalogue; the standalone server is for exercising actual downloads.
+
 ## Pull requests
 
 - The **PR title** uses the same format as a commit subject, e.g. `fix(usb): re-enumerate after reset`.
