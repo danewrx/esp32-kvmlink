@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Validates a commit subject / PR title against the project's Conventional Commits rules.
-# Usage: scripts/check-commit-subject.sh "feat(usb): add boot keyboard descriptor"
+# Usage: tools/ci/check-commit-subject.sh "feat(usb): add boot keyboard descriptor"
 # Used by the commit-msg hook and the PR checks workflow, so the rules live in one place.
 set -euo pipefail
 

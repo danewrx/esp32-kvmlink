@@ -13,7 +13,7 @@
 static KvmManifest downloaded;
 void setUp() {
   if (kvmProfileById("tesmart-dks203-m24")) return;
-  std::ifstream file("catalog/brands/tesmart/models/dks203-m24/manifest.json");
+  std::ifstream file(KVM_TEST_CATALOG_DIR "/brands/tesmart/models/dks203-m24/manifest.json");
   std::string json((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
   const char *error = nullptr;
   TEST_ASSERT_TRUE_MESSAGE(downloaded.parse(json.c_str(), json.size(), error), error ? error : "Could not load catalogue profile");

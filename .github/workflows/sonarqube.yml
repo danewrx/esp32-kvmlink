@@ -27,7 +27,7 @@ jobs:
       - name: Generate compile_commands.json
         run: |
           pip install platformio
-          pio run -t compiledb
+          pio run -d firmware -t compiledb
 
       - uses: SonarSource/sonarqube-scan-action@v6
         env:

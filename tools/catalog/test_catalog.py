@@ -41,7 +41,7 @@ class CatalogueTests(unittest.TestCase):
             json.loads('{"id":"one", "id":"two"}', object_pairs_hook=build.unique_object)
 
 
-_spec = importlib.util.spec_from_file_location("dev_server", build.ROOT / "scripts/dev-server.py")
+_spec = importlib.util.spec_from_file_location("dev_server", build.ROOT / "tools/web/dev-server.py")
 dev_server = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(dev_server)
 

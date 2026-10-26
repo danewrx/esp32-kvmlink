@@ -21,12 +21,12 @@ jobs:
       - name: PR title
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: scripts/check-commit-subject.sh "$PR_TITLE"
+        run: tools/ci/check-commit-subject.sh "$PR_TITLE"
 
       - name: Branch name
         env:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
-        run: scripts/check-branch-name.sh "$HEAD_REF"
+        run: tools/ci/check-branch-name.sh "$HEAD_REF"
 
       - name: Commit messages
         env:
@@ -38,7 +38,7 @@ jobs:
             case "$subject" in
               "Revert \""* | "fixup! "* | "squash! "* | "amend! "*) continue ;;
             esac
-            scripts/check-commit-subject.sh "$subject" || status=1
+            tools/ci/check-commit-subject.sh "$subject" || status=1
           done < <(git log --no-merges --format=%s "$BASE_SHA..$HEAD_SHA")
           exit $status
 
@@ -67,7 +67,7 @@ jobs:
 
       - run: pip install platformio
 
-      - run: pio run -e ${{ matrix.board }}
+      - run: pio run -d firmware -e ${{ matrix.board }}
 
   unit-tests:
     name: Unit tests
@@ -81,7 +81,7 @@ jobs:
 
       - run: pip install platformio
 
-      - run: pio test -e native
+      - run: pio test -d firmware -e native
 
   catalogue:
     name: Validate KVM catalogue

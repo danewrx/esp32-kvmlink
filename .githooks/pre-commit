@@ -5,4 +5,4 @@ set -euo pipefail
 branch="$(git symbolic-ref --short -q HEAD || true)"
 [[ -n "$branch" ]] || exit 0  # detached HEAD (rebase, bisect, ...)
 
-exec "$(git rev-parse --show-toplevel)/scripts/check-branch-name.sh" "$branch"
+exec "$(git rev-parse --show-toplevel)/tools/ci/check-branch-name.sh" "$branch"

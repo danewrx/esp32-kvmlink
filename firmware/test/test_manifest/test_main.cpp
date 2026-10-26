@@ -8,7 +8,7 @@
 
 static std::string fixture;
 void setUp() {
-  std::ifstream file("catalog/brands/tesmart/models/dks202-m24/manifest.json");
+  std::ifstream file(KVM_TEST_CATALOG_DIR "/brands/tesmart/models/dks202-m24/manifest.json");
   fixture.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
 }
 void tearDown() {}
@@ -106,11 +106,11 @@ void test_trailing_data_is_rejected() {
 }
 
 void test_every_catalogue_profile_loads_with_the_firmware_parser() {
-  std::ifstream file("catalog/index.json");
+  std::ifstream file(KVM_TEST_CATALOG_DIR "/index.json");
   JsonDocument index;
   TEST_ASSERT_FALSE(bool(deserializeJson(index, file)));
   for (JsonObjectConst entry : index["profiles"].as<JsonArrayConst>()) {
-    std::string path = std::string("catalog/") + entry["manifest"].as<const char *>();
+    std::string path = std::string(KVM_TEST_CATALOG_DIR "/") + entry["manifest"].as<const char *>();
     std::ifstream manifestFile(path);
     std::string json((std::istreambuf_iterator<char>(manifestFile)), std::istreambuf_iterator<char>());
     KvmManifest manifest; const char *error = nullptr;

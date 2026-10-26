@@ -1,4 +1,4 @@
 .pio/
 compile_commands.json
-include/secrets.h
+firmware/include/secrets.h
 __pycache__/

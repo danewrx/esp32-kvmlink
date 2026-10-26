@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Local server for working on the web UI without flashing the board.
 
-It serves web/ straight from disk, so a browser refresh shows your edits, and answers the API either
+It serves firmware/web/ straight from disk, so a browser refresh shows your edits, and answers the API either
 by passing requests through to a real board or with fake data:
 
-    scripts/dev-server.py --mock
-    scripts/dev-server.py --board http://192.168.10.199
+    tools/web/dev-server.py --mock
+    tools/web/dev-server.py --board http://192.168.10.199
 
 It restarts itself when this script or the KVM profiles it reads change.
 
@@ -27,9 +27,10 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WEB = os.path.join(ROOT, "web")
-SRC = os.path.join(ROOT, "src")
+ROOT = str(Path(__file__).resolve().parents[2])
+FIRMWARE = Path(ROOT) / "firmware"
+WEB = str(FIRMWARE / "web")
+SRC = str(FIRMWARE / "src")
 CATALOG = Path(ROOT) / "catalog"
 _spec = importlib.util.spec_from_file_location("catalog_builder", Path(ROOT) / "tools/catalog/build.py")
 catalog_builder = importlib.util.module_from_spec(_spec)
@@ -49,7 +50,7 @@ SECURITY_HEADERS = {
 
 
 def json_error(error, message=None):
-    """Same shape as jsonError() in src/core/json_util.cpp."""
+    """Same shape as jsonError() in firmware/src/core/json_util.cpp."""
     if message is None:
         message = error[:1].upper() + error[1:]
         if message[-1:] not in ".!?":
@@ -67,12 +68,12 @@ def read(path):
 
 
 def profile_files():
-    """The files of the KVM profiles the firmware lists in src/kvm/profiles.cpp, in order (the first is the default)."""
+    """The files of the KVM profiles the firmware lists in firmware/src/kvm/profiles.cpp, in order (the first is the default)."""
     registry = read(os.path.join(SRC, "kvm", "profiles.cpp"))
     listed = re.findall(r"&([A-Z0-9_]+),", registry.split("profiles[KVM_MAX_PROFILES]", 1)[-1].split("};", 1)[0])
     if not listed:
-        sys.exit("dev-server: could not find the list of KVM profiles in src/kvm/profiles.cpp. "
-                 "Update profile_files() in scripts/dev-server.py.")
+        sys.exit("dev-server: could not find the list of KVM profiles in firmware/src/kvm/profiles.cpp. "
+                 "Update profile_files() in tools/web/dev-server.py.")
     folder = os.path.join(SRC, "kvm", "profiles")
     paths = []
     for symbol in listed:
@@ -82,7 +83,7 @@ def profile_files():
                 paths.append(path)
                 break
         else:
-            sys.exit("dev-server: no file under src/kvm/profiles/ defines %s." % symbol)
+            sys.exit("dev-server: no file under firmware/src/kvm/profiles/ defines %s." % symbol)
     return paths
 
 
@@ -131,7 +132,7 @@ def load_firmware_profile(path):
 
     if not header or not actions or not groups or sum(len(g["actions"]) for g in groups) != len(actions):
         sys.exit("dev-server: could not read the KVM profile in %s. " % path +
-                 "Update load_firmware_profile() in scripts/dev-server.py.")
+                 "Update load_firmware_profile() in tools/web/dev-server.py.")
     return {"id": header.group(1), "name": header.group(2), "actions": actions, "groups": groups}
 
 
@@ -881,7 +882,7 @@ def main():
 
     watch_for_changes()
     server = ThreadingHTTPServer((args.host, args.port), Handler)
-    print("Serving web/ at http://%s:%d/  (sign-in: /login, setup page: /setup)" % (args.host, args.port))
+    print("Serving firmware/web/ at http://%s:%d/  (sign-in: /login, setup page: /setup)" % (args.host, args.port))
     try:
         server.serve_forever()
     except KeyboardInterrupt:
