@@ -14,6 +14,18 @@
 
   const passwordForm = document.getElementById('password-form');
   const passwordMessage = document.getElementById('password-message');
+  const passwordDialog = document.getElementById('password-dialog');
+
+  document.getElementById('change-password').addEventListener('click', () => {
+    passwordMessage.textContent = '';
+    passwordDialog.showModal();
+    document.getElementById('current-password').focus();
+  });
+  document.getElementById('close-password-dialog').addEventListener('click', () => passwordDialog.close());
+  passwordDialog.addEventListener('close', () => passwordForm.reset());
+  document.addEventListener('kvm:view', (event) => {
+    if (event.detail !== 'account' && passwordDialog.open) passwordDialog.close();
+  });
 
   document.body.classList.remove('pending');
   document.getElementById('whoami-name').textContent = kvm.user();

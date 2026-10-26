@@ -7,6 +7,16 @@
   const result = document.getElementById('keys-result');
   const list = document.getElementById('keys-list');
   const form = document.getElementById('key-form');
+  const dialog = document.getElementById('key-dialog');
+  const formResult = document.getElementById('key-form-result');
+  const addKey = document.getElementById('add-key');
+
+  addKey.addEventListener('click', () => {
+    formResult.replaceChildren();
+    dialog.showModal();
+    nameInput.focus();
+  });
+  document.getElementById('close-key-dialog').addEventListener('click', () => dialog.close());
   const groupsEl = document.getElementById('scope-groups');
   const nameInput = document.getElementById('key-name');
   const expirySelect = document.getElementById('key-expiry');
@@ -161,16 +171,19 @@
       body: new URLSearchParams({ name: nameInput.value, scopes: scopes.join(','), expires_in_days: String(days) }),
     });
     submit.disabled = false;
-    if (!r || r.status === 401) return;
+    if (r && r.status === 401) return;
 
-    if (!r.ok) {
-      say(window.kvm.message(r.data, 'The key could not be created.'), 'err');
+    if (!r || !r.ok) {
+      formResult.textContent = r ? window.kvm.message(r.data, 'The key could not be created.') : 'Cannot reach the board.';
+      formResult.className = 'err';
       return;
     }
 
     const box = fill(tpl('tpl-new-key'), { name: r.data.info.name });
     box.querySelector('#new-key-value').value = r.data.key;
     result.replaceChildren(box);
+    dialog.close();
+    box.querySelector('#new-key-value').focus();
     resetForm();
     refreshList();
   });
@@ -218,6 +231,7 @@
 
   document.addEventListener('kvm:view', (e) => {
     if (e.detail === 'account') refreshList();
+    else if (dialog.open) dialog.close();
   });
 
 })();
