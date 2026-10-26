@@ -9,4 +9,4 @@ case "$subject" in
   "Merge "* | "Revert \""* | "fixup! "* | "squash! "* | "amend! "*) exit 0 ;;
 esac
 
-exec "$(git rev-parse --show-toplevel)/scripts/check-commit-subject.sh" "$subject"
+exec "$(git rev-parse --show-toplevel)/tools/ci/check-commit-subject.sh" "$subject"

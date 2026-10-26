@@ -1,7 +1,27 @@
 [
-  { "label": "pio: build",            "command": "pio run" },
-  { "label": "pio: upload + monitor", "command": "pio run -t upload -t monitor" },
-  { "label": "pio: monitor",          "command": "pio device monitor" },
-  { "label": "pio: upload (OTA)",     "command": "pio run -e kvm_ota -t upload" },
-  { "label": "pio: compile_commands", "command": "pio run -t compiledb" }
+  {
+    "label": "pio: build",
+    "command": "pio run",
+    "cwd": "$ZED_WORKTREE_ROOT/firmware"
+  },
+  {
+    "label": "pio: upload + monitor",
+    "command": "pio run -t upload -t monitor",
+    "cwd": "$ZED_WORKTREE_ROOT/firmware"
+  },
+  {
+    "label": "pio: monitor",
+    "command": "pio device monitor",
+    "cwd": "$ZED_WORKTREE_ROOT/firmware"
+  },
+  {
+    "label": "pio: upload (OTA)",
+    "command": "pio run -e kvm_ota -t upload",
+    "cwd": "$ZED_WORKTREE_ROOT/firmware"
+  },
+  {
+    "label": "pio: compile_commands",
+    "command": "pio run -t compiledb",
+    "cwd": "$ZED_WORKTREE_ROOT/firmware"
+  }
 ]
