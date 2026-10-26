@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    {
+      "id": "tesmart-dks202-m24",
+      "name": "TESmart DKS202-M24",
+      "brand": "TESmart",
+      "model": "DKS202-M24",
+      "profileVersion": 1,
+      "engine": "usb-hotkeys-v1",
+      "manifest": "brands/tesmart/models/dks202-m24/manifest.json",
+      "sha256": "c5968dec17d1898b2754d7f7fe569b8bbb4c64254a1bd8310246d1fa2206b99a",
+      "bytes": 4137,
+      "image": "brands/tesmart/models/dks202-m24/photo.jpg",
+      "brandLogo": "brands/tesmart/logo.png"
+    },
+    {
+      "id": "tesmart-dks203-m24",
+      "name": "TESmart DKS203-M24",
+      "brand": "TESmart",
+      "model": "DKS203-M24",
+      "profileVersion": 1,
+      "engine": "usb-hotkeys-v1",
+      "manifest": "brands/tesmart/models/dks203-m24/manifest.json",
+      "sha256": "56433ca3e086d67bfa5ac60329b3e805061072e8d4c0446c90343b99c5b9568c",
+      "bytes": 4321,
+      "image": "brands/tesmart/models/dks203-m24/photo.jpg",
+      "brandLogo": "brands/tesmart/logo.png"
+    }
+  ]
+}
