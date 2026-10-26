@@ -31,6 +31,8 @@ static void appendProfile(String &out, const KvmProfile &profile) {
   appendJsonEscaped(out, profile.image ? profile.image : "");
   out += "\",\"brandLogo\":\"";
   appendJsonEscaped(out, profile.brandLogo ? profile.brandLogo : "");
+  out += "\",\"author\":\"";
+  appendJsonEscaped(out, profile.author ? profile.author : "Unknown");
   out += "\",\"version\":" + String((unsigned long)kvmStoredVersion(profile.id));
   out += ",\"builtin\":";
   out += !strcmp(profile.id, kvmProfileAt(0).id) ? "true" : "false";

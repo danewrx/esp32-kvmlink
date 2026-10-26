@@ -29,6 +29,7 @@ void test_catalogue_matches_fallback() {
   TEST_ASSERT_EQUAL_STRING(fallback.name, profile.name);
   TEST_ASSERT_EQUAL_STRING(fallback.brand, profile.brand);
   TEST_ASSERT_EQUAL_STRING(fallback.model, profile.model);
+  TEST_ASSERT_EQUAL_STRING(fallback.author, profile.author);
   TEST_ASSERT_EQUAL(fallback.actionCount, profile.actionCount);
   TEST_ASSERT_EQUAL(fallback.groupCount, profile.groupCount);
   TEST_ASSERT_EQUAL(fallback.hotkeys.prefixTaps, profile.hotkeys.prefixTaps);
@@ -53,6 +54,24 @@ void test_schema_engine_and_bounds() {
   doc["schemaVersion"] = 1; doc["engine"] = "code"; TEST_ASSERT_FALSE(parse(doc, error));
   doc["engine"] = "usb-hotkeys-v1"; doc["hotkeys"]["holdMs"] = 10000; TEST_ASSERT_FALSE(parse(doc, error));
   doc["hotkeys"]["holdMs"] = 50; doc["actions"][0]["keys"].as<JsonArray>().add(1); TEST_ASSERT_FALSE(parse(doc, error));
+}
+
+void test_optional_author_and_invalid_metadata() {
+  JsonDocument doc; deserializeJson(doc, fixture);
+  doc.remove("author");
+  std::string json; serializeJson(doc, json);
+  KvmManifest manifest; const char *error = nullptr;
+  TEST_ASSERT_TRUE(manifest.parse(json.c_str(), json.size(), error));
+  TEST_ASSERT_EQUAL_STRING("Unknown", manifest.profile().author);
+  doc["author"] = ""; TEST_ASSERT_FALSE(parse(doc, error));
+  doc["author"] = nullptr; TEST_ASSERT_FALSE(parse(doc, error));
+  doc["author"] = 42; TEST_ASSERT_FALSE(parse(doc, error));
+  doc["author"] = "line\nbreak"; TEST_ASSERT_FALSE(parse(doc, error));
+  doc["author"] = std::string(97, 'a'); TEST_ASSERT_FALSE(parse(doc, error));
+  doc["author"] = "A contributor";
+  json.clear(); serializeJson(doc, json);
+  TEST_ASSERT_TRUE(manifest.parse(json.c_str(), json.size(), error));
+  TEST_ASSERT_EQUAL_STRING("A contributor", manifest.profile().author);
 }
 
 void test_reserved_duplicate_and_high_permissions() {
@@ -116,6 +135,7 @@ void test_every_catalogue_profile_loads_with_the_firmware_parser() {
     KvmManifest manifest; const char *error = nullptr;
     TEST_ASSERT_TRUE_MESSAGE(manifest.parse(json.c_str(), json.size(), error), path.c_str());
     TEST_ASSERT_EQUAL_STRING(entry["id"].as<const char *>(), manifest.profile().id);
+    TEST_ASSERT_EQUAL_STRING(entry["author"].as<const char *>(), manifest.profile().author);
     TEST_ASSERT_EQUAL_UINT32(entry["profileVersion"].as<uint32_t>(), manifest.version());
   }
 }
@@ -124,6 +144,7 @@ int main() {
   UNITY_BEGIN();
   RUN_TEST(test_catalogue_matches_fallback);
   RUN_TEST(test_schema_engine_and_bounds);
+  RUN_TEST(test_optional_author_and_invalid_metadata);
   RUN_TEST(test_reserved_duplicate_and_high_permissions);
   RUN_TEST(test_ids_groups_and_strings);
   RUN_TEST(test_update_preserves_permissions);

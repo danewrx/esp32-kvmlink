@@ -460,6 +460,7 @@ class MockBoard:
                          "storageReady": True, "maxManifestBytes": catalog_builder.MAX_BYTES,
                          "profiles": [{"id": p["id"], "name": p["name"], "brand": p["brand"], "model": p["model"],
                                        "image": p.get("image", ""), "brandLogo": p.get("brandLogo", ""),
+                                       "author": p.get("author", "Unknown"),
                                        "version": 0 if p == self.profiles[0] else p["profileVersion"],
                                        "builtin": p == self.profiles[0],
                                        "canRemove": p != self.profiles[0] and p["id"] != self.profile["id"]} for p in self.listed_profiles()]}

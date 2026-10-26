@@ -15,6 +15,16 @@ class CatalogueTests(unittest.TestCase):
     def test_generated_index_matches_files(self):
         self.assertEqual((build.CATALOG / "index.json").read_text(), build.build())
 
+    def test_optional_author_is_validated_and_included_in_index(self):
+        self.assertTrue(all(p["author"] == "danewrx" for p in json.loads(build.build())["profiles"]))
+        self.profile.pop("author")
+        build.validate(self.profile)
+        for author in ("", None, 42, "line\nbreak", "a" * 97, "é" * 49):
+            with self.subTest(author=author):
+                self.profile["author"] = author
+                with self.assertRaises(ValueError):
+                    build.validate(self.profile)
+
     def test_reserved_and_reused_permissions_rejected(self):
         for bit in (18, self.profile["actions"][1]["scopeBit"], -1, 64, True):
             self.profile["actions"][0]["scopeBit"] = bit
@@ -70,7 +80,7 @@ class MockProfileApiTests(unittest.TestCase):
         self.assertEqual(200, self.request("POST", "/api/kvm/install", profile=self.profile_id)[0])
         self.assertEqual(200, self.request("DELETE", "/api/kvm/profiles/" + self.profile_id)[0])
         manifest = copy.deepcopy(self.board.history[self.profile_id])
-        manifest["profileVersion"] = 2
+        manifest["profileVersion"] += 1
         manifest["actions"][0]["scopeBit"] = 63
         self.assertEqual(400, self.request("POST", "/api/kvm/import", manifest=json.dumps(manifest))[0])
         manifest["actions"][0]["scopeBit"] = 0
@@ -85,6 +95,14 @@ class MockProfileApiTests(unittest.TestCase):
         before = self.request("GET", "/api/kvm")[1]
         self.assertEqual(400, self.request("POST", "/api/kvm/import", manifest="{}")[0])
         self.assertEqual(before, self.request("GET", "/api/kvm")[1])
+
+    def test_author_and_version_are_available_for_installed_profiles(self):
+        entry = next(p for p in self.request("GET", "/api/kvm/catalog")[1]["profiles"] if p["id"] == self.profile_id)
+        self.assertEqual("danewrx", entry["author"])
+        self.assertEqual(200, self.request("POST", "/api/kvm/install", profile=self.profile_id)[0])
+        installed = next(p for p in self.request("GET", "/api/kvm")[1]["profiles"] if p["id"] == self.profile_id)
+        self.assertEqual(entry["author"], installed["author"])
+        self.assertEqual(entry["profileVersion"], installed["version"])
 
 
 if __name__ == "__main__":

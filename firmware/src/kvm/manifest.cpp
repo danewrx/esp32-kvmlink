@@ -61,6 +61,11 @@ bool KvmManifest::parse(const char *json, size_t size, const char *&error) {
   value.brand = text(document["brand"], 48);
   value.model = text(document["model"], 64);
   if (!value.id || !value.name || !value.brand || !value.model) return fail(error, "The profile identity is invalid.");
+  value.author = "Unknown";
+  if (!document["author"].as<JsonVariantConst>().isUnbound()) {
+    value.author = text(document["author"], 96);
+    if (!value.author) return fail(error, "The profile author is invalid.");
+  }
   JsonObjectConst hotkeys = document["hotkeys"].as<JsonObjectConst>();
   if (!number(hotkeys["prefixTaps"], 1, 8) || !number(hotkeys["holdMs"], 1, 250) || !number(hotkeys["gapMs"], 1, 250)) {
     return fail(error, "Hotkey timings exceed the supported limits.");

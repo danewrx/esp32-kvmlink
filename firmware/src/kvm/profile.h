@@ -55,6 +55,7 @@ struct KvmProfile {
   const char *model;
   const char *image;
   const char *brandLogo;
+  const char *author;
 };
 
 // Label of the group with this id, or the id itself when there is no such group

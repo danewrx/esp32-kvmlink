@@ -7,32 +7,51 @@
   const options = document.getElementById('kvm-options');
   const result = document.getElementById('kvm-result');
   const brands = document.getElementById('kvm-brands');
-  const installed = document.getElementById('installed-profiles');
-  const catalogue = document.getElementById('catalog-panel');
+  const catalogue = document.getElementById('view-store');
+  const storeResult = document.getElementById('catalog-result');
   const catalogueList = document.getElementById('catalog-list');
   const importForm = document.getElementById('profile-import-form');
+  let animation;
+  let storeRefreshPending = false;
   let catalogueProfiles = [];
   let selectedBrand;
   let state;
   let busy = false;
-  let animation;
 
-  const say = (text, className) => {
-    result.textContent = text;
-    result.className = className;
+  const say = (text, className, target = storeResult) => {
+    target.textContent = text;
+    target.className = className;
   };
 
   const lock = (value) => {
     busy = value;
-    panel.querySelectorAll('button, input, select').forEach((control) => {
-      control.disabled = value || control.dataset.unavailable === 'true';
+    toggle.disabled = value && panel.hidden;
+    [panel, catalogue].forEach((container) => {
+      container.querySelectorAll('button, input, select').forEach((control) => {
+        control.disabled = value || control.dataset.unavailable === 'true';
+      });
     });
+    if (!value && storeRefreshPending) {
+      storeRefreshPending = false;
+      if (window.kvm.view === 'store') queueMicrotask(() => refreshStore());
+    }
   };
 
   const close = () => {
     if (animation) animation.cancel();
     panel.hidden = true;
     toggle.setAttribute('aria-expanded', 'false');
+  };
+
+  const open = () => {
+    panel.hidden = false;
+    toggle.setAttribute('aria-expanded', 'true');
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      animation = panel.animate([
+        { opacity: 0, transform: 'translateY(-12px) scaleY(.94)' },
+        { opacity: 1, transform: 'translateY(0) scaleY(1)' },
+      ], { duration: 200, easing: 'ease-out' });
+    }
   };
 
   const render = () => {
@@ -73,24 +92,45 @@
     lock(busy);
   };
 
-  const load = async () => {
+  const renderStore = () => {
+    if (!state) return;
+    const profiles = [...catalogueProfiles];
+    state.profiles.forEach((profile) => {
+      if (!profiles.some((entry) => entry.id === profile.id)) {
+        profiles.push({ ...profile, profileVersion: profile.version });
+      }
+    });
+    catalogueList.replaceChildren(...profiles.map((profile) => {
+      const local = state.profiles.find((entry) => entry.id === profile.id);
+      const card = fill(tpl('tpl-catalog-profile'), profile);
+      card.querySelector('[data-f="notice"]').hidden = !profile.notice;
+      const image = card.querySelector('img');
+      if (profile.image) { image.src = profile.image; image.hidden = false; }
+      const install = card.querySelector('[data-action="install"]');
+      install.dataset.profile = profile.id;
+      install.hidden = !profile.installLabel || Boolean(local && !local.builtin && !profile.canInstall);
+      install.dataset.unavailable = String(!profile.canInstall);
+      const uninstall = card.querySelector('[data-action="uninstall"]');
+      uninstall.dataset.profile = profile.id;
+      uninstall.hidden = !local || local.builtin;
+      uninstall.dataset.unavailable = String(!local?.canRemove);
+      return card;
+    }));
+    lock(busy);
+  };
+
+  const load = async (target = result) => {
     const r = await api('/api/kvm');
     if (!r || !r.ok) {
-      say(r ? window.kvm.message(r.data, 'The KVMs could not be loaded.') : 'Cannot reach the board.', 'err');
-      return;
+      say(r ? window.kvm.message(r.data, 'The KVMs could not be loaded.') : 'Cannot reach the board.', 'err', target);
+      return false;
     }
     state = r.data;
     document.getElementById('pill-kvm').textContent = state.active.name;
     importForm.querySelector('button').dataset.unavailable = String(!state.storageReady);
-    installed.replaceChildren(...state.profiles.map((profile) => {
-      const row = fill(tpl('tpl-installed-profile'), { name: profile.name });
-      const remove = row.querySelector('button');
-      remove.hidden = profile.builtin;
-      remove.dataset.profile = profile.id;
-      remove.dataset.unavailable = String(!profile.canRemove);
-      return row;
-    }));
     render();
+    renderStore();
+    return true;
   };
 
   const loadCatalogue = async () => {
@@ -101,51 +141,35 @@
       return;
     }
     catalogueProfiles = r.data.profiles;
-    catalogueList.replaceChildren(...catalogueProfiles.map((profile) => {
-      const card = fill(tpl('tpl-catalog-profile'), profile);
-      card.querySelector('[data-f="notice"]').hidden = !profile.notice;
-      const image = card.querySelector('img');
-      if (profile.image) { image.src = profile.image; image.hidden = false; }
-      const button = card.querySelector('button');
-      button.dataset.profile = profile.id;
-      button.dataset.unavailable = String(!profile.canInstall);
-      button.disabled = busy || !profile.canInstall;
-      return card;
-    }));
+    renderStore();
     render();
   };
 
-  const refreshCatalogue = async () => {
+  toggle.addEventListener('click', async () => {
+    if (!panel.hidden) { close(); return; }
+    open();
     if (busy) return;
+    result.textContent = '';
     lock(true);
-    try { await loadCatalogue(); } finally { lock(false); }
-  };
-  catalogue.addEventListener('toggle', () => {
-    if (catalogue.open && !catalogueList.childElementCount) refreshCatalogue();
+    try { await load(); }
+    finally { lock(false); }
   });
-  document.getElementById('catalog-refresh').addEventListener('click', refreshCatalogue);
+
+  const refreshStore = async () => {
+    if (busy) { storeRefreshPending = true; return; }
+    storeResult.textContent = '';
+    lock(true);
+    try {
+      if (await load(storeResult)) await loadCatalogue();
+    } finally { lock(false); }
+  };
+  document.getElementById('catalog-refresh').addEventListener('click', refreshStore);
 
   brands.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-brand]');
     if (!button || busy) return;
     selectedBrand = button.dataset.brand;
     render();
-  });
-
-  toggle.addEventListener('click', async () => {
-    if (!panel.hidden) { close(); return; }
-    result.textContent = '';
-    panel.hidden = false;
-    toggle.setAttribute('aria-expanded', 'true');
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      animation = panel.animate([
-        { opacity: 0, transform: 'translateY(-12px) scaleY(.94)' },
-        { opacity: 1, transform: 'translateY(0) scaleY(1)' },
-      ], { duration: 200, easing: 'ease-out' });
-    }
-    if (busy) return;
-    lock(true);
-    try { await load(); } finally { lock(false); }
   });
 
   options.addEventListener('click', async (event) => {
@@ -163,7 +187,7 @@
     lock(false);
     if (r && r.status === 401) return;
     if (!r || !r.ok) {
-      say(r ? window.kvm.message(r.data, 'The KVM could not be changed.') : 'Cannot reach the board.', 'err');
+      say(r ? window.kvm.message(r.data, 'The KVM could not be changed.') : 'Cannot reach the board.', 'err', result);
       return;
     }
     location.reload();
@@ -171,24 +195,28 @@
 
   const mutate = async (path, request) => {
     if (busy) return;
+    const previousIds = new Set(state?.profiles.map((profile) => profile.id));
     lock(true);
     try {
       const r = await api(path, request);
       if (!r || r.status === 401) return;
       say(window.kvm.message(r.data, ''), r.ok ? 'ok' : 'err');
-      if (r.ok) {
-        await load();
-        if (catalogue.open) await loadCatalogue();
+      if (r.ok && await load(storeResult)) {
+        const added = state.profiles.find((profile) => !previousIds.has(profile.id));
+        if (added) selectedBrand = added.brand;
+        render();
+        if (!catalogue.hidden) await loadCatalogue();
       }
     } finally { lock(false); }
   };
   catalogueList.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-profile]');
-    if (button) mutate('/api/kvm/install', { method: 'POST', timeoutMs: 45000, body: new URLSearchParams({ profile: button.dataset.profile }) });
-  });
-  installed.addEventListener('click', (event) => {
-    const button = event.target.closest('button[data-profile]');
-    if (button) mutate('/api/kvm/profiles/' + encodeURIComponent(button.dataset.profile), { method: 'DELETE' });
+    if (!button) return;
+    if (button.dataset.action === 'uninstall') {
+      mutate('/api/kvm/profiles/' + encodeURIComponent(button.dataset.profile), { method: 'DELETE' });
+    } else {
+      mutate('/api/kvm/install', { method: 'POST', timeoutMs: 45000, body: new URLSearchParams({ profile: button.dataset.profile }) });
+    }
   });
   importForm.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -203,13 +231,17 @@
   });
 
   document.addEventListener('click', (event) => {
-    if (!event.target.closest('.kvm-picker')) close();
+    if (!toggle.contains(event.target) && !panel.contains(event.target)) close();
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !panel.hidden) { close(); toggle.focus(); }
+    if (event.key !== 'Escape') return;
+    if (!panel.hidden) { close(); toggle.focus(); }
   });
   document.addEventListener('focusin', (event) => {
-    if (!event.target.closest('.kvm-picker')) close();
+    if (!toggle.contains(event.target) && !panel.contains(event.target)) close();
   });
-  document.addEventListener('kvm:view', close);
+  document.addEventListener('kvm:view', (event) => {
+    close();
+    if (event.detail === 'store') refreshStore();
+  });
 })();

@@ -27,6 +27,7 @@
         </ul>
       </div>
       <ul>
+          <li><a class="nav-item" href="#store" data-view="store" aria-label="KVM store"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16v12H4z"/><path d="m3 9 2-6h14l2 6"/><path d="M9 21v-7h6v7"/></svg></span><span>KVM store</span></a></li>
           <li><a class="nav-item" href="#settings" data-view="settings" aria-label="Settings"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></span><span>settings</span></a></li>
           <li><a class="nav-item" href="#account" data-view="account"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></span><span>account</span></a></li>
           <li><button class="nav-item" id="signout" type="button"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span><span>sign out</span></button></li>
@@ -48,18 +49,6 @@
               <nav id="kvm-brands" class="kvm-brands" aria-label="KVM brands"></nav>
               <div id="kvm-options" class="kvm-grid"></div>
             </div>
-            <h3>Manage installed profiles</h3>
-            <div id="installed-profiles"></div>
-            <form id="profile-import-form">
-              <label for="profile-file">Import a KVM manifest</label>
-              <input type="file" id="profile-file" accept=".json,application/json">
-              <button type="submit">Import profile</button>
-            </form>
-            <details id="catalog-panel">
-              <summary>Browse KVM catalogue</summary>
-              <button type="button" id="catalog-refresh">Refresh catalogue</button>
-              <div id="catalog-list" class="catalog-grid"></div>
-            </details>
           </div>
         </div>
         <div class="pills">
@@ -84,6 +73,24 @@
 
         <section class="view" id="view-log" data-title="Log" hidden>
           <div id="log"></div>
+        </section>
+
+        <section class="view" id="view-store" data-title="KVM store" aria-labelledby="catalog-title" hidden>
+          <div class="card-heading">
+            <h2 id="catalog-title">KVM store</h2>
+            <button type="button" id="catalog-refresh">Refresh</button>
+          </div>
+          <p class="muted">Browse KVM profiles to install on this board.</p>
+          <p id="catalog-result" role="status"></p>
+          <div id="catalog-list" class="catalog-grid"></div>
+          <details class="catalog-management">
+            <summary>Import a manifest</summary>
+            <form id="profile-import-form">
+              <label for="profile-file">KVM manifest</label>
+              <input type="file" id="profile-file" accept=".json,application/json">
+              <button type="submit">Import profile</button>
+            </form>
+          </details>
         </section>
 
         <section class="view" id="view-settings" data-title="Settings" hidden>
@@ -193,18 +200,17 @@
     </button>
   </template>
 
-  <template id="tpl-installed-profile">
-    <div class="installed-profile"><span data-f="name"></span><button type="button">Remove</button></div>
-  </template>
-
   <template id="tpl-catalog-profile">
     <article class="catalog-card">
       <img alt="" width="240" height="160" hidden referrerpolicy="no-referrer">
-      <p class="muted" data-f="brand"></p>
       <h3 data-f="model"></h3>
-      <p>Version <span data-f="profileVersion"></span></p>
+      <p class="muted" data-f="brand"></p>
+      <p class="catalog-meta muted"><span>@<span data-f="author"></span></span><small>v<span data-f="profileVersion"></span>.0.0</small></p>
       <p class="muted" data-f="notice" hidden></p>
-      <button type="button" data-f="installLabel"></button>
+      <div class="buttons">
+        <button type="button" data-action="install" data-f="installLabel"></button>
+        <button type="button" class="danger" data-action="uninstall" hidden>Uninstall</button>
+      </div>
     </article>
   </template>
 

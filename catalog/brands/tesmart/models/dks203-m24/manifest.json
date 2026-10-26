@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
-  "profileVersion": 1,
+  "profileVersion": 2,
+  "author": "danewrx",
   "engine": "usb-hotkeys-v1",
   "id": "tesmart-dks203-m24",
   "name": "TESmart DKS203-M24",

@@ -31,7 +31,7 @@
   document.getElementById('whoami-name').textContent = kvm.user();
 
   // Scripts for a view listen for kvm:view.
-  const VIEWS = ['home', 'log', 'settings', 'account'];
+  const VIEWS = ['home', 'log', 'store', 'settings', 'account'];
   const sections = VIEWS.map((name) => document.getElementById('view-' + name));
   const links = document.querySelectorAll('.nav-item[data-view]');
   const title = document.getElementById('view-title');

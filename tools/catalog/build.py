@@ -48,6 +48,8 @@ def validate(profile):
     require(identifier(profile.get("id"), 40), "Invalid profile ID")
     for field, maximum in [("name", 96), ("brand", 48), ("model", 64)]:
         require(text(profile.get(field), maximum), f"Invalid {field}")
+    if "author" in profile:
+        require(text(profile["author"], 96), "Invalid author")
     hotkeys = profile.get("hotkeys", {})
     require(type(hotkeys) is dict, "Invalid hotkey settings")
     for field, maximum in [("prefixTaps", 8), ("holdMs", 250), ("gapMs", 250)]:
@@ -111,6 +113,7 @@ def build(previous=None, catalog=CATALOG):
                 require(profile["profileVersion"] >= old["profileVersion"], "Version decreased")
                 require(raw == old_raw or profile["profileVersion"] > old["profileVersion"], "Changed manifests require a version bump")
         entry = {k: profile[k] for k in ("id", "name", "brand", "model", "profileVersion", "engine")}
+        entry["author"] = profile.get("author", "Unknown")
         entry.update(manifest=path.relative_to(catalog).as_posix(), sha256=hashlib.sha256(raw).hexdigest(), bytes=len(raw))
         for key, asset in [("image", path.parent / "photo.jpg"), ("brandLogo", brand_dir / "logo.png")]:
             if asset.exists():
