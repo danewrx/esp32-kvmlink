@@ -7,7 +7,7 @@ by passing requests through to a real board or with fake data:
     tools/web/dev-server.py --mock
     tools/web/dev-server.py --board http://192.168.10.199
 
-It restarts itself when this script or the KVM profiles it reads change.
+It restarts itself when the server or firmware profile code changes. Catalogue edits appear without restarting.
 
 In mock mode, open /__dev to switch scenarios (keyboard unplugged, clock not set, empty or full log,
 setup page states) and sign in with the account printed at startup.
@@ -478,8 +478,10 @@ class MockBoard:
                     update = bool(existing and not builtin and catalog_builder.version_parts(entry["profileVersion"]) > catalog_builder.version_parts(version))
                     active = entry["id"] == self.profile["id"]
                     full = not existing and len(self.installed_ids) >= 8
+                    can_install = not builtin and (not existing or update) and not active and not full
                     entry.update(installed=bool(existing), builtin=builtin, installedVersion=version,
-                                 canInstall=not builtin and (not existing or update) and not active and not full,
+                                 canInstall=can_install, updateAvailable=update, canUpdate=update and can_install,
+                                 updateSummary="Update available: v" + catalog_builder.version_text(entry["profileVersion"]) if update else "",
                                  installLabel="Built in" if builtin else "Update" if update else "Installed" if existing else "Install",
                                  notice="Select another KVM before updating this profile." if update and active else
                                         "Remove an unused profile to make room." if full and not builtin else "")
@@ -506,6 +508,7 @@ class MockBoard:
                     if path.endswith("/install") and (manifest["id"] != entry["id"] or catalog_builder.version_parts(manifest["profileVersion"]) != catalog_builder.version_parts(entry["profileVersion"])):
                         raise ValueError("The downloaded profile identity does not match the catalogue.")
                     profile_id = manifest["id"]
+                    updating = profile_id in self.installed_ids
                     if profile_id == self.profiles[0]["id"]:
                         raise ValueError("The built-in recovery profile cannot be replaced.")
                     if profile_id == self.profile["id"]:
@@ -527,7 +530,7 @@ class MockBoard:
                     self.profiles = [p for p in self.profiles if p["id"] != profile_id] + [profile]
                     self.installed_ids.add(profile_id)
                     self.add_log("127.0.0.1", "kvm:install", 200, user, "user")
-                    return 200, {"ok": True, "message": "Profile installed. Select it when you are ready to use it."}
+                    return 200, {"ok": True, "message": "Profile updated." if updating else "Profile installed. Select it when you are ready to use it."}
                 except (ValueError, KeyError, TypeError, StopIteration) as error:
                     return 400, json_error("profile install failed", str(error) or "This KVM is not in the catalogue.")
             match = re.fullmatch(r"/api/kvm/profiles/([a-z0-9-]+)", path)
@@ -941,21 +944,20 @@ class Handler(BaseHTTPRequestHandler):
     do_GET = do_POST = do_PUT = do_DELETE = do_HEAD = handle_request
 
 
-def watch_for_changes():
-    """Restart when this script, or the KVM profiles the mock is built from, change on disk."""
+def watch_stamp():
     profiles = os.path.join(SRC, "kvm", "profiles")
-    files = [os.path.abspath(__file__), os.path.join(SRC, "kvm", "profiles.cpp")] + [
+    files = [os.path.abspath(__file__), os.path.join(SRC, "kvm", "profiles.cpp"), str(Path(ROOT) / "tools/catalog/build.py")] + [
         os.path.join(profiles, f) for f in sorted(os.listdir(profiles))]
+    return [(f, os.stat(f).st_mtime_ns) for f in files if os.path.isfile(f)]
 
-    def stamp():
-        watched = files + [str(p) for p in CATALOG.rglob("*") if p.is_file()] + [str(Path(ROOT) / "tools/catalog/build.py")]
-        return [(f, os.stat(f).st_mtime) for f in watched if os.path.exists(f)]
 
+def watch_for_changes():
+    """Catalogue requests read files directly; only code changes need a restart."""
     def loop():
-        seen = stamp()
+        seen = watch_stamp()
         while True:
             time.sleep(1)
-            if stamp() != seen:
+            if watch_stamp() != seen:
                 print("\nChanged on disk, restarting...", flush=True)
                 os.execv(sys.executable, [sys.executable] + sys.argv)
 

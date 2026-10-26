@@ -14,6 +14,7 @@
   const management = document.getElementById('profile-management');
   const packages = document.getElementById('installed-packages');
   const packagesResult = document.getElementById('packages-result');
+  const updatesResult = document.getElementById('packages-updates-result');
   const sourceForm = document.getElementById('catalog-source-form');
   const sourceInput = document.getElementById('catalog-source-url');
   const sourceResult = document.getElementById('catalog-source-result');
@@ -97,12 +98,13 @@
       const card = fill(tpl('tpl-catalog-profile'), profile);
       card.querySelector('[data-f="description"]').hidden = !profile.description;
       card.querySelector('[data-f="notice"]').hidden = !profile.notice;
+      card.querySelector('[data-f="updateSummary"]').hidden = !profile.updateAvailable;
       fillImages(card, { ...profile, brandLogo: profile.brandLogo || local?.brandLogo });
       const install = card.querySelector('[data-action="install"]');
       install.dataset.profile = profile.id;
-      install.hidden = !profile.installLabel || Boolean(local && !profile.canInstall);
+      install.hidden = !profile.installLabel || Boolean(local && !profile.canInstall && !profile.updateAvailable);
       install.dataset.unavailable = String(!profile.canInstall);
-      card.querySelector('.catalog-status').hidden = !local || !profile.installLabel || profile.canInstall;
+      card.querySelector('.catalog-status').hidden = !local || !profile.installLabel || profile.canInstall || profile.updateAvailable;
       const uninstall = card.querySelector('[data-action="uninstall"]');
       uninstall.dataset.profile = profile.id;
       uninstall.hidden = !local || local.builtin;
@@ -116,11 +118,25 @@
   const renderPackages = () => {
     if (!state) return;
     packages.replaceChildren(...state.profiles.map((profile) => {
-      const row = fill(tpl('tpl-installed-package'), { ...profile, model: profile.model || profile.name });
+      const metadata = catalogueProfiles.find((entry) => entry.id === profile.id);
+      const updateAvailable = Boolean(metadata?.updateAvailable);
+      const row = fill(tpl('tpl-installed-package'), {
+        ...profile,
+        model: profile.model || profile.name,
+        installLabel: metadata?.installLabel || '',
+        updateSummary: metadata?.updateSummary || '',
+        updateNotice: updateAvailable ? metadata.notice : '',
+      });
       row.querySelector('[data-builtin]').hidden = !profile.builtin;
       row.querySelector('[data-active]').hidden = profile.id !== state.active.id;
       row.querySelector('small').hidden = !profile.version;
-      const uninstall = row.querySelector('button');
+      row.querySelector('[data-f="updateSummary"]').hidden = !updateAvailable;
+      row.querySelector('[data-f="updateNotice"]').hidden = !updateAvailable || !metadata.notice;
+      const update = row.querySelector('[data-action="update"]');
+      update.dataset.profile = profile.id;
+      update.hidden = !updateAvailable;
+      update.dataset.unavailable = String(!metadata?.canUpdate);
+      const uninstall = row.querySelector('[data-action="uninstall"]');
       uninstall.dataset.profile = profile.id;
       uninstall.dataset.unavailable = String(!profile.canRemove);
       return row;
@@ -143,15 +159,19 @@
     return true;
   };
 
-  const loadCatalogue = async () => {
+  const loadCatalogue = async (target = storeResult) => {
     const r = await api('/api/kvm/catalog', { timeoutMs: 45000 });
-    if (!r || r.status === 401) return;
-    if (!r.ok) {
-      say(window.kvm.message(r.data, 'The catalogue could not be loaded.'), 'err');
+    if (r?.status === 401) return;
+    if (!r || !r.ok) {
+      catalogueProfiles = [];
+      renderStore();
+      renderPackages();
+      say(r ? window.kvm.message(r.data, 'The catalogue could not be loaded.') : 'Cannot reach the board.', 'err', target);
       return;
     }
     catalogueProfiles = r.data.profiles;
     renderStore();
+    renderPackages();
     render();
   };
 
@@ -189,10 +209,12 @@
     const store = window.kvm.view === 'store';
     const target = store ? storeResult : packagesResult;
     target.textContent = '';
+    updatesResult.textContent = '';
     lock(true);
     try {
-      if (await load(target) && store) await loadCatalogue();
+      const loaded = await load(target);
       if (!store) await loadSource();
+      if (loaded) await loadCatalogue(store ? storeResult : updatesResult);
     } finally { lock(false); }
   };
   document.getElementById('catalog-refresh').addEventListener('click', refreshProfiles);
@@ -214,7 +236,9 @@
         renderSource(r.data);
         catalogueProfiles = [];
         storeResult.textContent = '';
+        updatesResult.textContent = '';
         renderStore();
+        renderPackages();
         render();
       }
     } finally { lock(false); }
@@ -255,7 +279,11 @@
       if (r.status === 401) return;
       say(window.kvm.message(r.data, ''), r.ok ? 'ok' : 'err', target);
       if (r.ok && await load(target)) {
-        if (!catalogue.hidden) await loadCatalogue();
+        if (!catalogue.hidden || window.kvm.view === 'settings') {
+          const checkResult = window.kvm.view === 'settings' ? updatesResult : storeResult;
+          checkResult.textContent = '';
+          await loadCatalogue(checkResult);
+        }
       }
     } finally { lock(false); }
   };
@@ -270,7 +298,12 @@
   });
   packages.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-profile]');
-    if (button) mutate('/api/kvm/profiles/' + encodeURIComponent(button.dataset.profile), { method: 'DELETE' }, packagesResult);
+    if (!button) return;
+    if (button.dataset.action === 'update') {
+      mutate('/api/kvm/install', { method: 'POST', timeoutMs: 45000, body: new URLSearchParams({ profile: button.dataset.profile }) }, packagesResult);
+    } else {
+      mutate('/api/kvm/profiles/' + encodeURIComponent(button.dataset.profile), { method: 'DELETE' }, packagesResult);
+    }
   });
   importForm.addEventListener('submit', async (event) => {
     event.preventDefault();

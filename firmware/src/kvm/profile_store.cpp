@@ -155,7 +155,7 @@ bool kvmStoreInstall(const char *json, size_t size, String &message) {
   }
   if (slot < 0) LittleFS.remove(pathFor(id, true));
   installed[target] = std::move(manifest);
-  message = "Profile installed. Select it when you are ready to use it.";
+  message = slot >= 0 ? "Profile updated." : "Profile installed. Select it when you are ready to use it.";
   return true;
 }
 

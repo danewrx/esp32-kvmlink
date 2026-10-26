@@ -122,9 +122,10 @@
             <section class="settings-card" id="profile-management" aria-labelledby="management-title">
               <div class="card-heading">
                 <h3 id="management-title">installed packages</h3>
-                <button type="button" id="packages-refresh">Refresh</button>
+                <button type="button" id="packages-refresh">Check for updates</button>
               </div>
               <p id="packages-result" role="status"></p>
+              <p id="packages-updates-result" role="status"></p>
               <ul id="installed-packages" class="package-list"></ul>
             </section>
             <section class="settings-card" aria-labelledby="import-title">
@@ -259,6 +260,7 @@
       </div>
       <div class="catalog-footer">
         <p class="catalog-meta"><span class="muted">@<span data-f="author"></span></span><small>v<span data-f="profileVersion"></span></small></p>
+        <p class="catalog-update" data-f="updateSummary" hidden></p>
         <p class="catalog-notice muted" data-f="notice" hidden></p>
         <div class="buttons catalog-actions">
           <button type="button" data-action="install"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/></svg><span data-f="installLabel"></span></button>
@@ -273,12 +275,17 @@
       <div class="package-details">
         <strong data-f="model"></strong>
         <p class="muted"><span data-f="brand"></span> <small>v<span data-f="version"></span></small></p>
+        <p class="package-update-summary" data-f="updateSummary" hidden></p>
+        <p class="package-update-notice muted" data-f="updateNotice" hidden></p>
         <div class="package-badges">
           <span data-builtin hidden>Built in</span>
           <span data-active hidden>In use</span>
         </div>
       </div>
-      <button type="button" class="danger">Uninstall</button>
+      <div class="package-actions">
+        <button type="button" class="package-update" data-action="update" data-f="installLabel" hidden></button>
+        <button type="button" class="danger" data-action="uninstall">Uninstall</button>
+      </div>
     </li>
   </template>
 

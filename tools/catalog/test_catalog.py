@@ -155,6 +155,99 @@ class MockProfileApiTests(unittest.TestCase):
         self.assertTrue(entry["description"])
         self.assertEqual(entry["description"], installed["description"])
 
+    def test_catalogue_update_replaces_the_installed_version_and_clears_update_status(self):
+        manifest = copy.deepcopy(next(p for p in self.board.profiles if p["id"] == self.profile_id)["manifest"])
+        manifest["profileVersion"] = "0.0.0"
+        self.assertEqual(200, self.request("POST", "/api/kvm/import", manifest=json.dumps(manifest))[0])
+        entry = next(p for p in self.request("GET", "/api/kvm/catalog")[1]["profiles"] if p["id"] == self.profile_id)
+        self.assertTrue(entry["updateAvailable"])
+        self.assertTrue(entry["canUpdate"])
+        self.assertEqual("Update", entry["installLabel"])
+        self.assertEqual("0.0.0", entry["installedVersion"])
+        self.assertIn(entry["profileVersion"], entry["updateSummary"])
+        keys = copy.deepcopy(self.board.keys)
+        status, result = self.request("POST", "/api/kvm/install", profile=self.profile_id)
+        self.assertEqual(200, status)
+        self.assertEqual("Profile updated.", result["message"])
+        state = self.request("GET", "/api/kvm")[1]
+        self.assertEqual("tesmart-dks202-m24", state["active"]["id"])
+        self.assertEqual(2, len(state["profiles"]))
+        self.assertEqual(entry["profileVersion"], next(p for p in state["profiles"] if p["id"] == self.profile_id)["version"])
+        self.assertEqual(keys, self.board.keys)
+        updated = next(p for p in self.request("GET", "/api/kvm/catalog")[1]["profiles"] if p["id"] == self.profile_id)
+        self.assertFalse(updated["updateAvailable"])
+        self.assertFalse(updated["canUpdate"])
+        self.assertEqual("", updated["updateSummary"])
+
+    def test_catalogue_edits_do_not_restart_the_mock_or_replace_installed_versions(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            catalog = Path(temporary) / "catalog"
+            shutil.copytree(build.CATALOG, catalog)
+            with patch.object(dev_server, "CATALOG", catalog), patch.object(dev_server.catalog_builder, "build", side_effect=lambda: build.build(catalog=catalog)):
+                self.board = dev_server.MockBoard("admin", "password123")
+                self.board.sessions["test"] = "admin"
+                self.assertEqual(200, self.request("POST", "/api/kvm/install", profile=self.profile_id)[0])
+                before = self.request("GET", "/api/kvm")[1]
+                stamp = dev_server.watch_stamp()
+                path = catalog / "brands/tesmart/models/dks203-m24/manifest.json"
+                manifest = json.loads(path.read_text())
+                major, minor, patch_version = build.version_parts(manifest["profileVersion"])
+                manifest["profileVersion"] = f"{major}.{minor}.{patch_version + 1}"
+                path.write_text(json.dumps(manifest))
+                (catalog / "index.json").write_text(build.build(catalog=catalog))
+                self.assertEqual(stamp, dev_server.watch_stamp())
+                status, state = self.request("GET", "/api/kvm")
+                self.assertEqual(200, status)
+                self.assertEqual(before, state)
+                status, index = self.request("GET", "/api/kvm/catalog")
+                self.assertEqual(200, status)
+                entry = next(p for p in index["profiles"] if p["id"] == self.profile_id)
+                self.assertTrue(entry["updateAvailable"])
+                self.assertEqual(manifest["profileVersion"], entry["profileVersion"])
+
+    def test_active_and_builtin_profiles_cannot_be_updated(self):
+        manifest = copy.deepcopy(next(p for p in self.board.profiles if p["id"] == self.profile_id)["manifest"])
+        manifest["profileVersion"] = "0.0.0"
+        self.request("POST", "/api/kvm/import", manifest=json.dumps(manifest))
+        self.request("PUT", "/api/kvm", profile=self.profile_id)
+        entries = self.request("GET", "/api/kvm/catalog")[1]["profiles"]
+        entry = next(p for p in entries if p["id"] == self.profile_id)
+        self.assertTrue(entry["updateAvailable"])
+        self.assertFalse(entry["canUpdate"])
+        self.assertEqual("Update", entry["installLabel"])
+        self.assertIn("Select another KVM", entry["notice"])
+        before = self.request("GET", "/api/kvm")[1]
+        self.assertEqual(400, self.request("POST", "/api/kvm/install", profile=self.profile_id)[0])
+        self.assertEqual(before, self.request("GET", "/api/kvm")[1])
+        builtin = next(p for p in entries if p["builtin"])
+        self.assertFalse(builtin["updateAvailable"])
+        self.assertFalse(builtin["canUpdate"])
+
+    def test_older_catalogue_versions_are_not_offered_as_updates(self):
+        manifest = copy.deepcopy(next(p for p in self.board.profiles if p["id"] == self.profile_id)["manifest"])
+        manifest["profileVersion"] = "999.0.0"
+        self.request("POST", "/api/kvm/import", manifest=json.dumps(manifest))
+        entry = next(p for p in self.request("GET", "/api/kvm/catalog")[1]["profiles"] if p["id"] == self.profile_id)
+        self.assertFalse(entry["updateAvailable"])
+        self.assertFalse(entry["canUpdate"])
+        before = self.request("GET", "/api/kvm")[1]
+        self.assertEqual(400, self.request("POST", "/api/kvm/install", profile=self.profile_id)[0])
+        self.assertEqual(before, self.request("GET", "/api/kvm")[1])
+
+    def test_incompatible_catalogue_update_leaves_the_installed_profile_unchanged(self):
+        self.request("POST", "/api/kvm/install", profile=self.profile_id)
+        before = self.request("GET", "/api/kvm")[1]
+        manifest = copy.deepcopy(self.board.history[self.profile_id])
+        manifest["profileVersion"] = "999.0.0"
+        manifest["actions"][0]["scopeBit"] = 63
+        raw = json.dumps(manifest).encode()
+        index = json.loads(build.build())
+        entry = next(p for p in index["profiles"] if p["id"] == self.profile_id)
+        entry.update(profileVersion=manifest["profileVersion"], sha256=dev_server.hashlib.sha256(raw).hexdigest(), bytes=len(raw))
+        with patch.object(self.board, "catalog_index", return_value=index), patch.object(self.board, "catalog_download", return_value=raw):
+            self.assertEqual(400, self.request("POST", "/api/kvm/install", profile=self.profile_id)[0])
+        self.assertEqual(before, self.request("GET", "/api/kvm")[1])
+
     def test_catalogue_source_can_be_saved_and_restored_without_changing_profiles(self):
         before = self.request("GET", "/api/kvm")[1]
         with patch.object(dev_server, "urlopen", side_effect=AssertionError("Saving must not fetch")):

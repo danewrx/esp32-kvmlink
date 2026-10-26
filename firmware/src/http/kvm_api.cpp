@@ -166,7 +166,13 @@ static void handleCatalogue() {
     bool update = installed && !builtin && availableVersion > installedVersion;
     bool full = !installed && kvmProfileCount() >= KVM_MAX_PROFILES;
     bool active = !strcmp(id, kvmProfile().id);
-    entry["canInstall"] = kvmStoreReady() && !builtin && (!installed || update) && !active && !full;
+    bool canInstall = kvmStoreReady() && !builtin && (!installed || update) && !active && !full;
+    entry["canInstall"] = canInstall;
+    entry["updateAvailable"] = update;
+    entry["canUpdate"] = update && canInstall;
+    char version[24];
+    formatKvmVersion(availableVersion, version);
+    entry["updateSummary"] = update ? String("Update available: v") + version : String();
     entry["installLabel"] = builtin ? "Built in" : update ? "Update" : installed ? "Installed" : "Install";
     entry["notice"] = !kvmStoreReady() ? "Profile storage is unavailable."
                       : update && active ? "Select another KVM before updating this profile."
