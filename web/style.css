@@ -1,4 +1,6 @@
 :root { color-scheme: light dark; font-family: system-ui, sans-serif; --ok: #1a7f37; --err: #cf222e; --line: color-mix(in srgb, currentColor 25%, transparent); --panel: color-mix(in srgb, Canvas 93%, CanvasText 7%); --mono: ui-monospace, "DejaVu Sans Mono", "Cascadia Mono", Consolas, monospace; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 body { margin: 0; }
 main { max-width: 52rem; margin: 0 auto; padding: 1rem; }
 h1, h2, h3 { margin: 1rem 0 .5rem; }

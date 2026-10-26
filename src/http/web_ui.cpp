@@ -13,6 +13,7 @@ EMBEDDED(kvm_js);
 EMBEDDED(login_js);
 EMBEDDED(backdrop_js);
 EMBEDDED(style_css);
+EMBEDDED(theme_js);
 EMBEDDED(app_js);
 EMBEDDED(dashboard_js);
 EMBEDDED(keys_js);
@@ -27,6 +28,7 @@ struct Asset {
 };
 
 static const Asset ASSETS[] = {
+  {"/assets/theme.js",     "text/javascript; charset=utf-8", _binary_web_theme_js_start,       _binary_web_theme_js_end},
   {"/",                    "text/html; charset=utf-8",       _binary_web_index_html_start,     _binary_web_index_html_end},
   {"/login",               "text/html; charset=utf-8",       _binary_web_login_html_start,     _binary_web_login_html_end},
   {"/assets/kvm.js",       "text/javascript; charset=utf-8", _binary_web_kvm_js_start,         _binary_web_kvm_js_end},
