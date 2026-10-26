@@ -33,7 +33,11 @@ static void appendProfile(String &out, const KvmProfile &profile) {
   appendJsonEscaped(out, profile.brandLogo ? profile.brandLogo : "");
   out += "\",\"author\":\"";
   appendJsonEscaped(out, profile.author ? profile.author : "Unknown");
-  out += "\",\"version\":" + String((unsigned long)kvmStoredVersion(profile.id));
+  out += "\",\"description\":\"";
+  appendJsonEscaped(out, profile.description ? profile.description : "");
+  out += "\",\"version\":\"";
+  appendJsonEscaped(out, profile.version ? profile.version : "");
+  out += '"';
   out += ",\"builtin\":";
   out += !strcmp(profile.id, kvmProfileAt(0).id) ? "true" : "false";
   out += ",\"canRemove\":";
@@ -116,12 +120,19 @@ static void handleCatalogue() {
   }
   for (JsonObject entry : doc["profiles"].as<JsonArray>()) {
     const char *id = entry["id"];
-    uint32_t installed = kvmStoredVersion(id);
+    const KvmProfile *profile = kvmProfileById(id);
+    KvmVersion installedVersion = kvmStoredVersion(id);
+    KvmVersion availableVersion;
+    if (!parseKvmVersion(entry["profileVersion"], availableVersion)) {
+      sendJson(502, jsonError("catalogue unavailable", "A catalogue profile version is invalid."));
+      return;
+    }
     bool builtin = !strcmp(id, kvmProfileAt(0).id);
-    entry["installed"] = kvmProfileById(id) != nullptr;
+    bool installed = profile != nullptr;
+    entry["installed"] = installed;
     entry["builtin"] = builtin;
-    entry["installedVersion"] = installed;
-    bool update = installed && entry["profileVersion"].as<uint32_t>() > installed;
+    entry["installedVersion"] = profile ? profile->version : nullptr;
+    bool update = installed && !builtin && availableVersion > installedVersion;
     bool full = !installed && kvmProfileCount() >= KVM_MAX_PROFILES;
     bool active = !strcmp(id, kvmProfile().id);
     entry["canInstall"] = kvmStoreReady() && !builtin && (!installed || update) && !active && !full;

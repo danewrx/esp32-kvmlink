@@ -108,8 +108,9 @@ static bool parseIndex(const String &json, JsonDocument &doc, String &message) {
     const char *id = entry["id"] | "";
     const char *digest = entry["sha256"] | "";
     uint8_t hash[SHA256_LEN];
+    KvmVersion version;
     if (!*id || strlen(id) > KVM_ID_MAX || !safePath(path) || !fromHex(digest, hash, sizeof(hash)) ||
-        !entry["profileVersion"].is<uint32_t>() || !entry["bytes"].is<unsigned>() ||
+        !parseKvmVersion(entry["profileVersion"], version) || !entry["bytes"].is<unsigned>() ||
         entry["bytes"].as<unsigned>() > KVM_MANIFEST_MAX_BYTES) {
       message = "A catalogue entry is invalid.";
       return false;
@@ -145,7 +146,8 @@ bool catalogInstall(const String &id, String &message) {
       message = error;
       return false;
     }
-    if (id != profile->profile().id || profile->version() != entry["profileVersion"].as<uint32_t>()) {
+    KvmVersion version;
+    if (!parseKvmVersion(entry["profileVersion"], version) || id != profile->profile().id || profile->version() != version) {
       message = "The downloaded profile identity does not match the catalogue.";
       return false;
     }

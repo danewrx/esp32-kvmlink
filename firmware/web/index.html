@@ -45,10 +45,7 @@
           <div id="kvm-picker-panel" role="dialog" aria-label="Select KVM" hidden>
             <p class="muted">Choose which KVM this board controls. Each KVM has its own actions and API keys.</p>
             <p id="kvm-result" role="status"></p>
-            <div class="kvm-browser">
-              <nav id="kvm-brands" class="kvm-brands" aria-label="KVM brands"></nav>
-              <div id="kvm-options" class="kvm-grid"></div>
-            </div>
+            <div id="kvm-options" class="kvm-grid"></div>
           </div>
         </div>
         <div class="pills">
@@ -76,11 +73,13 @@
         </section>
 
         <section class="view" id="view-store" data-title="KVM store" aria-labelledby="catalog-title" hidden>
-          <div class="card-heading">
-            <h2 id="catalog-title">KVM store</h2>
-            <button type="button" id="catalog-refresh">Refresh</button>
+          <div class="card-heading catalog-heading">
+            <div>
+              <h2 id="catalog-title">KVM store</h2>
+              <p class="muted">Browse KVM profiles to install on this board.</p>
+            </div>
+            <button type="button" id="catalog-refresh"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg><span>Refresh</span></button>
           </div>
-          <p class="muted">Browse KVM profiles to install on this board.</p>
           <p id="catalog-result" role="status"></p>
           <div id="catalog-list" class="catalog-grid"></div>
           <details class="catalog-management">
@@ -188,28 +187,45 @@
     </div>
   </div>
 
-  <template id="tpl-kvm-brand">
-    <button type="button"><img class="brand-logo" alt="" width="64" height="20" hidden><span data-f="brand"></span></button>
-  </template>
-
   <template id="tpl-kvm-option">
-    <button class="kvm-option" type="button">
-      <img alt="" width="240" height="160">
-      <span class="muted" data-f="brand"></span>
-      <strong data-f="model"></strong>
+    <button class="catalog-card kvm-option" type="button">
+      <span class="catalog-cover">
+        <img class="catalog-photo" alt="" width="400" height="220" loading="lazy" decoding="async" hidden referrerpolicy="no-referrer">
+        <span class="catalog-status kvm-selected" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
+        <span class="catalog-logo" aria-hidden="true">
+          <img class="catalog-brand-logo" alt="" width="64" height="64" loading="lazy" decoding="async" hidden referrerpolicy="no-referrer">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 21h8m-4-5v5"/></svg>
+        </span>
+      </span>
+      <span class="catalog-body">
+        <strong class="catalog-model" data-f="model"></strong>
+        <span class="catalog-brand muted" data-f="brand"></span>
+      </span>
     </button>
   </template>
 
   <template id="tpl-catalog-profile">
     <article class="catalog-card">
-      <img alt="" width="240" height="160" hidden referrerpolicy="no-referrer">
-      <h3 data-f="model"></h3>
-      <p class="muted" data-f="brand"></p>
-      <p class="catalog-meta muted"><span>@<span data-f="author"></span></span><small>v<span data-f="profileVersion"></span>.0.0</small></p>
-      <p class="muted" data-f="notice" hidden></p>
-      <div class="buttons">
-        <button type="button" data-action="install" data-f="installLabel"></button>
-        <button type="button" class="danger" data-action="uninstall" hidden>Uninstall</button>
+      <div class="catalog-cover">
+        <img class="catalog-photo" alt="" width="400" height="220" loading="lazy" decoding="async" hidden referrerpolicy="no-referrer">
+        <span class="catalog-status" data-f="installLabel" hidden></span>
+        <span class="catalog-logo" aria-hidden="true">
+          <img class="catalog-brand-logo" alt="" width="64" height="64" loading="lazy" decoding="async" hidden referrerpolicy="no-referrer">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 21h8m-4-5v5"/></svg>
+        </span>
+      </div>
+      <div class="catalog-body">
+        <h3 class="catalog-model" data-f="model"></h3>
+        <p class="catalog-brand muted" data-f="brand"></p>
+        <p class="catalog-description muted" data-f="description" hidden></p>
+      </div>
+      <div class="catalog-footer">
+        <p class="catalog-meta"><span class="muted">@<span data-f="author"></span></span><small>v<span data-f="profileVersion"></span></small></p>
+        <p class="catalog-notice muted" data-f="notice" hidden></p>
+        <div class="buttons catalog-actions">
+          <button type="button" data-action="install"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/></svg><span data-f="installLabel"></span></button>
+          <button type="button" class="danger" data-action="uninstall" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg><span>Uninstall</span></button>
+        </div>
       </div>
     </article>
   </template>

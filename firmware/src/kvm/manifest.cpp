@@ -53,7 +53,9 @@ bool KvmManifest::parse(const char *json, size_t size, const char *&error) {
   }
   if (parsed || !document.is<JsonObject>()) return fail(error, "The manifest is not a valid JSON object.");
   if (!number(document["schemaVersion"], 1, 1)) return fail(error, "This manifest schema needs different firmware.");
-  if (!number(document["profileVersion"], 1, 1000000)) return fail(error, "The profile version is invalid.");
+  if (!parseKvmVersion(document["profileVersion"], profileVersion)) return fail(error, "The profile version is invalid.");
+  formatKvmVersion(profileVersion, versionText);
+  value.version = versionText;
   if (strcmp(document["engine"] | "", "usb-hotkeys-v1"))
     return fail(error, "This control engine is not supported by this firmware.");
   value.id = id(document["id"], KVM_ID_MAX);
@@ -65,6 +67,11 @@ bool KvmManifest::parse(const char *json, size_t size, const char *&error) {
   if (!document["author"].as<JsonVariantConst>().isUnbound()) {
     value.author = text(document["author"], 96);
     if (!value.author) return fail(error, "The profile author is invalid.");
+  }
+  value.description = "";
+  if (!document["description"].as<JsonVariantConst>().isUnbound()) {
+    value.description = text(document["description"], 256);
+    if (!value.description) return fail(error, "The profile description is invalid.");
   }
   JsonObjectConst hotkeys = document["hotkeys"].as<JsonObjectConst>();
   if (!number(hotkeys["prefixTaps"], 1, 8) || !number(hotkeys["holdMs"], 1, 250) || !number(hotkeys["gapMs"], 1, 250)) {
@@ -135,7 +142,6 @@ bool KvmManifest::parse(const char *json, size_t size, const char *&error) {
   value.groupCount = g;
   value.actions = actions;
   value.actionCount = i;
-  profileVersion = document["profileVersion"].as<uint32_t>();
   return true;
 }
 

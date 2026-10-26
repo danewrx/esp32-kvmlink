@@ -6,7 +6,6 @@
   const panel = document.getElementById('kvm-picker-panel');
   const options = document.getElementById('kvm-options');
   const result = document.getElementById('kvm-result');
-  const brands = document.getElementById('kvm-brands');
   const catalogue = document.getElementById('view-store');
   const storeResult = document.getElementById('catalog-result');
   const catalogueList = document.getElementById('catalog-list');
@@ -14,7 +13,6 @@
   let animation;
   let storeRefreshPending = false;
   let catalogueProfiles = [];
-  let selectedBrand;
   let state;
   let busy = false;
 
@@ -54,6 +52,17 @@
     }
   };
 
+  const fillImages = (card, profile) => {
+    const image = card.querySelector('.catalog-photo');
+    if (profile.image) { image.src = profile.image; image.hidden = false; }
+    if (profile.brandLogo) {
+      const logo = card.querySelector('.catalog-brand-logo');
+      logo.src = profile.brandLogo;
+      logo.hidden = false;
+      card.querySelector('.catalog-logo svg').setAttribute('hidden', '');
+    }
+  };
+
   const render = () => {
     if (!state) return;
     const profiles = state.profiles.map((profile) => {
@@ -64,29 +73,11 @@
         brandLogo: profile.brandLogo || metadata?.brandLogo,
       };
     });
-    const brandNames = [...new Set(profiles.map((profile) => profile.brand))];
-    if (!brandNames.includes(selectedBrand)) {
-      selectedBrand = profiles.find((profile) => profile.id === state.active.id)?.brand || brandNames[0];
-    }
-    brands.replaceChildren(...brandNames.map((brand) => {
-      const button = fill(tpl('tpl-kvm-brand'), { brand });
-      button.dataset.brand = brand;
-      button.setAttribute('aria-pressed', String(brand === selectedBrand));
-      const logo = profiles.find((profile) => profile.brand === brand && profile.brandLogo)?.brandLogo;
-      if (logo) {
-        const image = button.querySelector('img');
-        image.src = logo;
-        image.hidden = false;
-      }
-      return button;
-    }));
-    options.replaceChildren(...profiles.filter((profile) => profile.brand === selectedBrand).map((profile) => {
-      const button = fill(tpl('tpl-kvm-option'), { brand: profile.brand, model: profile.model || profile.name });
+    options.replaceChildren(...profiles.map((profile) => {
+      const button = fill(tpl('tpl-kvm-option'), { ...profile, model: profile.model || profile.name });
       button.dataset.profile = profile.id;
       button.setAttribute('aria-pressed', String(profile.id === state.active.id));
-      const image = button.querySelector('img');
-      if (profile.image) image.src = profile.image;
-      else image.hidden = true;
+      fillImages(button, profile);
       return button;
     }));
     lock(busy);
@@ -103,17 +94,19 @@
     catalogueList.replaceChildren(...profiles.map((profile) => {
       const local = state.profiles.find((entry) => entry.id === profile.id);
       const card = fill(tpl('tpl-catalog-profile'), profile);
+      card.querySelector('[data-f="description"]').hidden = !profile.description;
       card.querySelector('[data-f="notice"]').hidden = !profile.notice;
-      const image = card.querySelector('img');
-      if (profile.image) { image.src = profile.image; image.hidden = false; }
+      fillImages(card, { ...profile, brandLogo: profile.brandLogo || local?.brandLogo });
       const install = card.querySelector('[data-action="install"]');
       install.dataset.profile = profile.id;
-      install.hidden = !profile.installLabel || Boolean(local && !local.builtin && !profile.canInstall);
+      install.hidden = !profile.installLabel || Boolean(local && !profile.canInstall);
       install.dataset.unavailable = String(!profile.canInstall);
+      card.querySelector('.catalog-status').hidden = !local || !profile.installLabel || profile.canInstall;
       const uninstall = card.querySelector('[data-action="uninstall"]');
       uninstall.dataset.profile = profile.id;
       uninstall.hidden = !local || local.builtin;
       uninstall.dataset.unavailable = String(!local?.canRemove);
+      card.querySelector('.catalog-actions').hidden = install.hidden && uninstall.hidden;
       return card;
     }));
     lock(busy);
@@ -165,13 +158,6 @@
   };
   document.getElementById('catalog-refresh').addEventListener('click', refreshStore);
 
-  brands.addEventListener('click', (event) => {
-    const button = event.target.closest('button[data-brand]');
-    if (!button || busy) return;
-    selectedBrand = button.dataset.brand;
-    render();
-  });
-
   options.addEventListener('click', async (event) => {
     const button = event.target.closest('button[data-profile]');
     if (!button || busy) return;
@@ -195,16 +181,12 @@
 
   const mutate = async (path, request) => {
     if (busy) return;
-    const previousIds = new Set(state?.profiles.map((profile) => profile.id));
     lock(true);
     try {
       const r = await api(path, request);
       if (!r || r.status === 401) return;
       say(window.kvm.message(r.data, ''), r.ok ? 'ok' : 'err');
       if (r.ok && await load(storeResult)) {
-        const added = state.profiles.find((profile) => !previousIds.has(profile.id));
-        if (added) selectedBrand = added.brand;
-        render();
         if (!catalogue.hidden) await loadCatalogue();
       }
     } finally { lock(false); }

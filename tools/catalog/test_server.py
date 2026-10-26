@@ -65,7 +65,8 @@ class ServerTests(unittest.TestCase):
         original = path.read_bytes()
         try:
             manifest = json.loads(original)
-            manifest["profileVersion"] += 1
+            major, minor, patch = build.version_parts(manifest["profileVersion"])
+            manifest["profileVersion"] = f"{major}.{minor}.{patch + 1}"
             path.write_text(json.dumps(manifest))
             index = json.loads(self.request("/index.json")[2])
             entry = next(p for p in index["profiles"] if p["id"] == manifest["id"])

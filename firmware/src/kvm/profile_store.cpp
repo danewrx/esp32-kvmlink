@@ -76,7 +76,7 @@ void kvmStoreLoad() {
 }
 
 bool kvmStoreReady() { return ready; }
-uint32_t kvmStoredVersion(const char *id) {
+KvmVersion kvmStoredVersion(const char *id) {
   int slot = slotFor(id);
   return slot < 0 ? 0 : installed[slot]->version();
 }

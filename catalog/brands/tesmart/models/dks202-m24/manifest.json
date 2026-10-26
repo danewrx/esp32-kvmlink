@@ -1,12 +1,13 @@
 {
   "schemaVersion": 1,
-  "profileVersion": 2,
+  "profileVersion": "3.0.1",
   "author": "danewrx",
   "engine": "usb-hotkeys-v1",
   "id": "tesmart-dks202-m24",
   "name": "TESmart DKS202-M24",
   "brand": "TESmart",
   "model": "DKS202-M24",
+  "description": "Switch PCs and control monitor focus, audio, USB, lighting, and KVM settings.",
   "hotkeys": {
     "prefixTaps": 2,
     "holdMs": 50,

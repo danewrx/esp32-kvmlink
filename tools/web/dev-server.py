@@ -390,8 +390,8 @@ class MockBoard:
                 for entry in index["profiles"]:
                     existing = next((p for p in self.listed_profiles() if p["id"] == entry["id"]), None)
                     builtin = entry["id"] == self.profiles[0]["id"]
-                    version = existing["profileVersion"] if existing and not builtin else 0
-                    update = bool(version and entry["profileVersion"] > version)
+                    version = catalog_builder.version_text(existing["profileVersion"]) if existing else None
+                    update = bool(existing and not builtin and catalog_builder.version_parts(entry["profileVersion"]) > catalog_builder.version_parts(version))
                     active = entry["id"] == self.profile["id"]
                     full = not existing and len(self.installed_ids) >= 8
                     entry.update(installed=bool(existing), builtin=builtin, installedVersion=version,
@@ -415,7 +415,7 @@ class MockBoard:
                         raw = form.get("manifest", "")
                     if not raw or len(raw.encode()) > catalog_builder.MAX_BYTES:
                         raise ValueError("Manifest size is outside the supported range.")
-                    manifest = catalog_builder.validate(json.loads(raw, object_pairs_hook=catalog_builder.unique_object))
+                    manifest = catalog_builder.validate(json.loads(raw, object_pairs_hook=catalog_builder.unique_object), allow_legacy=True)
                     profile_id = manifest["id"]
                     if profile_id == self.profiles[0]["id"]:
                         raise ValueError("The built-in recovery profile cannot be replaced.")
@@ -426,7 +426,9 @@ class MockBoard:
                     if profile_id in self.history:
                         old = self.history[profile_id]
                         catalog_builder.compatible(old, manifest)
-                        if manifest["profileVersion"] < old["profileVersion"] or (manifest != old and manifest["profileVersion"] == old["profileVersion"]):
+                        version = catalog_builder.version_parts(manifest["profileVersion"])
+                        old_version = catalog_builder.version_parts(old["profileVersion"])
+                        if version < old_version or (manifest != old and version == old_version):
                             raise ValueError("Install a newer profile version. Existing versions cannot change contents.")
                     self.history[profile_id] = manifest
                     self.profiles = [p for p in self.profiles if p["id"] != profile_id] + [manifest_profile(manifest)]
@@ -461,7 +463,8 @@ class MockBoard:
                          "profiles": [{"id": p["id"], "name": p["name"], "brand": p["brand"], "model": p["model"],
                                        "image": p.get("image", ""), "brandLogo": p.get("brandLogo", ""),
                                        "author": p.get("author", "Unknown"),
-                                       "version": 0 if p == self.profiles[0] else p["profileVersion"],
+                                       "description": p.get("description", ""),
+                                       "version": catalog_builder.version_text(p["profileVersion"]),
                                        "builtin": p == self.profiles[0],
                                        "canRemove": p != self.profiles[0] and p["id"] != self.profile["id"]} for p in self.listed_profiles()]}
 
