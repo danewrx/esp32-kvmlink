@@ -57,6 +57,27 @@ void test_key_names_reject_malformed_utf8() {
   TEST_ASSERT_FALSE(apiKeyNameValid("\xff"));
 }
 
+void test_catalogue_urls_are_normalized() {
+  const char *inputs[] = {"https://example.com/catalog", " https://example.com/catalog/index.json \n", "http://192.168.1.10:8081", "http://localhost:8081/index.json", "https://example.com/my%20catalog/"};
+  const char *expected[] = {"https://example.com/catalog/", "https://example.com/catalog/", "http://192.168.1.10:8081/", "http://localhost:8081/", "https://example.com/my%20catalog/"};
+  for (size_t i = 0; i < sizeof(inputs) / sizeof(inputs[0]); i++) {
+    String url = inputs[i];
+    TEST_ASSERT_TRUE_MESSAGE(catalogUrlNormalize(url), inputs[i]);
+    TEST_ASSERT_EQUAL_STRING(expected[i], url.c_str());
+  }
+}
+
+void test_catalogue_urls_reject_invalid_endpoints() {
+  for (const char *input : {"", "example.com/catalog", "ftp://example.com/", "https:///catalog/", "https://user:pass@example.com/", "https://example.com/?token=x", "https://example.com/#fragment", "https://example.com/a b/", "https://example.com/a\nb/", "http://example.com:0/", "http://example.com:65536/", "http://example.com:/", "http://example.com:80x/", "http://-invalid.com/", "http://example..com/", "https://example.com/../catalog/", "https://example.com/./catalog/", "https://example.com/%ZZ/", "https://example.com/\"/", "https://example.com/\\/"}) {
+    String url = input;
+    TEST_ASSERT_FALSE_MESSAGE(catalogUrlNormalize(url), input);
+  }
+  String maximum = String("https://example.com/") + repeat("a", 491) + "/";
+  TEST_ASSERT_TRUE(catalogUrlNormalize(maximum));
+  String tooLong = maximum + "a";
+  TEST_ASSERT_FALSE(catalogUrlNormalize(tooLong));
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_user_names);
@@ -64,5 +85,7 @@ int main(int, char **) {
   RUN_TEST(test_key_names_count_characters_not_bytes);
   RUN_TEST(test_key_names_reject_empty_and_control_characters);
   RUN_TEST(test_key_names_reject_malformed_utf8);
+  RUN_TEST(test_catalogue_urls_are_normalized);
+  RUN_TEST(test_catalogue_urls_reject_invalid_endpoints);
   return UNITY_END();
 }

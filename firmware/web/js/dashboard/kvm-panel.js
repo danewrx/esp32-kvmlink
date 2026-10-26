@@ -14,6 +14,9 @@
   const management = document.getElementById('profile-management');
   const packages = document.getElementById('installed-packages');
   const packagesResult = document.getElementById('packages-result');
+  const sourceForm = document.getElementById('catalog-source-form');
+  const sourceInput = document.getElementById('catalog-source-url');
+  const sourceResult = document.getElementById('catalog-source-result');
   let animation;
   let viewRefreshPending = false;
   let catalogueProfiles = [];
@@ -28,7 +31,7 @@
   const lock = (value) => {
     busy = value;
     toggle.disabled = value && panel.hidden;
-    [panel, catalogue, management, importForm].forEach((container) => {
+    [panel, catalogue, management, importForm, sourceForm].forEach((container) => {
       container.querySelectorAll('button, input, select').forEach((control) => {
         control.disabled = value || control.dataset.unavailable === 'true';
       });
@@ -162,6 +165,25 @@
     finally { lock(false); }
   });
 
+  const renderSource = (data) => {
+    sourceInput.value = data.url;
+    document.getElementById('catalog-source-help').textContent = data.help;
+    document.getElementById('catalog-source-warning').textContent = data.warning || '';
+    document.getElementById('catalog-source-callout').hidden = !data.warning;
+    sourceForm.querySelectorAll('input, button').forEach((control) => {
+      delete control.dataset.unavailable;
+    });
+    lock(busy);
+  };
+
+  const loadSource = async () => {
+    const r = await api('/api/kvm/catalog/source');
+    if (!r) { say('Cannot reach the board.', 'err', sourceResult); return; }
+    if (r.status === 401) return;
+    if (!r.ok) { say(window.kvm.message(r.data, ''), 'err', sourceResult); return; }
+    renderSource(r.data);
+  };
+
   const refreshProfiles = async () => {
     if (busy) { viewRefreshPending = true; return; }
     const store = window.kvm.view === 'store';
@@ -170,10 +192,38 @@
     lock(true);
     try {
       if (await load(target) && store) await loadCatalogue();
+      if (!store) await loadSource();
     } finally { lock(false); }
   };
   document.getElementById('catalog-refresh').addEventListener('click', refreshProfiles);
   document.getElementById('packages-refresh').addEventListener('click', refreshProfiles);
+
+  const saveSource = async (reset) => {
+    if (busy) return;
+    const request = reset ? { method: 'DELETE' } : {
+      method: 'PUT', body: new URLSearchParams({ url: sourceInput.value }),
+    };
+    sourceResult.textContent = '';
+    lock(true);
+    try {
+      const r = await api('/api/kvm/catalog/source', request);
+      if (!r) { say('Cannot reach the board.', 'err', sourceResult); return; }
+      if (r.status === 401) return;
+      say(window.kvm.message(r.data, ''), r.ok ? 'ok' : 'err', sourceResult);
+      if (r.ok) {
+        renderSource(r.data);
+        catalogueProfiles = [];
+        storeResult.textContent = '';
+        renderStore();
+        render();
+      }
+    } finally { lock(false); }
+  };
+  sourceForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    saveSource(false);
+  });
+  document.getElementById('catalog-source-reset').addEventListener('click', () => saveSource(true));
 
   options.addEventListener('click', async (event) => {
     const button = event.target.closest('button[data-profile]');

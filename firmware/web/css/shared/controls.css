@@ -34,6 +34,17 @@ input:not([type=checkbox]):not([type=radio]), select {
 .settings-card h3 { margin: 0; font-size: 1.15rem; text-transform: none; opacity: 1; }
 #profile-management > p { font-size: .9rem; }
 #packages-result:empty, #import-result:empty { display: none; }
+#catalog-source-result:empty { display: none; }
+.source-warning { display: flex; align-items: flex-start; gap: .7rem; margin-top: 1rem; padding: .9rem 1rem; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: .75rem; color: light-dark(#806000, #e6c252); background: color-mix(in srgb, #e6c252 10%, transparent); }
+.source-warning[hidden] { display: none; }
+.source-warning > .icon { flex: none; width: 1.25rem; height: 1.25rem; margin-top: .1rem; }
+#catalog-source-warning { margin: 0; font-size: .85rem; line-height: 1.6; }
+#catalog-source-help { margin: .75rem 0 0; font-size: .85rem; }
+#catalog-source-form { margin-top: 1rem; }
+#catalog-source-form label { display: block; margin-bottom: .5rem; font-size: .85rem; opacity: .7; }
+#catalog-source-url { box-sizing: border-box; width: 100%; padding: .65rem .75rem; font: .85rem var(--mono); }
+.source-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .65rem; margin-top: 1rem; }
+.source-actions button { font-size: .85rem; }
 .package-list { margin: 0; padding: 0; list-style: none; }
 .package-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.1rem 0; border-top: 1px solid var(--line); }
 .package-row:last-child { padding-bottom: 0; }

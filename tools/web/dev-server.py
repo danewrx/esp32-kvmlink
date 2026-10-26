@@ -17,6 +17,7 @@ import argparse
 import importlib.util
 from pathlib import Path
 import http.client
+import hashlib
 import json
 import os
 import re
@@ -26,12 +27,15 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
+from urllib.request import urlopen
 
 ROOT = str(Path(__file__).resolve().parents[2])
 FIRMWARE = Path(ROOT) / "firmware"
 WEB = str(FIRMWARE / "web")
 SRC = str(FIRMWARE / "src")
 CATALOG = Path(ROOT) / "catalog"
+DEFAULT_CATALOG_URL = re.search(r'#define KVM_CATALOG_BASE_URL "([^"]+)"',
+                              (FIRMWARE / "src/net/catalog_client.h").read_text()).group(1)
 _spec = importlib.util.spec_from_file_location("catalog_builder", Path(ROOT) / "tools/catalog/build.py")
 catalog_builder = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(catalog_builder)
@@ -41,7 +45,7 @@ TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".j
 
 # What the board sends with every page, so a change the real device would block is blocked here too.
 SECURITY_HEADERS = {
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https:; "
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https: http:; "
                                "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -56,6 +60,35 @@ def json_error(error, message=None):
         if message[-1:] not in ".!?":
             message += "."
     return {"error": error, "message": message}
+
+
+def normalize_catalog_url(value):
+    value = value.strip(" \t\r\n\v\f")
+    error = "Enter a valid HTTP or HTTPS URL for the catalogue directory or index.json."
+    try:
+        parsed = urlparse(value)
+        host = parsed.netloc.split(":")[0]
+        valid = (0 < len(value) <= 512 and value.startswith(("http://", "https://"))
+                 and len(host) <= 253 and all(re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label) for label in host.split("."))
+                 and all(32 < ord(c) < 127 and c not in '\\"<>?#@' for c in value)
+                 and not re.search(r"%(?![A-Fa-f0-9]{2})", value)
+                 and (":" not in parsed.netloc or parsed.netloc.split(":", 1)[1].isdigit() and 1 <= parsed.port <= 65535)
+                 and not any(part in (".", "..") for part in parsed.path.split("/")))
+    except (ValueError, TypeError):
+        valid = False
+    if not valid:
+        raise ValueError(error)
+    if value.endswith("/index.json"):
+        value = value[:-10]
+    if not value.endswith("/"):
+        value += "/"
+    if len(value) > 512:
+        raise ValueError(error)
+    return value
+
+
+def catalog_path_valid(path):
+    return isinstance(path, str) and bool(re.fullmatch(r"[A-Za-z0-9_./-]+", path)) and not path.startswith("/") and ".." not in path
 
 
 # ---------------------------------------------------------------------------------------------
@@ -191,6 +224,7 @@ class MockBoard:
         self.scenario = dict(DEFAULT_SCENARIO)
         self.history = {}
         self.installed_ids = {self.profiles[0]["id"]}
+        self.catalog_url = DEFAULT_CATALOG_URL
         self.reset_runtime()
 
     # -- state --------------------------------------------------------------------------------
@@ -205,6 +239,38 @@ class MockBoard:
 
     def listed_profiles(self):
         return [p for p in self.profiles if p["id"] in self.installed_ids]
+
+    def catalog_download(self, path, maximum):
+        if not catalog_path_valid(path):
+            raise ValueError("A catalogue entry is invalid.")
+        try:
+            if self.catalog_url == DEFAULT_CATALOG_URL:
+                raw = (CATALOG / path).read_bytes()
+            else:
+                with urlopen(self.catalog_url + path, timeout=12) as response:
+                    raw = response.read(maximum + 1)
+        except OSError as error:
+            raise ValueError("The catalogue could not be downloaded. Installed profiles still work offline.") from error
+        if not raw or len(raw) > maximum:
+            raise ValueError("The catalogue download was incomplete or exceeded its size limit.")
+        return raw
+
+    def catalog_index(self):
+        if self.catalog_url == DEFAULT_CATALOG_URL:
+            return json.loads(catalog_builder.build())
+        index = json.loads(self.catalog_download("index.json", 65536), object_pairs_hook=catalog_builder.unique_object)
+        if not isinstance(index, dict) or type(index.get("schemaVersion")) is not int or index["schemaVersion"] != 1 or not isinstance(index.get("profiles"), list) or len(index["profiles"]) > 128:
+            raise ValueError("The catalogue format is not supported by this firmware.")
+        for entry in index["profiles"]:
+            if not isinstance(entry, dict) or not catalog_builder.identifier(entry.get("id"), 40) or not catalog_path_valid(entry.get("manifest")) or not isinstance(entry.get("sha256"), str) or not re.fullmatch(r"[A-Fa-f0-9]{64}", entry["sha256"]) or not catalog_builder.integer(entry.get("bytes"), 1, catalog_builder.MAX_BYTES):
+                raise ValueError("A catalogue entry is invalid.")
+            catalog_builder.version_parts(entry.get("profileVersion"))
+        return index
+
+    def catalog_asset_url(self, path):
+        if not catalog_path_valid(path):
+            return ""
+        return ("/catalog/" if self.catalog_url == DEFAULT_CATALOG_URL else self.catalog_url) + path
 
     def reset_runtime(self):
         self.use_profile(self.profiles[0]["id"])
@@ -385,8 +451,26 @@ class MockBoard:
         if path.startswith("/api/kvm/"):
             if not user:
                 return deny()
+            if path == "/api/kvm/catalog/source" and method in ("GET", "PUT", "DELETE"):
+                if method == "PUT":
+                    try:
+                        self.catalog_url = normalize_catalog_url(form.get("url", ""))
+                    except ValueError as error:
+                        return 400, json_error("invalid catalogue URL", str(error))
+                elif method == "DELETE":
+                    self.catalog_url = DEFAULT_CATALOG_URL
+                result = {"url": self.catalog_url, "defaultUrl": DEFAULT_CATALOG_URL,
+                          "help": "Use the HTTP or HTTPS URL of the directory containing index.json, or index.json itself.",
+                          "warning": "Only use a catalogue source you trust or host yourself. We recommend leaving the default source unchanged unless you know what you're doing."}
+                if method != "GET":
+                    self.add_log("127.0.0.1", "catalog:source", 200, user, "user")
+                    result["message"] = "Default catalogue source restored." if method == "DELETE" else "Catalogue source saved."
+                return 200, result
             if path == "/api/kvm/catalog" and method == "GET":
-                index = json.loads(catalog_builder.build())
+                try:
+                    index = self.catalog_index()
+                except (ValueError, KeyError, TypeError) as error:
+                    return 502, json_error("catalogue unavailable", str(error))
                 for entry in index["profiles"]:
                     existing = next((p for p in self.listed_profiles() if p["id"] == entry["id"]), None)
                     builtin = entry["id"] == self.profiles[0]["id"]
@@ -401,21 +485,26 @@ class MockBoard:
                                         "Remove an unused profile to make room." if full and not builtin else "")
                     for key in ("image", "brandLogo"):
                         if key in entry:
-                            entry[key] = "/catalog/" + entry[key]
+                            entry[key] = self.catalog_asset_url(entry[key])
                     entry.pop("manifest", None)
                     entry.pop("sha256", None)
                 return 200, index
             if method == "POST" and path in ("/api/kvm/install", "/api/kvm/import"):
                 try:
                     if path.endswith("/install"):
-                        index = json.loads(catalog_builder.build())
+                        index = self.catalog_index()
                         entry = next(e for e in index["profiles"] if e["id"] == form.get("profile"))
-                        raw = (CATALOG / entry["manifest"]).read_text()
+                        download = self.catalog_download(entry["manifest"], catalog_builder.MAX_BYTES)
+                        if len(download) != entry["bytes"] or hashlib.sha256(download).hexdigest().lower() != entry["sha256"].lower():
+                            raise ValueError("The profile does not match the catalogue checksum. Nothing was installed.")
+                        raw = download.decode("utf-8")
                     else:
                         raw = form.get("manifest", "")
                     if not raw or len(raw.encode()) > catalog_builder.MAX_BYTES:
                         raise ValueError("Manifest size is outside the supported range.")
                     manifest = catalog_builder.validate(json.loads(raw, object_pairs_hook=catalog_builder.unique_object), allow_legacy=True)
+                    if path.endswith("/install") and (manifest["id"] != entry["id"] or catalog_builder.version_parts(manifest["profileVersion"]) != catalog_builder.version_parts(entry["profileVersion"])):
+                        raise ValueError("The downloaded profile identity does not match the catalogue.")
                     profile_id = manifest["id"]
                     if profile_id == self.profiles[0]["id"]:
                         raise ValueError("The built-in recovery profile cannot be replaced.")
@@ -431,7 +520,11 @@ class MockBoard:
                         if version < old_version or (manifest != old and version == old_version):
                             raise ValueError("Install a newer profile version. Existing versions cannot change contents.")
                     self.history[profile_id] = manifest
-                    self.profiles = [p for p in self.profiles if p["id"] != profile_id] + [manifest_profile(manifest)]
+                    profile = manifest_profile(manifest)
+                    if path.endswith("/install"):
+                        for key in ("image", "brandLogo"):
+                            profile[key] = self.catalog_asset_url(entry.get(key, ""))
+                    self.profiles = [p for p in self.profiles if p["id"] != profile_id] + [profile]
                     self.installed_ids.add(profile_id)
                     self.add_log("127.0.0.1", "kvm:install", 200, user, "user")
                     return 200, {"ok": True, "message": "Profile installed. Select it when you are ready to use it."}

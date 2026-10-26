@@ -7,6 +7,7 @@
 #include <memory>
 #include <esp_task_wdt.h>
 #include "core/crypto_util.h"
+#include "core/config_store.h"
 #include "kvm/manifest.h"
 #include "kvm/profile_store.h"
 #include "net/certificates/catalog_ca.h"
@@ -21,8 +22,12 @@ static bool safePath(const char *path) {
   return true;
 }
 
+String catalogBaseUrl() {
+  return configCatalogUrl().length() ? configCatalogUrl() : String(KVM_CATALOG_BASE_URL);
+}
+
 String catalogAssetUrl(const char *relative) {
-  return safePath(relative) ? String(KVM_CATALOG_BASE_URL) + relative : String();
+  return safePath(relative) ? catalogBaseUrl() + relative : String();
 }
 
 class DownloadBuffer : public Stream {
@@ -48,20 +53,15 @@ class DownloadBuffer : public Stream {
 static bool download(const char *path, size_t maximum, String &data, String &message) {
   String url = catalogAssetUrl(path);
   bool secure = url.startsWith("https://");
-  bool supported = secure;
-#if KVM_CATALOG_ALLOW_HTTP
-  supported = supported || url.startsWith("http://");
-#endif
+  bool supported = secure || url.startsWith("http://");
   if (!supported) {
     message = "The catalogue URL is invalid.";
     return false;
   }
   WiFiClientSecure secureClient;
   WiFiClient *client = &secureClient;
-#if KVM_CATALOG_ALLOW_HTTP
   WiFiClient localClient;
   if (!secure) client = &localClient;
-#endif
   if (secure) {
     if (time(nullptr) < 1700000000) {
       message = "The board is waiting for network time before it can verify the catalogue's HTTPS certificate.";

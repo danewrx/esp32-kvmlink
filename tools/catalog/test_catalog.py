@@ -4,6 +4,7 @@ import json
 import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -153,6 +154,35 @@ class MockProfileApiTests(unittest.TestCase):
         self.assertEqual(entry["profileVersion"], installed["version"])
         self.assertTrue(entry["description"])
         self.assertEqual(entry["description"], installed["description"])
+
+    def test_catalogue_source_can_be_saved_and_restored_without_changing_profiles(self):
+        before = self.request("GET", "/api/kvm")[1]
+        with patch.object(dev_server, "urlopen", side_effect=AssertionError("Saving must not fetch")):
+            status, source = self.request("PUT", "/api/kvm/catalog/source", url=" http://192.168.1.10:8081/catalog/index.json ")
+            self.assertEqual(200, status)
+            self.assertEqual("http://192.168.1.10:8081/catalog/", source["url"])
+            self.assertEqual(source["url"], self.request("GET", "/api/kvm/catalog/source")[1]["url"])
+            self.assertEqual(before, self.request("GET", "/api/kvm")[1])
+            self.assertEqual(dev_server.DEFAULT_CATALOG_URL, self.request("DELETE", "/api/kvm/catalog/source")[1]["url"])
+
+    def test_catalogue_source_validation_preserves_previous_value(self):
+        for url in ("", "example.com/catalog", "ftp://example.com/", "https:///catalog/", "https://user:pass@example.com/", "https://example.com/?token=x", "https://example.com/#fragment", "https://example.com/a b/", "https://example.com/a\nb/", "http://example.com:0/", "http://example.com:65536/", "http://example.com:/", "http://example.com:80x/", "http://-invalid.com/", "http://example..com/", "https://example.com/../catalog/", "https://example.com/./catalog/", "https://example.com/%ZZ/", "https://example.com/\"/", "https://example.com/\\/", "https://example.com/" + "a" * 493):
+            with self.subTest(url=url):
+                self.assertEqual(400, self.request("PUT", "/api/kvm/catalog/source", url=url)[0])
+                self.assertEqual(dev_server.DEFAULT_CATALOG_URL, self.board.catalog_url)
+
+    def test_catalogue_source_requires_a_session(self):
+        self.headers = {}
+        for method in ("GET", "PUT", "DELETE"):
+            self.assertEqual(401, self.request(method, "/api/kvm/catalog/source", url="http://localhost:8081/")[0])
+
+    def test_unavailable_custom_source_keeps_installed_profiles_usable(self):
+        self.request("POST", "/api/kvm/install", profile=self.profile_id)
+        before = self.request("GET", "/api/kvm")[1]
+        self.request("PUT", "/api/kvm/catalog/source", url="http://localhost:8081/")
+        with patch.object(dev_server, "urlopen", side_effect=OSError("offline")):
+            self.assertEqual(502, self.request("GET", "/api/kvm/catalog")[0])
+        self.assertEqual(before, self.request("GET", "/api/kvm")[1])
 
     def test_dotted_updates_and_downgrades(self):
         manifest = copy.deepcopy(next(p for p in self.board.profiles if p["id"] == self.profile_id)["manifest"])

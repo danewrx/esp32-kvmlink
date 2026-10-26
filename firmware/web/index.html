@@ -140,6 +140,26 @@
               </form>
             </section>
           </section>
+          <section class="settings-category" aria-labelledby="endpoints-title">
+            <h2 id="endpoints-title">Endpoints</h2>
+            <section class="settings-card" aria-labelledby="catalog-source-title">
+              <h3 id="catalog-source-title">catalogue source</h3>
+              <div id="catalog-source-callout" class="source-warning" role="note" hidden>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18.5A2 2 0 0 0 3.5 21h17a2 2 0 0 0 1.7-2.5L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/></svg>
+                <p id="catalog-source-warning"></p>
+              </div>
+              <p id="catalog-source-help" class="muted"></p>
+              <p id="catalog-source-result" role="status"></p>
+              <form id="catalog-source-form">
+                <label for="catalog-source-url">Catalogue URL</label>
+                <input type="text" id="catalog-source-url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="catalog-source-warning catalog-source-help" data-unavailable="true" disabled>
+                <div class="source-actions">
+                  <button type="button" id="catalog-source-reset" data-unavailable="true" disabled>Restore default</button>
+                  <button type="submit" data-unavailable="true" disabled>Save source</button>
+                </div>
+              </form>
+            </section>
+          </section>
         </section>
 
         <section class="view" id="view-account" data-title="Account" hidden>

@@ -2,6 +2,7 @@
 
 #include <Preferences.h>
 #include "core/config.h"
+#include "core/validation.h"
 #include "kvm/profile.h"
 
 static const char *NAMESPACE = "kvm";
@@ -11,6 +12,7 @@ static const size_t MAX_PASSWORD = 63;
 static String ssid;
 static String password;
 static String kvmId;
+static String catalogUrl;
 
 void configLoad() {
   Preferences prefs;
@@ -18,13 +20,16 @@ void configLoad() {
   ssid = prefs.getString("ssid", "");
   password = prefs.getString("pass", "");
   kvmId = prefs.getString("kvm_profile", "");
+  catalogUrl = prefs.getString("catalog_url", "");
   prefs.end();
+  if (!catalogUrlNormalize(catalogUrl)) catalogUrl = "";
 }
 
 const String &configWifiSsid() { return ssid; }
 const String &configWifiPass() { return password; }
 bool configHasWifi() { return ssid.length() > 0; }
 const String &configKvmProfile() { return kvmId; }
+const String &configCatalogUrl() { return catalogUrl; }
 
 static bool save(const char *key, const String &value) {
   Preferences prefs;
@@ -55,4 +60,20 @@ void configReset() {
     prefs.end();
   }
   configLoad();
+}
+
+bool configSetCatalogUrl(const String &url) {
+  String normalized = url;
+  if (!catalogUrlNormalize(normalized) || !save("catalog_url", normalized)) return false;
+  catalogUrl = normalized;
+  return true;
+}
+
+bool configClearCatalogUrl() {
+  Preferences prefs;
+  if (!prefs.begin(NAMESPACE, false)) return false;
+  bool ok = !prefs.isKey("catalog_url") || prefs.remove("catalog_url");
+  prefs.end();
+  if (ok) catalogUrl = "";
+  return ok;
 }

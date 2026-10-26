@@ -3,6 +3,7 @@
 #include "core/action_log.h"
 #include "core/config_store.h"
 #include "core/json_util.h"
+#include "core/validation.h"
 #include "auth/auth.h"
 #include "kvm/profiles.h"
 #include "kvm/profile_store.h"
@@ -104,6 +105,36 @@ static bool requireSession(Principal *who = nullptr) {
   if (!denied) return true;
   sendJson(denied, jsonError(denied == 401 ? "unauthorised" : "forbidden"));
   return false;
+}
+
+static void handleCatalogSource() {
+  Principal who;
+  if (!requireSession(&who)) return;
+  const uint32_t start = millis();
+  bool reset = web->method() == HTTP_DELETE;
+  bool changed = web->method() != HTTP_GET;
+  if (changed) {
+    String url = web->arg("url");
+    if (!reset && !catalogUrlNormalize(url)) {
+      sendJson(400, jsonError("invalid catalogue URL", "Enter a valid HTTP or HTTPS URL for the catalogue directory or index.json."));
+      return;
+    }
+    if (!(reset ? configClearCatalogUrl() : configSetCatalogUrl(url))) {
+      sendJson(500, jsonError("catalogue source not saved", "The catalogue source could not be saved."));
+      return;
+    }
+    logAdd(web->client().remoteIP().toString().c_str(), "catalog:source", 200, millis() - start,
+           who.user.c_str(), LogWho::User);
+  }
+  JsonDocument doc;
+  doc["url"] = catalogBaseUrl();
+  doc["defaultUrl"] = KVM_CATALOG_BASE_URL;
+  doc["help"] = "Use the HTTP or HTTPS URL of the directory containing index.json, or index.json itself.";
+  doc["warning"] = "Only use a catalogue source you trust or host yourself. We recommend leaving the default source unchanged unless you know what you're doing.";
+  if (changed) doc["message"] = reset ? "Default catalogue source restored." : "Catalogue source saved.";
+  String body;
+  serializeJson(doc, body);
+  sendJson(200, body);
 }
 
 static void handleCatalogue() {
@@ -208,6 +239,9 @@ static void handleRemove() {
 void kvmApiRegister(WebServer &server) {
   web = &server;
   server.on("/api/kvm/catalog", HTTP_GET, handleCatalogue);
+  server.on("/api/kvm/catalog/source", HTTP_GET, handleCatalogSource);
+  server.on("/api/kvm/catalog/source", HTTP_PUT, handleCatalogSource);
+  server.on("/api/kvm/catalog/source", HTTP_DELETE, handleCatalogSource);
   server.on("/api/kvm/install", HTTP_POST, handleInstall);
   server.on("/api/kvm/import", HTTP_POST, handleImport);
   server.on(UriBraces("/api/kvm/profiles/{}"), HTTP_DELETE, handleRemove);

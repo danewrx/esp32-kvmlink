@@ -8,7 +8,9 @@ import unittest
 from pathlib import Path
 
 import build
+from test_catalog import dev_server
 from server import CatalogueServer
+from urllib.parse import urlencode
 
 
 class ServerTests(unittest.TestCase):
@@ -101,6 +103,24 @@ class ServerTests(unittest.TestCase):
 
     def test_requests_cannot_modify_catalogue(self):
         self.assertEqual(501, self.request("/index.json", "POST")[0])
+
+    def test_mock_uses_the_selected_server_for_browsing_and_installing(self):
+        board = dev_server.MockBoard("admin", "password123")
+        board.sessions["test"] = "admin"
+        headers = {"Authorization": "Bearer test"}
+        base = "http://%s:%s/" % self.server.server_address
+        def request(method, path, **form):
+            return board.handle(method, path, {}, headers, urlencode(form).encode())
+        self.assertEqual(200, request("PUT", "/api/kvm/catalog/source", url=base)[0])
+        status, index = request("GET", "/api/kvm/catalog")
+        self.assertEqual(200, status)
+        entry = next(p for p in index["profiles"] if p["id"] == "tesmart-dks203-m24")
+        self.assertTrue(entry["image"].startswith(base))
+        self.assertEqual(200, request("POST", "/api/kvm/install", profile=entry["id"])[0])
+        state = request("GET", "/api/kvm")[1]
+        self.assertEqual(2, len(state["profiles"]))
+        self.assertEqual("tesmart-dks202-m24", state["active"]["id"])
+        self.assertEqual(entry["profileVersion"], state["profiles"][1]["version"])
 
 
 if __name__ == "__main__":

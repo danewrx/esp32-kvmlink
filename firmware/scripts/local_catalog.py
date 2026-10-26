@@ -15,6 +15,5 @@ if not valid:
     raise UserError("Set KVM_CATALOG_URL to the local catalogue server, for example http://192.168.1.10:8081/")
 
 env.Append(CPPDEFINES=[
-    ("KVM_CATALOG_ALLOW_HTTP", 1),
     ("KVM_CATALOG_BASE_URL", env.StringifyMacro(url.rstrip("/") + "/")),
 ])
