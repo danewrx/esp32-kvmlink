@@ -3,7 +3,7 @@
 
   const { api, tpl, fill } = window.kvm;
 
-  const panel = document.getElementById('keys-panel');
+  const panel = document.getElementById('view-keys');
   const result = document.getElementById('keys-result');
   const list = document.getElementById('keys-list');
   const form = document.getElementById('key-form');
@@ -121,7 +121,7 @@
     const node = fill(tpl('tpl-keys'), { usage: keys.length + ' of ' + max + ' keys in use.', notice: r.data.notice || '' });
     node.querySelector('[data-f="notice"]').hidden = !r.data.notice;
     node.querySelector('[data-f="empty"]').hidden = keys.length > 0;
-    node.querySelector('table').hidden = keys.length === 0;
+    node.querySelector('.table-wrap').hidden = keys.length === 0;
 
     const body = node.querySelector('tbody');
     keys.forEach((k) => {
@@ -216,9 +216,8 @@
     button.textContent = copied ? 'Copied' : 'Press Ctrl+C';
   });
 
-  panel.addEventListener('toggle', () => {
-    if (panel.open) refreshList();
+  document.addEventListener('kvm:view', (e) => {
+    if (e.detail === 'keys') refreshList();
   });
 
-  refreshList();
 })();

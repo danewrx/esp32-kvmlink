@@ -18,6 +18,28 @@
   document.body.classList.remove('pending');
   document.getElementById('whoami-name').textContent = kvm.user();
 
+  // Scripts for a view listen for kvm:view.
+  const VIEWS = ['actions', 'log', 'kvm', 'keys', 'account', 'status'];
+  const sections = VIEWS.map((name) => document.getElementById('view-' + name));
+  const links = document.querySelectorAll('.nav-item[data-view]');
+  const title = document.getElementById('view-title');
+
+  const showView = () => {
+    const wanted = location.hash.slice(1);
+    const name = VIEWS.includes(wanted) ? wanted : 'actions';
+    sections.forEach((section) => { section.hidden = section.id !== 'view-' + name; });
+    links.forEach((link) => {
+      if (link.dataset.view === name) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    title.textContent = document.getElementById('view-' + name).dataset.title;
+    kvm.view = name;
+    document.dispatchEvent(new CustomEvent('kvm:view', { detail: name }));
+  };
+
+  window.addEventListener('hashchange', showView);
+  document.addEventListener('DOMContentLoaded', showView);
+
   const say = (text, ok) => {
     passwordMessage.textContent = text;
     passwordMessage.className = ok ? 'ok' : 'err';

@@ -5,7 +5,7 @@
 set -euo pipefail
 
 subject="${1-}"
-types='feat|fix|docs|refactor|perf|test|build|ci|chore|revert'
+types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
 pattern="^(${types})(\\([a-z0-9][a-z0-9-]*\\))?!?: [^ ].*$"
 max=72
 

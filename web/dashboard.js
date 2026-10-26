@@ -8,6 +8,8 @@
   const LOG_POLL_MS = 5000;
 
   const statusEl = document.getElementById('status');
+  const keyboardPill = document.getElementById('pill-keyboard');
+  const kvmPill = document.getElementById('pill-kvm');
   const actionsEl = document.getElementById('actions');
   const logEl = document.getElementById('log');
   const resultEl = document.getElementById('result');
@@ -33,6 +35,10 @@
     });
     node.querySelector('[data-f="keyboard"]').className = d.keyboard ? 'ok' : 'err';
     statusEl.replaceChildren(node);
+
+    keyboardPill.classList.toggle('on', d.keyboard);
+    keyboardPill.querySelector('[data-f="keyboard"]').textContent = d.keyboard ? 'keyboard connected' : 'keyboard not connected';
+    kvmPill.textContent = d.kvm.name;
     actionsEl.dataset.keyboard = d.keyboard ? 'on' : 'off';
   };
 
@@ -112,9 +118,14 @@
     refreshLog();
   });
 
+  document.addEventListener('kvm:view', (e) => {
+    if (e.detail === 'actions') refreshActions();
+    if (e.detail === 'log') refreshLog();
+  });
+
   refreshStatus();
-  refreshActions();
-  refreshLog();
   setInterval(refreshStatus, STATUS_POLL_MS);
-  setInterval(refreshLog, LOG_POLL_MS);
+  setInterval(() => {
+    if (window.kvm.view === 'log') refreshLog();
+  }, LOG_POLL_MS);
 })();
