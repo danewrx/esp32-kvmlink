@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "profileVersion": 1,
+  "engine": "usb-hotkeys-v1",
+  "id": "tesmart-dks203-m24",
+  "name": "TESmart DKS203-M24",
+  "brand": "TESmart",
+  "model": "DKS203-M24",
+  "hotkeys": {
+    "prefixTaps": 2,
+    "holdMs": 50,
+    "gapMs": 80
+  },
+  "groups": [
+    {
+      "id": "switch-pc",
+      "label": "Switch PC"
+    },
+    {
+      "id": "monitors",
+      "label": "Monitors"
+    },
+    {
+      "id": "audio-usb",
+      "label": "Audio and USB"
+    },
+    {
+      "id": "lighting",
+      "label": "Lighting"
+    },
+    {
+      "id": "settings",
+      "label": "KVM settings"
+    }
+  ],
+  "actions": [
+    {
+      "id": "pc1",
+      "label": "Select PC 1",
+      "group": "switch-pc",
+      "prefix": 228,
+      "keys": [
+        30
+      ],
+      "scopeBit": 0
+    },
+    {
+      "id": "pc2",
+      "label": "Select PC 2",
+      "group": "switch-pc",
+      "prefix": 228,
+      "keys": [
+        31
+      ],
+      "scopeBit": 1
+    },
+    {
+      "id": "prev",
+      "label": "Previous input port",
+      "group": "switch-pc",
+      "prefix": 228,
+      "keys": [
+        75
+      ],
+      "scopeBit": 2
+    },
+    {
+      "id": "next",
+      "label": "Next input port",
+      "group": "switch-pc",
+      "prefix": 228,
+      "keys": [
+        78
+      ],
+      "scopeBit": 3
+    },
+    {
+      "id": "mon1",
+      "label": "Keyboard/mouse to monitor 1",
+      "group": "monitors",
+      "prefix": 228,
+      "keys": [
+        80
+      ],
+      "scopeBit": 4
+    },
+    {
+      "id": "mon2",
+      "label": "Keyboard/mouse to monitor 2",
+      "group": "monitors",
+      "prefix": 228,
+      "keys": [
+        81
+      ],
+      "scopeBit": 5
+    },
+    {
+      "id": "mon3",
+      "label": "Keyboard/mouse to monitor 3",
+      "group": "monitors",
+      "prefix": 228,
+      "keys": [
+        79
+      ],
+      "scopeBit": 19
+    },
+    {
+      "id": "focus",
+      "label": "Switch keyboard/mouse focus",
+      "group": "monitors",
+      "prefix": 230,
+      "keys": [],
+      "scopeBit": 6
+    },
+    {
+      "id": "follow",
+      "label": "Toggle follow mode",
+      "group": "audio-usb",
+      "prefix": 228,
+      "keys": [
+        53
+      ],
+      "scopeBit": 7
+    },
+    {
+      "id": "usb-audio",
+      "label": "Switch USB/audio channel",
+      "group": "audio-usb",
+      "prefix": 228,
+      "keys": [
+        39
+      ],
+      "scopeBit": 8
+    },
+    {
+      "id": "km-mode",
+      "label": "Toggle keyboard/mouse mode",
+      "group": "settings",
+      "prefix": 228,
+      "keys": [
+        59
+      ],
+      "scopeBit": 9,
+      "confirm": "Changing keyboard/mouse mode can need a KVM restart to settle. Continue?"
+    },
+    {
+      "id": "network",
+      "label": "Toggle built-in network card",
+      "group": "settings",
+      "prefix": 228,
+      "keys": [
+        61
+      ],
+      "scopeBit": 10,
+      "confirm": "This can drop the network on connected PCs. Continue?"
+    },
+    {
+      "id": "edid",
+      "label": "Toggle EDID emulator",
+      "group": "settings",
+      "prefix": 228,
+      "keys": [
+        62
+      ],
+      "scopeBit": 11,
+      "confirm": "Your screens may flicker or change resolution. Continue?"
+    },
+    {
+      "id": "wheel",
+      "label": "Toggle mouse wheel switching",
+      "group": "settings",
+      "prefix": 228,
+      "keys": [
+        63
+      ],
+      "scopeBit": 12
+    },
+    {
+      "id": "buzzer",
+      "label": "Toggle buzzer",
+      "group": "settings",
+      "prefix": 228,
+      "keys": [
+        68
+      ],
+      "scopeBit": 13
+    },
+    {
+      "id": "rgb-off",
+      "label": "Lighting off",
+      "group": "lighting",
+      "prefix": 228,
+      "keys": [
+        15,
+        39
+      ],
+      "scopeBit": 14
+    },
+    {
+      "id": "rgb-follow",
+      "label": "Lighting follows KVM indicators",
+      "group": "lighting",
+      "prefix": 228,
+      "keys": [
+        15,
+        30
+      ],
+      "scopeBit": 15
+    },
+    {
+      "id": "rgb-marquee",
+      "label": "Lighting marquee",
+      "group": "lighting",
+      "prefix": 228,
+      "keys": [
+        15,
+        31
+      ],
+      "scopeBit": 16
+    },
+    {
+      "id": "rgb-breath",
+      "label": "Lighting orange breathing",
+      "group": "lighting",
+      "prefix": 228,
+      "keys": [
+        15,
+        32
+      ],
+      "scopeBit": 17
+    }
+  ]
+}

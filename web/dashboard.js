@@ -103,7 +103,7 @@
 
     const buttons = actionsEl.querySelectorAll('button');
     buttons.forEach((b) => { b.disabled = true; });
-    const r = await api('/action/' + encodeURIComponent(button.dataset.id), { method: 'POST' });
+    const r = await api('/action/' + encodeURIComponent(button.dataset.id), { method: 'POST', timeoutMs: 45000 });
     buttons.forEach((b) => { b.disabled = false; });
 
     if (!r || r.status === 401) return;

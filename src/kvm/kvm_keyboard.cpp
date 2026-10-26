@@ -4,6 +4,7 @@
 #include <USBHID.h>
 #include <class/hid/hid.h>
 #include <tusb.h>
+#include <esp_task_wdt.h>
 
 static const uint32_t SEND_TIMEOUT_MS = 1000;
 static const uint32_t USB_DETACH_MS = 1500;
@@ -186,6 +187,7 @@ bool typeKeys(const uint8_t *usages, size_t count, uint16_t holdMs, uint16_t gap
     delay(holdMs);
     Keyboard.release(usages[i]);
     delay(gapMs);
+    esp_task_wdt_reset();
   }
   Keyboard.releaseAll();
   return true;

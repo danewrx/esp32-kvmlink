@@ -3,8 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// A KVM profile describes one KVM model: what it can do and how it is controlled. To support another KVM,
-// add a file under kvm/profiles/ and list it in kvm/profiles.cpp.
+// Profiles describe KVM hotkeys and actions. Downloaded models live in catalog/; the firmware keeps one fallback.
 
 // An action's scope is one bit of an API key's permissions. Bits are permanent: stored keys depend on them,
 // so never renumber or reuse one within a profile. Bit 18 is reserved for the "read the log" scope.
@@ -52,6 +51,8 @@ struct KvmProfile {
   size_t groupCount;
   const Action *actions;
   size_t actionCount;
+  const char *brand;
+  const char *model;
 };
 
 // Label of the group with this id, or the id itself when there is no such group

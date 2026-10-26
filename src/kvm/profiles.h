@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include "kvm/profile.h"
 
-// Every KVM this firmware can control, and the one in use. The built-in profiles are listed in profiles.cpp.
+// The fallback and installed KVM profiles, and the one in use.
 static const size_t KVM_MAX_PROFILES = 8;
 
 size_t kvmProfileCount();
@@ -20,6 +20,7 @@ bool kvmSelectProfile(const char *id);
 
 // Adds a profile. Returns false if the list is full or a profile already has this id.
 bool kvmRegisterProfile(const KvmProfile *profile);
+bool kvmReplaceProfile(const KvmProfile *profile);
 
 // Counts every change to the list, the selection, or (when reported with kvmProfileChanged) a profile's content,
 // so things built from the profile in use know when to rebuild.

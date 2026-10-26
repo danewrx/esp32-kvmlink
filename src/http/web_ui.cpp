@@ -53,7 +53,7 @@ static void serveAsset(const Asset &asset) {
   web->sendHeader("X-Content-Type-Options", "nosniff");
   web->sendHeader("Referrer-Policy", "no-referrer");
   web->sendHeader("Content-Security-Policy",
-                  "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+                  "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https:; "
                   "base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   web->send_P(200, asset.contentType, (PGM_P)asset.start, asset.end - asset.start);
 }

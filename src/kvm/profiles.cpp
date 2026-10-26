@@ -2,15 +2,13 @@
 
 #include <string.h>
 #include "kvm/profiles/tesmart_dks202_m24.h"
-#include "kvm/profiles/tesmart_dks203_m24.h"
 
-// The first profile is the default. A new built-in KVM goes here.
+// The first profile is the offline fallback. Other models are loaded from stored manifests.
 static const KvmProfile *profiles[KVM_MAX_PROFILES] = {
   &TESMART_DKS202_M24,
-  &TESMART_DKS203_M24,
 };
 
-static size_t profileCount = 2;
+static size_t profileCount = 1;
 static size_t active = 0;
 static uint32_t revision = 1;
 
@@ -77,4 +75,12 @@ const char *kvmGroupLabel(const KvmProfile &profile, const char *groupId) {
     if (strcmp(profile.groups[i].id, groupId) == 0) return profile.groups[i].label;
   }
   return groupId;
+}
+
+bool kvmReplaceProfile(const KvmProfile *profile) {
+  int i = indexOf(profile->id);
+  if (i <= 0) return false;
+  profiles[i] = profile;
+  revision++;
+  return true;
 }

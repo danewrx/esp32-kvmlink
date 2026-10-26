@@ -41,4 +41,5 @@ const KvmProfile TESMART_DKS202_M24 = {
   sizeof(GROUPS) / sizeof(GROUPS[0]),
   ACTIONS,
   sizeof(ACTIONS) / sizeof(ACTIONS[0]),
+  "TESmart", "DKS202-M24",
 };

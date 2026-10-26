@@ -2,5 +2,5 @@
 
 #include <WebServer.h>
 
-// GET /api/kvm (any credential), PUT /api/kvm (admin session): the KVM models this firmware knows and the one in use.
+// Installed profiles and selection, catalogue browsing, install/import and removal. Mutations require an admin session.
 void kvmApiRegister(WebServer &server);

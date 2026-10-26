@@ -4,6 +4,7 @@
 #include "auth/api_key_store.h"
 #include "core/board.h"
 #include "core/config_store.h"
+#include "kvm/profile_store.h"
 #include "auth/user_store.h"
 #include "device/status_led.h"
 
@@ -35,6 +36,7 @@ void recoveryResetAll() {
   userStoreReset();
   apiKeyStoreReset();
   configReset();
+  kvmStoreReset();
   finishAndRestart();
 }
 

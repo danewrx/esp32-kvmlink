@@ -41,7 +41,7 @@
     const token = options.anonymous ? null : sessionStorage.getItem(TOKEN_KEY);
     const headers = token ? { Authorization: 'Bearer ' + token } : {};
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), options.timeoutMs || TIMEOUT_MS);
     try {
       const response = await fetch(path, { method: options.method || 'GET', headers, body: options.body, signal: controller.signal });
       banner.hidden = true;

@@ -47,6 +47,17 @@
         <select id="kvm-select"></select>
         <button type="submit">Use this KVM</button>
       </form>
+      <div id="installed-profiles"></div>
+      <form id="profile-import-form">
+        <label for="profile-file">Import a KVM manifest</label>
+        <input type="file" id="profile-file" accept=".json,application/json">
+        <button type="submit">Import profile</button>
+      </form>
+      <details id="catalog-panel">
+        <summary>Browse KVM catalogue</summary>
+        <button type="button" id="catalog-refresh">Refresh catalogue</button>
+        <div id="catalog-list" class="catalog-grid"></div>
+      </details>
     </details>
 
     <details id="keys-panel">
@@ -83,6 +94,21 @@
       <div id="log"></div>
     </section>
   </main>
+
+  <template id="tpl-installed-profile">
+    <div class="installed-profile"><span data-f="name"></span><button type="button">Remove</button></div>
+  </template>
+
+  <template id="tpl-catalog-profile">
+    <article class="catalog-card">
+      <img alt="" width="240" height="160" hidden referrerpolicy="no-referrer">
+      <p class="muted" data-f="brand"></p>
+      <h3 data-f="model"></h3>
+      <p>Version <span data-f="profileVersion"></span></p>
+      <p class="muted" data-f="notice" hidden></p>
+      <button type="button" data-f="installLabel"></button>
+    </article>
+  </template>
 
   <template id="tpl-status">
     <dl class="status">

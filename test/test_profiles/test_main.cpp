@@ -5,8 +5,20 @@
 #include "kvm/hid_keys.h"
 #include "kvm/hotkey.h"
 #include "kvm/profiles.h"
+#include "kvm/manifest.h"
+#include <fstream>
+#include <iterator>
+#include <string>
 
-void setUp() {}
+static KvmManifest downloaded;
+void setUp() {
+  if (kvmProfileById("tesmart-dks203-m24")) return;
+  std::ifstream file("catalog/brands/tesmart/models/dks203-m24/manifest.json");
+  std::string json((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+  const char *error = nullptr;
+  TEST_ASSERT_TRUE_MESSAGE(downloaded.parse(json.c_str(), json.size(), error), error ? error : "Could not load catalogue profile");
+  TEST_ASSERT_TRUE(kvmRegisterProfile(&downloaded.profile()));
+}
 void tearDown() {}
 
 static bool validId(const char *id, size_t maxLen) {

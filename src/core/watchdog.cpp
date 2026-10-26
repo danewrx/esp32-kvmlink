@@ -4,8 +4,7 @@
 #include <esp_system.h>
 #include <esp_task_wdt.h>
 
-// Longest legitimate pass through loop(): a key sequence where every USB report
-// waits out its 1 s timeout is about 10 s, so allow comfortably more than that.
+// Long operations reset the watchdog between bounded key transmissions or download chunks.
 static const uint32_t WDT_TIMEOUT_S = 20;
 
 void logResetReason() {

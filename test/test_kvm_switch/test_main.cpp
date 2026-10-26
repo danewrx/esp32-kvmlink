@@ -180,10 +180,24 @@ void test_editing_a_profile_in_use_rebuilds_the_scopes() {
   kvmUnregisterProfile("editable-kvm");
 }
 
+void test_replacing_a_profile_keeps_selection_and_rebuilds_actions() {
+  static KvmProfile replacement = ODD;
+  replacement.actionCount = 1;
+  TEST_ASSERT_TRUE(kvmRegisterProfile(&ODD));
+  TEST_ASSERT_TRUE(kvmSelectProfile(ODD.id));
+  TEST_ASSERT_NOT_NULL(findAction("port2"));
+  TEST_ASSERT_TRUE(kvmReplaceProfile(&replacement));
+  TEST_ASSERT_EQUAL_PTR(&replacement, &kvmProfile());
+  TEST_ASSERT_NULL(findAction("port2"));
+  TEST_ASSERT_EQUAL_UINT64(KVM_SCOPE(0), scopeActionsAll());
+  TEST_ASSERT_FALSE(kvmReplaceProfile(&kvmProfileAt(0)));
+}
+
 int main(int, char **) {
   BUILT_IN = kvmProfileCount();
   UNITY_BEGIN();
   RUN_TEST(test_register_and_find_a_profile);
+  RUN_TEST(test_replacing_a_profile_keeps_selection_and_rebuilds_actions);
   RUN_TEST(test_a_duplicate_id_is_refused);
   RUN_TEST(test_the_list_has_a_limit);
   RUN_TEST(test_switching_changes_the_actions);

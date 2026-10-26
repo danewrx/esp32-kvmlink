@@ -87,7 +87,7 @@ scripts/dev-server.py --mock                          # fake data, sign in with 
 scripts/dev-server.py --board http://192.168.10.199   # real board; actions you run really type on the KVM
 ```
 
-In mock mode, `http://127.0.0.1:8080/__dev` switches scenarios: keyboard unplugged, clock not set, empty or full log, API keys, and the setup page states. The mock reads the action and scope tables from `src/`, so it follows firmware changes. A new API endpoint needs adding to the mock in `scripts/dev-server.py`.
+In mock mode, `http://127.0.0.1:8080/__dev` switches scenarios: keyboard unplugged, clock not set, empty or full log, API keys, and the setup page states. The mock reads the fallback registry and catalogue manifests, so it follows profile changes. A new API endpoint needs adding to the mock in `scripts/dev-server.py`.
 
 ## Adding a board
 
@@ -103,10 +103,17 @@ If the board has a screen, define `BOARD_HAS_DISPLAY 1` in its file and put the 
 
 Each KVM model is a profile: its actions, how they are grouped, and how it is controlled. The web pages, the API and the API key scopes all follow the profile.
 
-1. Copy `src/kvm/profiles/tesmart_dks202_m24.cpp` and its header, and fill in the groups, the actions and the hotkey style (how many times the prefix is tapped, and the hold and gap times).
-2. Give every action its own scope with `KVM_SCOPE(n)`. A scope number is permanent: stored API keys depend on it, so never renumber or reuse one in a profile. Bit 18 is reserved for reading the log.
-3. List the profile in `src/kvm/profiles.cpp`. The first one listed is the default.
-4. Run `pio test -e native`. `test_profiles` checks every profile for unique ids, single-bit scopes and valid groups.
+1. Add `catalog/brands/<brand>/brand.json` (brand `id` and `name`) and an optional `logo.png`.
+2. Copy a model's `manifest.json` into `catalog/brands/<brand>/models/<model>/`, preserving the schema and engine version. Add an optional `photo.jpg`. `catalog/manifest.schema.json` describes the format; the catalogue tool also checks cross-field rules and byte limits.
+3. Give each profile, group and action a stable ID. Every action needs a unique `scopeBit`; bit 18 is reserved for reading the log. Never remove an existing action or reassign its bit. Changes to a published manifest require increasing `profileVersion`.
+4. Run `python3 tools/catalog/build.py` to validate manifests and regenerate `catalog/index.json`, then `pio test -e native`. PR checks validate the catalogue and permission compatibility against the base branch.
+5. Merge the catalogue files to publish them at the firmware's default HTTPS source on `main`. No firmware build is needed for another `usb-hotkeys-v1` model. Other control engines require firmware support.
+
+The firmware downloads manifests from `KVM_CATALOG_BASE_URL` (default: this repository's `main/catalog/` on `raw.githubusercontent.com`). Hosting is static; no separate store service or credentials are required. A different source must use HTTPS, a trailing slash, and a root CA trusted in `src/net/certificates/catalog_ca.h`. Profiles are verified against the catalogue SHA-256 checksum over validated HTTPS; this is not independent release signing.
+
+The dashboard can import a manifest without the catalogue. Installed profiles persist in LittleFS on the existing data partition and work offline. The first profile in `src/kvm/profiles.cpp` remains the built-in fallback; only it is compiled into firmware. Downloads are installed separately from selection. Select another profile before updating or removing the active one. Removal retains permission history; a full BOOT-button reset clears it.
+
+The mock serves the local catalogue and simulates install/import/remove. It reads its profile data from the manifests. Editing a catalogue file restarts the dev server.
 
 ## Pull requests
 

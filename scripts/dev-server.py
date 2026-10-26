@@ -14,6 +14,8 @@ setup page states) and sign in with the account printed at startup.
 """
 
 import argparse
+import importlib.util
+from pathlib import Path
 import http.client
 import json
 import os
@@ -28,13 +30,17 @@ from urllib.parse import parse_qs, urlparse
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, "web")
 SRC = os.path.join(ROOT, "src")
+CATALOG = Path(ROOT) / "catalog"
+_spec = importlib.util.spec_from_file_location("catalog_builder", Path(ROOT) / "tools/catalog/build.py")
+catalog_builder = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(catalog_builder)
 
 PAGES = {"/": "index.html", "/login": "login.html", "/setup": "setup.html"}
-TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}
+TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".jpg": "image/jpeg", ".png": "image/png"}
 
 # What the board sends with every page, so a change the real device would block is blocked here too.
 SECURITY_HEADERS = {
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https:; "
                                "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -88,7 +94,24 @@ def build_groups(actions, group_defs):
 
 def load_profiles():
     """Every profile the firmware lists, read from its source, so the fake data cannot drift from it."""
-    return [load_firmware_profile(path) for path in profile_files()]
+    profiles = [load_firmware_profile(path) for path in profile_files()]
+    for path in sorted(CATALOG.glob("brands/*/models/*/manifest.json")):
+        manifest = catalog_builder.validate(json.loads(path.read_text()))
+        profile = manifest_profile(manifest)
+        existing = next((i for i, p in enumerate(profiles) if p["id"] == profile["id"]), None)
+        if existing is None:
+            profiles.append(profile)
+        else:
+            profiles[existing] = profile
+    return profiles
+
+
+def manifest_profile(manifest):
+    labels = {g["id"]: g["label"] for g in manifest["groups"]}
+    actions = [{"id": a["id"], "label": a["label"], "group_id": a["group"],
+                "group": labels[a["group"]], "confirm": a.get("confirm")} for a in manifest["actions"]]
+    return {**manifest, "manifest": manifest, "actions": actions,
+            "groups": build_groups(actions, list(labels.items()))}
 
 
 def load_firmware_profile(path):
@@ -140,7 +163,7 @@ DEFAULT_SCENARIO = {
     "setup": "full",             # full | claim | closed
     "setup_networks": "some",    # some | none
     "setup_outcome": "joined",   # joined | failed
-    "kvm_models": "two",         # one | two
+    "kvm_models": "one",         # one | two
 }
 SCENARIO_CHOICES = {
     "keyboard": ["connected", "disconnected"],
@@ -161,6 +184,8 @@ class MockBoard:
         self.started = time.time()
         self.lock = threading.Lock()
         self.scenario = dict(DEFAULT_SCENARIO)
+        self.history = {}
+        self.installed_ids = {self.profiles[0]["id"]}
         self.reset_runtime()
 
     # -- state --------------------------------------------------------------------------------
@@ -174,7 +199,7 @@ class MockBoard:
         return profile["name"] if profile else profile_id
 
     def listed_profiles(self):
-        return self.profiles[:1] if self.scenario["kvm_models"] == "one" else self.profiles
+        return [p for p in self.profiles if p["id"] in self.installed_ids]
 
     def reset_runtime(self):
         self.use_profile(self.profiles[0]["id"])
@@ -352,6 +377,70 @@ class MockBoard:
                          "uptime": self.uptime(), "version": "dev-mock",
                          "kvm": {"id": self.profile["id"], "name": self.profile["name"]}}
 
+        if path.startswith("/api/kvm/"):
+            if not user:
+                return deny()
+            if path == "/api/kvm/catalog" and method == "GET":
+                index = json.loads(catalog_builder.build())
+                for entry in index["profiles"]:
+                    existing = next((p for p in self.listed_profiles() if p["id"] == entry["id"]), None)
+                    builtin = entry["id"] == self.profiles[0]["id"]
+                    version = existing["profileVersion"] if existing and not builtin else 0
+                    update = bool(version and entry["profileVersion"] > version)
+                    active = entry["id"] == self.profile["id"]
+                    full = not existing and len(self.installed_ids) >= 8
+                    entry.update(installed=bool(existing), builtin=builtin, installedVersion=version,
+                                 canInstall=not builtin and (not existing or update) and not active and not full,
+                                 installLabel="Built in" if builtin else "Update" if update else "Installed" if existing else "Install",
+                                 notice="Select another KVM before updating this profile." if update and active else
+                                        "Remove an unused profile to make room." if full and not builtin else "")
+                    for key in ("image", "brandLogo"):
+                        if key in entry:
+                            entry[key] = "/catalog/" + entry[key]
+                    entry.pop("manifest", None)
+                    entry.pop("sha256", None)
+                return 200, index
+            if method == "POST" and path in ("/api/kvm/install", "/api/kvm/import"):
+                try:
+                    if path.endswith("/install"):
+                        index = json.loads(catalog_builder.build())
+                        entry = next(e for e in index["profiles"] if e["id"] == form.get("profile"))
+                        raw = (CATALOG / entry["manifest"]).read_text()
+                    else:
+                        raw = form.get("manifest", "")
+                    if not raw or len(raw.encode()) > catalog_builder.MAX_BYTES:
+                        raise ValueError("Manifest size is outside the supported range.")
+                    manifest = catalog_builder.validate(json.loads(raw, object_pairs_hook=catalog_builder.unique_object))
+                    profile_id = manifest["id"]
+                    if profile_id == self.profiles[0]["id"]:
+                        raise ValueError("The built-in recovery profile cannot be replaced.")
+                    if profile_id == self.profile["id"]:
+                        raise ValueError("Select another KVM before updating the active profile.")
+                    if profile_id not in self.installed_ids and len(self.installed_ids) >= 8:
+                        raise ValueError("Profile storage is full. Remove an unused profile first.")
+                    if profile_id in self.history:
+                        old = self.history[profile_id]
+                        catalog_builder.compatible(old, manifest)
+                        if manifest["profileVersion"] < old["profileVersion"] or (manifest != old and manifest["profileVersion"] == old["profileVersion"]):
+                            raise ValueError("Install a newer profile version. Existing versions cannot change contents.")
+                    self.history[profile_id] = manifest
+                    self.profiles = [p for p in self.profiles if p["id"] != profile_id] + [manifest_profile(manifest)]
+                    self.installed_ids.add(profile_id)
+                    self.add_log("127.0.0.1", "kvm:install", 200, user, "user")
+                    return 200, {"ok": True, "message": "Profile installed. Select it when you are ready to use it."}
+                except (ValueError, KeyError, TypeError, StopIteration) as error:
+                    return 400, json_error("profile install failed", str(error) or "This KVM is not in the catalogue.")
+            match = re.fullmatch(r"/api/kvm/profiles/([a-z0-9-]+)", path)
+            if match and method == "DELETE":
+                profile_id = match.group(1)
+                if profile_id not in self.installed_ids or profile_id == self.profiles[0]["id"]:
+                    return 400, json_error("profile removal failed", "Only downloaded profiles can be removed.")
+                if profile_id == self.profile["id"]:
+                    return 400, json_error("profile removal failed", "Select another KVM before removing this profile.")
+                self.installed_ids.remove(profile_id)
+                self.add_log("127.0.0.1", "kvm:remove", 200, user, "user")
+                return 200, {"ok": True, "message": "Profile removed."}
+
         if path == "/api/kvm" and method in ("GET", "PUT"):
             if not user:
                 return deny()
@@ -363,7 +452,11 @@ class MockBoard:
                     self.use_profile(wanted)
                     self.add_log("127.0.0.1", "kvm:select", 200, user, "user")
             return 200, {"active": {"id": self.profile["id"], "name": self.profile["name"]},
-                         "profiles": [{"id": p["id"], "name": p["name"]} for p in self.listed_profiles()]}
+                         "storageReady": True, "maxManifestBytes": catalog_builder.MAX_BYTES,
+                         "profiles": [{"id": p["id"], "name": p["name"], "brand": p["brand"], "model": p["model"],
+                                       "version": 0 if p == self.profiles[0] else p["profileVersion"],
+                                       "builtin": p == self.profiles[0],
+                                       "canRemove": p != self.profiles[0] and p["id"] != self.profile["id"]} for p in self.listed_profiles()]}
 
         if path == "/actions" and method == "GET":
             out = []
@@ -652,6 +745,13 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def static(self, path):
+        if self.mock and path.startswith("/catalog/"):
+            asset = (CATALOG / path[len("/catalog/"):]).resolve()
+            if not asset.is_relative_to(CATALOG.resolve()) or not asset.is_file() or asset.suffix not in (".jpg", ".png", ".json"):
+                return False
+            content_type = TYPES.get(asset.suffix, "application/json")
+            self.send(200, asset.read_bytes(), content_type, SECURITY_HEADERS)
+            return True
         name = PAGES.get(path)
         if not name and path.startswith("/assets/") and path.endswith((".css", ".js")):
             name = os.path.basename(path)
@@ -702,6 +802,10 @@ class Handler(BaseHTTPRequestHandler):
                             mock.seed_log()
                         if key == "keys":
                             mock.seed_keys()
+                        if key == "kvm_models":
+                            mock.installed_ids = {p["id"] for p in (mock.profiles[:1] if value == "one" else mock.profiles)}
+                            if mock.profile["id"] not in mock.installed_ids:
+                                mock.use_profile(mock.profiles[0]["id"])
                         if key.startswith("setup"):
                             mock.setup.update(phase="idle", scan=2, polls=0)
             payload = json.dumps(mock.scenario).encode()
@@ -716,7 +820,7 @@ class Handler(BaseHTTPRequestHandler):
         with self.board_lock:   # the board handles one request at a time
             for attempt in range(3):
                 try:
-                    conn = http.client.HTTPConnection(host, port, timeout=20)
+                    conn = http.client.HTTPConnection(host, port, timeout=45)
                     conn.request(self.command, target, body or None, headers)
                     response = conn.getresponse()
                     data = response.read()
@@ -739,7 +843,8 @@ def watch_for_changes():
         os.path.join(profiles, f) for f in sorted(os.listdir(profiles))]
 
     def stamp():
-        return [os.stat(f).st_mtime for f in files if os.path.exists(f)]
+        watched = files + [str(p) for p in CATALOG.rglob("*") if p.is_file()] + [str(Path(ROOT) / "tools/catalog/build.py")]
+        return [(f, os.stat(f).st_mtime) for f in watched if os.path.exists(f)]
 
     def loop():
         seen = stamp()
