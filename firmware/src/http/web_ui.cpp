@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include "net/provisioning.h"
+#include "net/catalog_client.h"
 
 #define EMBEDDED(name) \
   extern "C" const uint8_t _binary_web_##name##_start[]; \
@@ -53,7 +54,11 @@ static void serveAsset(const Asset &asset) {
   web->sendHeader("X-Content-Type-Options", "nosniff");
   web->sendHeader("Referrer-Policy", "no-referrer");
   web->sendHeader("Content-Security-Policy",
-                  "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https:; "
+                  "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https:"
+#if KVM_CATALOG_ALLOW_HTTP
+                  " http:"
+#endif
+                  "; "
                   "base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   web->send_P(200, asset.contentType, (PGM_P)asset.start, asset.end - asset.start);
 }

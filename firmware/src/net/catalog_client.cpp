@@ -46,23 +46,35 @@ class DownloadBuffer : public Stream {
 };
 
 static bool download(const char *path, size_t maximum, String &data, String &message) {
-  if (time(nullptr) < 1700000000) {
-    message = "The board is waiting for network time before it can verify the catalogue's HTTPS certificate.";
-    return false;
-  }
   String url = catalogAssetUrl(path);
-  if (!url.startsWith("https://")) {
+  bool secure = url.startsWith("https://");
+  bool supported = secure;
+#if KVM_CATALOG_ALLOW_HTTP
+  supported = supported || url.startsWith("http://");
+#endif
+  if (!supported) {
     message = "The catalogue URL is invalid.";
     return false;
   }
-  WiFiClientSecure client;
-  client.setCACert(CATALOG_CA);
-  client.setHandshakeTimeout(6);
+  WiFiClientSecure secureClient;
+  WiFiClient *client = &secureClient;
+#if KVM_CATALOG_ALLOW_HTTP
+  WiFiClient localClient;
+  if (!secure) client = &localClient;
+#endif
+  if (secure) {
+    if (time(nullptr) < 1700000000) {
+      message = "The board is waiting for network time before it can verify the catalogue's HTTPS certificate.";
+      return false;
+    }
+    secureClient.setCACert(CATALOG_CA);
+    secureClient.setHandshakeTimeout(6);
+  }
   HTTPClient http;
   http.setConnectTimeout(4000);
   http.setTimeout(5000);
   http.useHTTP10(true);
-  if (!http.begin(client, url)) {
+  if (!http.begin(*client, url)) {
     message = "The catalogue connection could not be opened.";
     return false;
   }

@@ -49,6 +49,7 @@ def validate(profile):
     for field, maximum in [("name", 96), ("brand", 48), ("model", 64)]:
         require(text(profile.get(field), maximum), f"Invalid {field}")
     hotkeys = profile.get("hotkeys", {})
+    require(type(hotkeys) is dict, "Invalid hotkey settings")
     for field, maximum in [("prefixTaps", 8), ("holdMs", 250), ("gapMs", 250)]:
         require(integer(hotkeys.get(field), 1, maximum), f"Invalid {field}")
     groups, actions = profile.get("groups"), profile.get("actions")
@@ -56,11 +57,13 @@ def validate(profile):
     require(type(actions) is list and 1 <= len(actions) <= 62, "Invalid action count")
     group_ids, action_ids, bits = set(), set(), set()
     for group in groups:
+        require(type(group) is dict, "Invalid action group")
         gid = group.get("id")
         require(identifier(gid, 24) and gid != "actions" and gid not in group_ids, "Invalid or duplicate group ID")
         require(text(group.get("label"), 96), "Invalid group label")
         group_ids.add(gid)
     for action in actions:
+        require(type(action) is dict, "Invalid action")
         aid, bit = action.get("id"), action.get("scopeBit")
         require(identifier(aid, 24) and aid != "actions" and aid not in action_ids | group_ids, "Invalid or duplicate action ID")
         require(text(action.get("label"), 96), "Invalid action label")
@@ -84,12 +87,12 @@ def compatible(previous, current):
     require(all(new.get(aid) == bit for aid, bit in old.items()), "Existing action IDs and permission bits must be preserved")
 
 
-def build(previous=None):
+def build(previous=None, catalog=CATALOG):
     entries, ids = [], set()
     if previous:
         for old_path in previous.glob("brands/*/models/*/manifest.json"):
-            require((CATALOG / old_path.relative_to(previous)).is_file(), "Published profile manifests must be retained to preserve their identity")
-    for path in sorted(CATALOG.glob("brands/*/models/*/manifest.json")):
+            require((catalog / old_path.relative_to(previous)).is_file(), "Published profile manifests must be retained to preserve their identity")
+    for path in sorted(catalog.glob("brands/*/models/*/manifest.json")):
         raw = path.read_bytes()
         require(len(raw) <= MAX_BYTES, f"Manifest too large: {path}")
         profile = validate(json.loads(raw, object_pairs_hook=unique_object))
@@ -100,7 +103,7 @@ def build(previous=None):
         require(profile["brand"] == brand["name"] and identifier(brand["id"], 40) and brand["id"] == brand_dir.name, "Invalid brand metadata")
         require(identifier(path.parent.name, 64), "Invalid model folder name")
         if previous:
-            old_path = previous / path.relative_to(CATALOG)
+            old_path = previous / path.relative_to(catalog)
             if old_path.exists():
                 old_raw = old_path.read_bytes()
                 old = validate(json.loads(old_raw))
@@ -108,10 +111,10 @@ def build(previous=None):
                 require(profile["profileVersion"] >= old["profileVersion"], "Version decreased")
                 require(raw == old_raw or profile["profileVersion"] > old["profileVersion"], "Changed manifests require a version bump")
         entry = {k: profile[k] for k in ("id", "name", "brand", "model", "profileVersion", "engine")}
-        entry.update(manifest=path.relative_to(CATALOG).as_posix(), sha256=hashlib.sha256(raw).hexdigest(), bytes=len(raw))
+        entry.update(manifest=path.relative_to(catalog).as_posix(), sha256=hashlib.sha256(raw).hexdigest(), bytes=len(raw))
         for key, asset in [("image", path.parent / "photo.jpg"), ("brandLogo", brand_dir / "logo.png")]:
             if asset.exists():
-                entry[key] = asset.relative_to(CATALOG).as_posix()
+                entry[key] = asset.relative_to(catalog).as_posix()
         entries.append(entry)
     require(1 <= len(entries) <= 128, "Catalogue must contain 1–128 profiles")
     output = json.dumps({"schemaVersion": 1, "profiles": entries}, indent=2) + "\n"
