@@ -40,6 +40,19 @@ body.app main { max-width: 60rem; padding: 1.25rem; }
 .status-connection[data-connected="true"] { color: light-dark(#166534, #86d49a); }
 .status-connection[data-connected="false"] { color: light-dark(#b42318, #ff9c97); }
 .status-version { display: inline-block; max-width: 100%; box-sizing: border-box; padding: .15rem .45rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--control); font-size: .75rem; }
+.wifi-graph { margin: 1.25rem 0 0; padding-top: 1rem; border-top: 1px solid var(--line); }
+.wifi-graph-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .85rem; font-size: .75rem; }
+.wifi-graph-title { display: inline-flex; align-items: center; gap: .5rem; }
+.wifi-graph-title .icon { width: 1rem; height: 1rem; opacity: .6; }
+.wifi-signal-value { color: var(--accent); font-variant-numeric: tabular-nums; }
+.wifi-chart { display: block; width: 100%; height: auto; overflow: visible; }
+.wifi-chart-grid { fill: none; stroke: var(--line); stroke-dasharray: 3 4; }
+.wifi-chart-axis { fill: currentColor; opacity: .45; font: 9px var(--mono); }
+.wifi-chart-area { fill: var(--accent); opacity: .1; }
+.wifi-chart-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wifi-chart-point { fill: var(--accent); stroke: var(--panel); stroke-width: 1.5; }
+.wifi-chart-times { display: flex; justify-content: space-between; gap: .5rem; margin-top: .3rem; padding-left: 12.5%; font-size: .65rem; opacity: .45; }
+.wifi-chart-note { margin: .75rem 0 0; font-size: .75rem; }
 @container (min-width: 28rem) {
   .status { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; }
   .status > div:nth-child(2) { padding-top: 0; border-top: 0; }

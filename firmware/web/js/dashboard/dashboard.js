@@ -5,6 +5,8 @@
 
   const STATUS_POLL_MS = 10000;
   const LOG_POLL_MS = 5000;
+  const WIFI_HISTORY_MS = 10 * 60 * 1000;
+  const WIFI_HISTORY_LIMIT = Math.ceil(WIFI_HISTORY_MS / STATUS_POLL_MS) + 1;
 
   const statusEl = document.getElementById('status');
   const keyboardPill = document.getElementById('pill-keyboard');
@@ -12,6 +14,11 @@
   const actionsEl = document.getElementById('actions');
   const logEl = document.getElementById('log');
   const resultEl = document.getElementById('result');
+  const wifiValue = document.getElementById('wifi-signal-value');
+  const wifiLine = document.getElementById('wifi-chart-line');
+  const wifiArea = document.getElementById('wifi-chart-area');
+  const wifiPoint = document.getElementById('wifi-chart-point');
+  const wifiHistory = [];
   const logSearch = document.getElementById('log-search');
   const logResultFilter = document.getElementById('log-result-filter');
   const logIdentityFilter = document.getElementById('log-identity-filter');
@@ -30,14 +37,55 @@
     resultEl.replaceChildren(message);
   };
 
+  const recordWifiSignal = (rssi) => {
+    const now = Date.now();
+    const value = Number.isFinite(rssi) && rssi < 0 ? rssi : null;
+    wifiHistory.push({ time: now, value });
+    while (wifiHistory.length > WIFI_HISTORY_LIMIT || wifiHistory[0].time < now - WIFI_HISTORY_MS) wifiHistory.shift();
+    const readings = wifiHistory.filter((sample) => sample.value !== null).map((sample) => sample.value);
+    const high = Math.max(-30, ...readings.map((reading) => Math.ceil(reading / 10) * 10));
+    const low = Math.min(-100, ...readings.map((reading) => Math.floor(reading / 10) * 10));
+    document.getElementById('wifi-axis-high').textContent = high;
+    document.getElementById('wifi-axis-mid').textContent = (high + low) / 2;
+    document.getElementById('wifi-axis-low').textContent = low;
+    wifiValue.textContent = value === null ? 'Unavailable' : value + ' dBm';
+    document.getElementById('wifi-chart-empty').hidden = readings.length > 0;
+
+    let line = '';
+    let area = '';
+    let segment = [];
+    const finishSegment = () => {
+      if (!segment.length) return;
+      const path = 'M' + segment.map((point) => point.x + ',' + point.y).join('L');
+      line += path;
+      area += path + 'L' + segment[segment.length - 1].x + ',108L' + segment[0].x + ',108Z';
+      segment = [];
+    };
+    wifiHistory.forEach((sample, index) => {
+      if (index && sample.time - wifiHistory[index - 1].time > STATUS_POLL_MS * 2) finishSegment();
+      if (sample.value === null) { finishSegment(); return; }
+      const x = 30 + (sample.time - (now - WIFI_HISTORY_MS)) / WIFI_HISTORY_MS * 206;
+      const y = 8 + (high - sample.value) / (high - low) * 100;
+      segment.push({ x, y });
+      if (index === wifiHistory.length - 1) {
+        wifiPoint.setAttribute('cx', x);
+        wifiPoint.setAttribute('cy', y);
+      }
+    });
+    finishSegment();
+    wifiLine.setAttribute('d', line);
+    wifiArea.setAttribute('d', area);
+    wifiPoint.setAttribute('visibility', value === null ? 'hidden' : 'visible');
+  };
+
   const refreshStatus = async () => {
     const r = await api('/health');
-    if (!r || !r.ok) return;
+    if (!r || !r.ok) { recordWifiSignal(null); return; }
     const d = r.data;
+    recordWifiSignal(d.rssi);
     const node = fill(tpl('tpl-status'), {
       keyboard: d.keyboard ? 'connected' : 'not connected',
       ip: d.ip,
-      signal: d.rssi + ' dBm',
       uptime: window.kvm.uptime(d.uptime),
       kvm: d.kvm.name,
       version: d.version,
