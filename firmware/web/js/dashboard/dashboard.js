@@ -63,7 +63,8 @@
 
     const sections = [];
     groups.forEach((list, name) => {
-      const section = fill(tpl('tpl-action-group'), { name });
+      const section = fill(tpl('tpl-action-group'), { name, count: list.length });
+      section.querySelector('.action-count').setAttribute('aria-label', list.length + ' actions');
       list.forEach((a) => {
         const button = fill(tpl('tpl-action'), { label: a.label });
         button.dataset.id = a.id;
@@ -71,7 +72,7 @@
         const small = button.querySelector('small');
         small.hidden = !a.last;
         if (a.last) small.textContent = 'last ' + (a.last.epoch ? window.kvm.when(a.last.epoch, 'time') : 'up ' + window.kvm.uptime(a.last.uptime));
-        section.querySelector('.buttons').append(button);
+        section.querySelector('.action-grid').append(button);
       });
       sections.push(section);
     });
@@ -180,7 +181,9 @@
 
     const buttons = actionsEl.querySelectorAll('button');
     buttons.forEach((b) => { b.disabled = true; });
+    button.setAttribute('aria-busy', 'true');
     const r = await api('/action/' + encodeURIComponent(button.dataset.id), { method: 'POST', timeoutMs: 45000 });
+    button.removeAttribute('aria-busy');
     buttons.forEach((b) => { b.disabled = false; });
 
     if (!r || r.status === 401) return;

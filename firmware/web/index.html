@@ -413,11 +413,17 @@
   </template>
 
   <template id="tpl-action-group">
-    <section class="group"><h3 data-f="name"></h3><div class="buttons"></div></section>
+    <section class="group">
+      <div class="action-group-heading"><h3 data-f="name"></h3><span class="action-count" data-f="count"></span></div>
+      <div class="action-grid"></div>
+    </section>
   </template>
 
   <template id="tpl-action">
-    <button type="button"><span data-f="label"></span><small data-f="last" hidden></small></button>
+    <button type="button" class="action-button">
+      <span class="action-button-body"><span class="action-label" data-f="label"></span><small data-f="last" hidden></small></span>
+      <svg class="icon action-send-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+    </button>
   </template>
 
   <template id="tpl-log">
