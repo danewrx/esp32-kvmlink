@@ -335,11 +335,16 @@
       }
     } finally { lock(false); }
   };
+  const uninstall = (profileId, target = storeResult) => {
+    const profile = state?.profiles.find((entry) => entry.id === profileId);
+    if (busy || !profile?.canRemove || !window.confirm(profile.removeConfirm)) return;
+    mutate('/api/kvm/profiles/' + encodeURIComponent(profileId), { method: 'DELETE' }, target);
+  };
   catalogueList.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-profile]');
     if (!button) return;
     if (button.dataset.action === 'uninstall') {
-      mutate('/api/kvm/profiles/' + encodeURIComponent(button.dataset.profile), { method: 'DELETE' });
+      uninstall(button.dataset.profile);
     } else {
       mutate('/api/kvm/install', { method: 'POST', timeoutMs: 45000, body: new URLSearchParams({ profile: button.dataset.profile }) });
     }
@@ -350,7 +355,7 @@
     if (button.dataset.action === 'update') {
       mutate('/api/kvm/install', { method: 'POST', timeoutMs: 45000, body: new URLSearchParams({ profile: button.dataset.profile }) }, packagesResult);
     } else {
-      mutate('/api/kvm/profiles/' + encodeURIComponent(button.dataset.profile), { method: 'DELETE' }, packagesResult);
+      uninstall(button.dataset.profile, packagesResult);
     }
   });
   importForm.addEventListener('submit', async (event) => {

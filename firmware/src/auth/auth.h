@@ -1,7 +1,9 @@
 #pragma once
 
-#include <WebServer.h>
 #include "auth/scopes.h"
+#include "kvm/profiles.h"
+
+class WebServer;
 
 struct Principal {
   bool authenticated = false;
@@ -11,8 +13,10 @@ struct Principal {
   String token;
   bool viaKey = false;
   String keyId;
+  String kvm;
 
   bool allows(uint64_t scope) const { return authenticated && (admin || (scopes & scope) == scope); }
+  const KvmProfile *profile() const { return viaKey ? kvmProfileById(kvm.c_str()) : &kvmProfile(); }
 };
 
 // Reads "Authorization: Bearer <token>" and resolves it

@@ -300,5 +300,206 @@ class MockProfileApiTests(unittest.TestCase):
         self.assertEqual(200, self.request("POST", "/api/kvm/import", manifest=json.dumps(manifest))[0])
 
 
+class MockKeyProfileTests(unittest.TestCase):
+    def setUp(self):
+        self.board = dev_server.MockBoard("admin", "password123")
+        self.board.sessions["test"] = "admin"
+        self.headers = {"Authorization": "Bearer test"}
+        self.active_id = self.board.profile["id"]
+        self.profile_id = "key-target-kvm"
+        manifest = json.loads((build.CATALOG / "brands/tesmart/models/dks203-m24/manifest.json").read_text())
+        manifest.update(id=self.profile_id, name="Key target KVM", model="Key target",
+                        groups=[{"id": "ports", "label": "Ports"}],
+                        actions=[{"id": "pc1", "label": "Target PC 1", "group": "ports", "prefix": 228, "keys": [30], "scopeBit": 40},
+                                 {"id": "target-only", "label": "Target only", "group": "ports", "prefix": 228, "keys": [31], "scopeBit": 41}])
+        self.assertEqual(200, self.request("POST", "/api/kvm/import", manifest=json.dumps(manifest))[0])
+
+    def request(self, method, path, query=None, **form):
+        return self.board.handle(method, path, query or {}, self.headers, urlencode(form).encode())
+
+    def test_scope_choices_follow_the_requested_profile_without_selecting_it(self):
+        status, scopes = self.request("GET", "/api/scopes", query={"kvm": [self.profile_id]})
+        self.assertEqual(200, status)
+        self.assertEqual(self.profile_id, scopes["kvm"])
+        self.assertEqual({"actions:pc1", "actions:target-only"}, {a["scope"] for g in scopes["groups"] for a in g["actions"]})
+        self.assertEqual("Ports", scopes["groups"][0]["label"])
+        self.assertEqual({self.active_id, self.profile_id}, {p["id"] for p in scopes["profiles"]})
+        self.assertEqual(self.active_id, self.board.profile["id"])
+        self.assertEqual(self.active_id, self.request("GET", "/api/scopes")[1]["kvm"])
+
+    def test_key_for_another_profile_is_ready_without_selecting_it(self):
+        status, created = self.request("POST", "/api/keys", name="Target remote", kvm=self.profile_id,
+                                       scopes="actions:ports,log:read", expires_in_days="0")
+        self.assertEqual(201, status)
+        self.assertEqual(self.profile_id, created["info"]["kvm"])
+        self.assertEqual("Key target KVM", created["info"]["kvmName"])
+        self.assertTrue(created["info"]["active"])
+        self.assertEqual("ready", created["info"]["state"])
+        self.assertEqual("Ready", created["info"]["stateLabel"])
+        self.assertEqual("All actions, Read log", created["info"]["access"])
+        self.assertEqual({"actions:pc1", "actions:target-only", "log:read"}, set(created["info"]["scopes"]))
+        self.assertEqual(self.active_id, self.board.profile["id"])
+        record = next(k for k in self.board.keys if k["id"] == created["info"]["id"])
+        self.assertEqual({"actions:pc1", "actions:target-only", "log:read"}, set(record["scopes"]))
+        self.request("PUT", "/api/kvm", profile=self.profile_id)
+        info = next(k for k in self.request("GET", "/api/keys")[1]["keys"] if k["id"] == record["id"])
+        self.assertTrue(info["active"])
+        self.assertEqual("ready", info["state"])
+        self.assertEqual(set(record["scopes"]), set(info["scopes"]))
+
+    def create_target_key(self, scopes="actions:pc1", expires_in_days="0"):
+        status, created = self.request("POST", "/api/keys", name="Target remote", kvm=self.profile_id,
+                                       scopes=scopes, expires_in_days=expires_in_days)
+        self.assertEqual(201, status)
+        return created
+
+    def key_request(self, token, method, path):
+        return self.board.handle(method, path, {}, {"Authorization": "Bearer " + token}, b"")
+
+    def test_key_actions_and_session_metadata_use_bound_profile(self):
+        created = self.create_target_key()
+        token = created["key"]
+        status, actions = self.key_request(token, "GET", "/actions")
+        self.assertEqual(200, status)
+        self.assertEqual({"pc1", "target-only"}, {a["id"] for a in actions})
+        self.assertEqual("Target PC 1", next(a["label"] for a in actions if a["id"] == "pc1"))
+        status, result = self.key_request(token, "POST", "/action/pc1")
+        self.assertEqual(200, status)
+        self.assertEqual("Sent: Target PC 1", result["message"])
+        self.assertEqual("key", self.board.log[0]["whoType"])
+        self.assertEqual("Target remote", self.board.log[0]["who"])
+        status, session = self.key_request(token, "GET", "/api/session")
+        self.assertEqual(200, status)
+        self.assertEqual("key", session["type"])
+        self.assertFalse(session["admin"])
+        self.assertEqual(["actions:pc1"], session["scopes"])
+        self.assertEqual(self.active_id, self.board.profile["id"])
+
+    def test_key_scope_checks_and_session_only_routes_are_preserved(self):
+        token = self.create_target_key()["key"]
+        self.assertEqual(403, self.key_request(token, "POST", "/action/target-only")[0])
+        self.assertEqual(404, self.key_request(token, "POST", "/action/mon1")[0])
+        self.assertEqual(403, self.key_request(token, "GET", "/log")[0])
+        for method, path in (("GET", "/api/keys"), ("POST", "/api/keys"), ("GET", "/api/scopes"),
+                             ("PUT", "/api/kvm"), ("GET", "/api/kvm/catalog"),
+                             ("POST", "/api/password"), ("POST", "/api/logout")):
+            with self.subTest(path=path):
+                self.assertEqual(403, self.key_request(token, method, path)[0])
+        log_token = self.create_target_key("log:read")["key"]
+        self.assertEqual(200, self.key_request(log_token, "GET", "/log")[0])
+        self.assertEqual(403, self.key_request(log_token, "POST", "/action/pc1")[0])
+
+    def test_expired_revoked_and_missing_profile_keys_cannot_execute(self):
+        created = self.create_target_key(expires_in_days="7")
+        token = created["key"]
+        record = next(k for k in self.board.keys if k["id"] == created["info"]["id"])
+        self.board.scenario["clock"] = "unset"
+        self.assertEqual(401, self.key_request(token, "POST", "/action/pc1")[0])
+        self.board.scenario["clock"] = "set"
+        record["expires"] = self.board.now() - 1
+        self.assertEqual(401, self.key_request(token, "POST", "/action/pc1")[0])
+        record["expires"] = self.board.now() + 86400
+        self.assertEqual(200, self.key_request(token, "POST", "/action/pc1")[0])
+        self.assertEqual(204, self.request("DELETE", "/api/keys/" + record["id"])[0])
+        self.assertEqual(401, self.key_request(token, "POST", "/action/pc1")[0])
+        token = self.create_target_key()["key"]
+        self.assertEqual(200, self.request("DELETE", "/api/kvm/profiles/" + self.profile_id)[0])
+        self.assertEqual(401, self.key_request(token, "POST", "/action/pc1")[0])
+        self.assertEqual(self.active_id, self.board.profile["id"])
+
+    def test_scopes_from_the_active_profile_are_rejected_for_another_profile(self):
+        before = len(self.board.keys)
+        status, error = self.request("POST", "/api/keys", name="Wrong permission", kvm=self.profile_id, scopes="actions:mon1")
+        self.assertEqual(400, status)
+        self.assertIn("actions:mon1", error["message"])
+        self.assertEqual(before, len(self.board.keys))
+
+    def test_missing_and_uninstalled_profiles_do_not_fall_back_to_active(self):
+        before = len(self.board.keys)
+        for profile_id in ("", "missing-kvm", "tesmart-dks203-m24"):
+            with self.subTest(profile_id=profile_id):
+                self.assertEqual(404, self.request("GET", "/api/scopes", query={"kvm": [profile_id]})[0])
+                self.assertEqual(404, self.request("POST", "/api/keys", name="Invalid target", kvm=profile_id, scopes="actions")[0])
+        self.assertEqual(before, len(self.board.keys))
+        self.request("DELETE", "/api/kvm/profiles/" + self.profile_id)
+        self.assertEqual(404, self.request("POST", "/api/keys", name="Removed target", kvm=self.profile_id, scopes="actions")[0])
+
+    def test_omitting_profile_keeps_existing_api_behavior(self):
+        status, created = self.request("POST", "/api/keys", name="Current remote", scopes="actions:mon1")
+        self.assertEqual(201, status)
+        self.assertEqual(self.active_id, created["info"]["kvm"])
+        self.assertTrue(created["info"]["active"])
+
+    def test_selecting_profiles_for_keys_requires_a_session(self):
+        self.headers = {}
+        self.assertEqual(401, self.request("GET", "/api/scopes", query={"kvm": [self.profile_id]})[0])
+        self.assertEqual(401, self.request("POST", "/api/keys", name="No session", kvm=self.profile_id, scopes="actions")[0])
+
+    def test_expiry_and_unset_clock_have_distinct_key_states(self):
+        now = self.board.now()
+        key = self.board.new_key("Expiring", ["log:read"], now, now + 86400, 0)
+        self.assertEqual("ready", self.board.key_json(key)["state"])
+        self.board.scenario["clock"] = "unset"
+        self.assertEqual("clock", self.board.key_json(key)["state"])
+        self.assertEqual("Clock not set", self.board.key_json(key)["stateLabel"])
+        self.board.scenario["clock"] = "set"
+        key["expires"] = now - 1
+        self.assertEqual("expired", self.board.key_json(key)["state"])
+        self.assertEqual("Expired", self.board.key_json(key)["stateLabel"])
+        self.assertTrue(self.board.key_json(key)["expired"])
+
+    def test_uninstall_revokes_only_keys_for_that_profile_and_reinstall_does_not_restore_them(self):
+        created = self.create_target_key()
+        second = self.create_target_key("log:read")
+        status, other = self.request("POST", "/api/keys", name="Other remote", scopes="actions:pc1")
+        self.assertEqual(201, status)
+        remaining = {k["id"] for k in self.board.keys if k["kvm"] != self.profile_id}
+        manifest = json.dumps(self.board.history[self.profile_id])
+        self.assertEqual(200, self.request("DELETE", "/api/kvm/profiles/" + self.profile_id)[0])
+        self.assertEqual(remaining, {k["id"] for k in self.request("GET", "/api/keys")[1]["keys"]})
+        for token in (created["key"], second["key"]):
+            self.assertNotIn(token, self.board.key_tokens)
+            self.assertEqual(401, self.key_request(token, "GET", "/api/session")[0])
+        self.assertEqual(200, self.key_request(other["key"], "POST", "/action/pc1")[0])
+        self.assertEqual(200, self.request("POST", "/api/kvm/import", manifest=manifest)[0])
+        self.assertEqual(401, self.key_request(created["key"], "POST", "/action/pc1")[0])
+        replacement = self.create_target_key()
+        self.assertEqual(200, self.key_request(replacement["key"], "POST", "/action/pc1")[0])
+
+    def test_failed_uninstall_and_profile_updates_preserve_keys(self):
+        created = self.create_target_key()
+        self.assertEqual(200, self.request("PUT", "/api/kvm", profile=self.profile_id)[0])
+        before = copy.deepcopy(self.board.keys)
+        for profile_id in (self.profile_id, self.active_id, "missing-profile"):
+            self.assertEqual(400, self.request("DELETE", "/api/kvm/profiles/" + profile_id)[0])
+            self.assertEqual(before, self.board.keys)
+        self.assertEqual(200, self.request("PUT", "/api/kvm", profile=self.active_id)[0])
+        manifest = copy.deepcopy(self.board.history[self.profile_id])
+        major, minor, patch = build.version_parts(manifest["profileVersion"])
+        manifest["profileVersion"] = f"{major}.{minor}.{patch + 1}"
+        self.assertEqual(200, self.request("POST", "/api/kvm/import", manifest=json.dumps(manifest))[0])
+        self.assertEqual(before, self.board.keys)
+        self.assertEqual(200, self.key_request(created["key"], "POST", "/action/pc1")[0])
+
+    def test_uninstall_confirmation_describes_key_revocation(self):
+        profile = next(p for p in self.request("GET", "/api/kvm")[1]["profiles"] if p["id"] == self.profile_id)
+        self.assertIn("Key target KVM", profile["removeConfirm"])
+        self.assertIn("API keys", profile["removeConfirm"])
+        self.assertIn("permanently revoked", profile["removeConfirm"])
+
+    def test_mock_sample_keys_only_target_installed_profiles(self):
+        installed = {p["id"] for p in self.board.listed_profiles()}
+        self.assertTrue(all(k["kvm"] in installed for k in self.board.keys))
+
+    def test_temporarily_missing_profile_does_not_delete_keys(self):
+        created = self.create_target_key()
+        self.board.installed_ids.remove(self.profile_id)
+        key = next(k for k in self.request("GET", "/api/keys")[1]["keys"] if k["id"] == created["info"]["id"])
+        self.assertEqual("missing", key["state"])
+        self.assertEqual(401, self.key_request(created["key"], "POST", "/action/pc1")[0])
+        self.board.installed_ids.add(self.profile_id)
+        self.assertEqual(200, self.key_request(created["key"], "POST", "/action/pc1")[0])
+
+
 if __name__ == "__main__":
     unittest.main()

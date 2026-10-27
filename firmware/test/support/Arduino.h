@@ -38,6 +38,7 @@ class String {
   size_t length() const { return s_.size(); }
   const char *c_str() const { return s_.c_str(); }
   bool isEmpty() const { return s_.empty(); }
+  bool startsWith(const char *prefix) const { return s_.compare(0, strlen(prefix), prefix) == 0; }
   void reserve(size_t size) { s_.reserve(size); }
 
   char operator[](size_t index) const { return s_[index]; }

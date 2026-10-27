@@ -27,7 +27,7 @@ enum class KeyCreate { Ok, Invalid, Full, ClockNotSet, SaveFailed };
 void apiKeyStoreLoad();
 
 // On success `keyOut` holds the full key (kvm_<id>_<secret>)
-KeyCreate apiKeyCreate(const String &name, const String &owner, uint64_t scopes, uint32_t expiresInDays,
+KeyCreate apiKeyCreate(const KvmProfile &profile, const String &name, const String &owner, uint64_t scopes, uint32_t expiresInDays,
                        String &keyOut, ApiKeyInfo &info);
 
 // Checks the key expiry (which needs a set clock) and records
@@ -36,4 +36,5 @@ bool apiKeyVerify(const String &presented, ApiKeyInfo &info);
 size_t apiKeyCount();
 bool apiKeyAt(size_t index, ApiKeyInfo &info);
 bool apiKeyRevoke(const String &id);
+bool apiKeyRevokeForKvm(const char *id);
 void apiKeyStoreReset();

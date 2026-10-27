@@ -21,7 +21,10 @@ bool kvmReady() {
 }
 
 bool kvmRun(const Action &action) {
-  const KvmProfile &profile = kvmProfile();
+  return kvmRun(kvmProfile(), action);
+}
+
+bool kvmRun(const KvmProfile &profile, const Action &action) {
   switch (profile.control) {
     case KvmControl::UsbHotkeys: {
       uint8_t sequence[16];

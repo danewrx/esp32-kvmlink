@@ -159,9 +159,8 @@ bool kvmStoreInstall(const char *json, size_t size, String &message) {
   return true;
 }
 
-bool kvmStoreRemove(const char *id, String &message) {
-  int slot = slotFor(id);
-  if (slot < 0) {
+bool kvmStoreCanRemove(const char *id, String &message) {
+  if (slotFor(id) < 0) {
     message = "Only downloaded profiles can be removed.";
     return false;
   }
@@ -169,7 +168,13 @@ bool kvmStoreRemove(const char *id, String &message) {
     message = "Select another KVM before removing this profile.";
     return false;
   }
-  // Retain permission history so uninstalling and reinstalling cannot reassign existing API keys.
+  return true;
+}
+
+bool kvmStoreRemove(const char *id, String &message) {
+  if (!kvmStoreCanRemove(id, message)) return false;
+  int slot = slotFor(id);
+  // Retain permission history to enforce compatibility when reinstalling a profile.
   if (!LittleFS.rename(pathFor(id), pathFor(id, true))) {
     message = "The profile could not be removed.";
     return false;

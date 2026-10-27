@@ -178,6 +178,7 @@ def load_firmware_profile(path):
 # ---------------------------------------------------------------------------------------------
 
 EXPIRY_PRESETS = (7, 30, 60, 90)
+KEY_STATES = {"ready": "Ready", "expired": "Expired", "missing": "KVM not installed", "clock": "Clock not set"}
 EXPIRY_DEFAULT = 30
 MAX_KEYS = 16
 MAX_EXPIRY_DAYS = 3650
@@ -275,6 +276,7 @@ class MockBoard:
     def reset_runtime(self):
         self.use_profile(self.profiles[0]["id"])
         self.sessions = {}
+        self.key_tokens = {}
         self.failures = 0
         self.locked_until = 0
         self.seq = 0
@@ -343,8 +345,9 @@ class MockBoard:
 
     # -- keys ---------------------------------------------------------------------------------
 
-    def scope_catalogue(self):
-        return {a["scope"]: a["id"] for g in self.groups for a in g["actions"]}
+    def scope_catalogue(self, profile=None):
+        groups = self.groups if profile is None else profile["groups"]
+        return {a["scope"]: a["id"] for g in groups for a in g["actions"]}
 
     def seed_keys(self):
         self.keys = []
@@ -360,7 +363,7 @@ class MockBoard:
         ]
         for name, scopes, created, expires, used in sets:
             self.keys.append(self.new_key(name, scopes, created, expires, used))
-        other = [p for p in self.profiles if p["id"] != self.profile["id"]]
+        other = [p for p in self.listed_profiles() if p["id"] != self.profile["id"]]
         if other:
             scopes = [a["scope"] for g in other[0]["groups"] for a in g["actions"]]
             self.keys.append(self.new_key("other KVM remote", scopes, now - 5 * day, 0, 0, other[0]["id"]))
@@ -372,15 +375,16 @@ class MockBoard:
         return {"id": secrets.token_hex(4), "name": name, "owner": self.user, "scopes": scopes,
                 "created": created, "expires": expires, "lastUsed": used, "kvm": kvm or self.profile["id"]}
 
-    def access_text(self, scopes):
+    def access_text(self, scopes, profile=None):
+        groups = self.groups if profile is None else profile["groups"]
         have = set(scopes)
-        total = sum(len(g["actions"]) for g in self.groups)
-        held = [sum(1 for a in g["actions"] if a["scope"] in have) for g in self.groups]
+        total = sum(len(g["actions"]) for g in groups)
+        held = [sum(1 for a in g["actions"] if a["scope"] in have) for g in groups]
         parts = []
         if total and sum(held) == total:
             parts.append("All actions")
         else:
-            for g, n in zip(self.groups, held):
+            for g, n in zip(groups, held):
                 if n:
                     parts.append(g["label"] + (" (%d of %d)" % (n, len(g["actions"])) if n < len(g["actions"]) else ""))
         if "log:read" in have:
@@ -389,11 +393,12 @@ class MockBoard:
 
     def key_json(self, k):
         expired = bool(k["expires"] and self.clock_set() and self.now() >= k["expires"])
-        active = k["kvm"] == self.profile["id"]
-        access = self.access_text(k["scopes"]) if active else \
-            "Made for %s, which is not selected" % self.profile_name(k["kvm"])
-        return {"id": k["id"], "name": k["name"], "owner": k["owner"], "scopes": k["scopes"] if active else [],
-                "access": access, "kvm": k["kvm"], "kvmName": self.profile_name(k["kvm"]), "active": active,
+        profile = next((p for p in self.listed_profiles() if p["id"] == k["kvm"]), None)
+        access = self.access_text(k["scopes"], profile) if profile else "Permissions are unavailable until this KVM profile is installed."
+        state = "expired" if expired else "missing" if profile is None else "clock" if k["expires"] and not self.clock_set() else "ready"
+        return {"id": k["id"], "name": k["name"], "owner": k["owner"], "scopes": k["scopes"] if profile else [],
+                "access": access, "kvm": k["kvm"], "kvmName": profile["name"] if profile else k["kvm"], "active": state == "ready",
+                "state": state, "stateLabel": KEY_STATES[state],
                 "created": k["created"], "expires": k["expires"], "lastUsed": k["lastUsed"], "expired": expired}
 
     def expiry_json(self):
@@ -407,8 +412,9 @@ class MockBoard:
         options.append(never)
         return {"default": str(EXPIRY_DEFAULT), "options": options}
 
-    def parse_scopes(self, text):
-        mask, catalogue = set(), self.scope_catalogue()
+    def parse_scopes(self, text, profile=None):
+        groups = self.groups if profile is None else profile["groups"]
+        mask, catalogue = set(), self.scope_catalogue(profile)
         for name in (n.strip() for n in text.split(",")):
             if not name:
                 continue
@@ -416,8 +422,8 @@ class MockBoard:
                 mask.update(catalogue)
             elif name == "log:read":
                 mask.add(name)
-            elif any(g["scope"] == name for g in self.groups):
-                mask.update(a["scope"] for g in self.groups if g["scope"] == name for a in g["actions"])
+            elif any(g["scope"] == name for g in groups):
+                mask.update(a["scope"] for g in groups if g["scope"] == name for a in g["actions"])
             elif name in catalogue:
                 mask.add(name)
             else:
@@ -435,12 +441,24 @@ class MockBoard:
         token = auth[7:] if auth.startswith("Bearer ") else ""
         return self.sessions.get(token)
 
+    def authenticated_key(self, headers):
+        auth = headers.get("Authorization", "")
+        token = auth[7:] if auth.startswith("Bearer ") else ""
+        key_id = self.key_tokens.get(token)
+        key = next((k for k in self.keys if k["id"] == key_id), None)
+        if not key or self.key_json(key)["state"] != "ready":
+            return None
+        key["lastUsed"] = self.now() if self.clock_set() else 0
+        return key
+
     def route(self, method, path, query, headers, body):
         form = {k: v[0] for k, v in parse_qs(body.decode("utf-8", "replace"), keep_blank_values=True).items()}
         user = self.authed(headers)
+        key = self.authenticated_key(headers)
+        profile = next(p for p in self.listed_profiles() if p["id"] == key["kvm"]) if key else self.profile
 
         def deny():
-            return 401, json_error("unauthorised")
+            return (403, json_error("forbidden")) if key else (401, json_error("unauthorised"))
 
         if path == "/health" and method == "GET":
             keyboard = self.scenario["keyboard"] == "connected"
@@ -540,9 +558,12 @@ class MockBoard:
                     return 400, json_error("profile removal failed", "Only downloaded profiles can be removed.")
                 if profile_id == self.profile["id"]:
                     return 400, json_error("profile removal failed", "Select another KVM before removing this profile.")
+                revoked = {k["id"] for k in self.keys if k["kvm"] == profile_id}
+                self.keys = [k for k in self.keys if k["id"] not in revoked]
+                self.key_tokens = {token: key_id for token, key_id in self.key_tokens.items() if key_id not in revoked}
                 self.installed_ids.remove(profile_id)
                 self.add_log("127.0.0.1", "kvm:remove", 200, user, "user")
-                return 200, {"ok": True, "message": "Profile removed."}
+                return 200, {"ok": True, "message": "Profile removed and its API keys revoked."}
 
         if path == "/api/kvm" and method in ("GET", "PUT"):
             if not user:
@@ -562,15 +583,16 @@ class MockBoard:
                                        "description": p.get("description", ""),
                                        "version": catalog_builder.version_text(p["profileVersion"]),
                                        "builtin": p == self.profiles[0],
+                                       "removeConfirm": "Uninstall " + p["name"] + "? All API keys created for this KVM will be permanently revoked. Reinstalling it will require new keys.",
                                        "canRemove": p != self.profiles[0] and p["id"] != self.profile["id"]} for p in self.listed_profiles()]}
 
         if path == "/actions" and method == "GET":
             out = []
-            for a in self.actions:
+            for a in profile["actions"]:
                 item = {"id": a["id"], "label": a["label"], "group": a["group"]}
                 if a["confirm"]:
                     item["confirm"] = a["confirm"]
-                last = next((e for e in self.log if e["action"] == a["id"] and e["status"] == 200), None) if user else None
+                last = next((e for e in self.log if e["action"] == a["id"] and e["status"] == 200), None) if user or key else None
                 if last:
                     item["last"] = {"epoch": last["last"] if self.clock_set() else 0, "uptime": last["uptime"]}
                 out.append(item)
@@ -579,22 +601,28 @@ class MockBoard:
         m = re.fullmatch(r"/action/([^/]+)", path)
         if m and method == "POST":
             time.sleep(0.25)
-            action = next((a for a in self.actions if a["id"] == m.group(1)), None)
-            if not user:
+            action = next((a for a in profile["actions"] if a["id"] == m.group(1)), None)
+            if not user and not key:
                 self.add_log("127.0.0.1", "", 401)
                 return deny()
+            actor, kind = (key["name"], "key") if key else (user, "user")
             if not action:
-                self.add_log("127.0.0.1", m.group(1)[:31], 404, user, "user")
+                self.add_log("127.0.0.1", m.group(1)[:31], 404, actor, kind)
                 return 404, json_error("unknown action " + m.group(1), "Unknown action")
+            if key and "actions:" + action["id"] not in key["scopes"]:
+                self.add_log("127.0.0.1", action["id"], 403, actor, kind)
+                return 403, json_error("forbidden", "Your account is not allowed to do that")
             if self.scenario["keyboard"] != "connected":
-                self.add_log("127.0.0.1", action["id"], 503, user, "user")
+                self.add_log("127.0.0.1", action["id"], 503, actor, kind)
                 return 503, json_error("keyboard not connected", "Keyboard not connected")
-            self.add_log("127.0.0.1", action["id"], 200, user, "user", took=262)
+            self.add_log("127.0.0.1", action["id"], 200, actor, kind, took=262)
             return 200, {"ok": True, "action": action["id"], "message": "Sent: " + action["label"]}
 
         if path == "/log" and method == "GET":
-            if not user:
+            if not user and not key:
                 return deny()
+            if key and "log:read" not in key["scopes"]:
+                return 403, json_error("forbidden")
             limit = max(1, min(LOG_CAPACITY, int((query.get("limit") or ["50"])[0] or 50)))
             return 200, {"total": len(self.log), "entries": self.log[:limit]}
 
@@ -643,6 +671,9 @@ class MockBoard:
             return 204, None
 
         if path == "/api/session" and method == "GET":
+            if key:
+                return 200, {"type": "key", "user": key["name"], "role": "user", "admin": False,
+                             "keyId": key["id"], "scopes": key["scopes"]}
             if not user:
                 return deny()
             return 200, {"type": "session", "user": user, "role": "admin", "admin": True,
@@ -671,14 +702,21 @@ class MockBoard:
         if path == "/api/scopes" and method == "GET":
             if not user:
                 return deny()
-            return 200, {"groups": self.groups, "all": "actions", "allLabel": "All actions", "log": "log:read",
+            profile_id = query.get("kvm", [self.profile["id"]])[0]
+            profile = next((p for p in self.listed_profiles() if p["id"] == profile_id), None)
+            if profile is None:
+                return 404, json_error("no such KVM")
+            return 200, {"kvm": profile["id"], "profiles": [{"id": p["id"], "name": p["name"]} for p in self.listed_profiles()],
+                         "profileHelp": "The key uses this KVM's actions and permissions, regardless of the dashboard selection.",
+                         "groups": profile["groups"], "all": "actions", "allLabel": "All actions", "log": "log:read",
                          "logLabel": "Read the action log"}
 
         if path == "/api/keys" and method == "GET":
             if not user:
                 return deny()
             body_ = {"max": MAX_KEYS, "clockSet": self.clock_set(), "expiry": self.expiry_json(),
-                     "keys": [self.key_json(k) for k in self.keys]}
+                     "keys": [self.key_json(k) for k in self.keys],
+                     "states": [{"id": state, "label": label} for state, label in KEY_STATES.items()]}
             if not self.clock_set():
                 body_["notice"] = ("The board's clock is not set yet, so keys with an expiry cannot be created "
                                    "or used until it is.")
@@ -697,6 +735,7 @@ class MockBoard:
             self.keys = [k for k in self.keys if k["id"] != m.group(1)]
             if len(self.keys) == before:
                 return 404, json_error("no such key")
+            self.key_tokens = {token: key_id for token, key_id in self.key_tokens.items() if key_id != m.group(1)}
             self.add_log("127.0.0.1", "key:revoke", 200, user, "user")
             return 204, None
 
@@ -706,10 +745,14 @@ class MockBoard:
         return 404, json_error("not found")
 
     def create_key(self, user, form):
+        profile_id = form.get("kvm", self.profile["id"])
+        profile = next((p for p in self.listed_profiles() if p["id"] == profile_id), None)
+        if profile is None:
+            return 404, json_error("no such KVM")
         name = form.get("name", "").strip()
         if not 1 <= len(name) <= 32 or len(name.encode()) > 64 or any(ord(c) < 32 or ord(c) == 127 for c in name):
             return 400, json_error("the name must be 1 to 32 characters")
-        scopes, bad = self.parse_scopes(form.get("scopes", ""))
+        scopes, bad = self.parse_scopes(form.get("scopes", ""), profile)
         if scopes is None:
             return 400, json_error("unknown scope: " + bad)
         if not scopes:
@@ -724,10 +767,12 @@ class MockBoard:
         if len(self.keys) >= MAX_KEYS:
             return 409, json_error("the key limit has been reached; revoke a key first")
         now = self.now() if self.clock_set() else 0
-        key = self.new_key(name, sorted(scopes), now, now + days * 86400 if days else 0, 0)
+        key = self.new_key(name, sorted(scopes), now, now + days * 86400 if days else 0, 0, profile["id"])
         self.keys.append(key)
+        token = "kvm_%s_%s" % (key["id"], secrets.token_hex(32))
+        self.key_tokens[token] = key["id"]
         self.add_log("127.0.0.1", "key:create", 201, user, "user")
-        return 201, {"key": "kvm_%s_%s" % (key["id"], secrets.token_hex(32)), "info": self.key_json(key)}
+        return 201, {"key": token, "info": self.key_json(key)}
 
     # -- setup page ---------------------------------------------------------------------------
 
@@ -884,7 +929,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, page.encode(), "text/html; charset=utf-8", {"Cache-Control": "no-store"})
             if url.path == "/__dev/state":
                 return self.dev_state(body)
-            status, payload = self.mock.handle(self.command, url.path, parse_qs(url.query), self.headers, body)
+            status, payload = self.mock.handle(self.command, url.path, parse_qs(url.query, keep_blank_values=True), self.headers, body)
             extra = {"Cache-Control": "no-store"}
             if status == 429:
                 extra["Retry-After"] = str(payload["retryAfter"])

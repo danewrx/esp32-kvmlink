@@ -145,7 +145,8 @@ static void handleSession() {
   }
 
   String scopes;
-  appendScopeNamesJson(scopes, who.scopes);
+  const KvmProfile *profile = who.profile();
+  if (profile) appendScopeNamesJson(*profile, scopes, who.scopes);
   String body = "{\"type\":\"";
   body += who.viaKey ? "key" : "session";
   body += "\",\"user\":\"";

@@ -5,6 +5,7 @@
 #include "core/json_util.h"
 #include "core/validation.h"
 #include "auth/auth.h"
+#include "auth/api_key_store.h"
 #include "kvm/profiles.h"
 #include "kvm/profile_store.h"
 #include "kvm/manifest.h"
@@ -43,6 +44,10 @@ static void appendProfile(String &out, const KvmProfile &profile) {
   out += !strcmp(profile.id, kvmProfileAt(0).id) ? "true" : "false";
   out += ",\"canRemove\":";
   out += strcmp(profile.id, kvmProfileAt(0).id) && strcmp(profile.id, kvmProfile().id) ? "true" : "false";
+  out += ",\"removeConfirm\":\"";
+  String confirmation = "Uninstall " + String(profile.name) + "? All API keys created for this KVM will be permanently revoked. Reinstalling it will require new keys.";
+  appendJsonEscaped(out, confirmation.c_str());
+  out += '"';
   out += "}";
 }
 
@@ -229,13 +234,22 @@ static void handleRemove() {
   if (!requireSession(&who)) return;
   String message;
   String id = web->pathArg(0);
-  if (!kvmStoreRemove(id.c_str(), message)) {
+  if (!kvmStoreCanRemove(id.c_str(), message)) {
     sendJson(400, jsonError("profile removal failed", message.c_str()));
+    return;
+  }
+  // Revoke persistently before removal so reinstalling cannot revive an old key.
+  if (!apiKeyRevokeForKvm(id.c_str())) {
+    sendJson(500, jsonError("key revocation failed", "Some API keys could not be revoked. The profile is still installed. Retry the uninstall."));
+    return;
+  }
+  if (!kvmStoreRemove(id.c_str(), message)) {
+    sendJson(400, jsonError("profile removal failed", "The profile could not be removed. Its API keys have been revoked. Retry the uninstall."));
     return;
   }
   logAdd(web->client().remoteIP().toString().c_str(), "kvm:remove", 200, 0, who.user.c_str(), LogWho::User);
   JsonDocument doc;
-  doc["message"] = message;
+  doc["message"] = "Profile removed and its API keys revoked.";
   doc["ok"] = true;
   String body;
   serializeJson(doc, body);

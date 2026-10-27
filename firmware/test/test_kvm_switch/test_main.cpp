@@ -193,6 +193,36 @@ void test_replacing_a_profile_keeps_selection_and_rebuilds_actions() {
   TEST_ASSERT_FALSE(kvmReplaceProfile(&kvmProfileAt(0)));
 }
 
+void test_scopes_can_target_an_inactive_profile_without_switching() {
+  TEST_ASSERT_TRUE(kvmRegisterProfile(&ODD));
+  const KvmProfile *active = &kvmProfile();
+  uint32_t revision = kvmProfileRevision();
+  uint64_t activeMask = scopeAll();
+  size_t activeGroups = scopeGroupCount();
+  uint64_t mask = 0;
+  String bad;
+  TEST_ASSERT_TRUE(scopesFromNames(ODD, "actions:pc1", mask, bad));
+  TEST_ASSERT_EQUAL_UINT64(KVM_SCOPE(40), mask);
+  TEST_ASSERT_TRUE(scopesFromNames(ODD, "actions:ports,log:read", mask, bad));
+  TEST_ASSERT_EQUAL_UINT64(KVM_SCOPE(0) | KVM_SCOPE(1) | SCOPE_LOG_READ, mask);
+  TEST_ASSERT_TRUE(scopesFromNames(ODD, "actions", mask, bad));
+  TEST_ASSERT_EQUAL_UINT64(KVM_SCOPE(0) | KVM_SCOPE(1) | KVM_SCOPE(2) | KVM_SCOPE(40), mask);
+  TEST_ASSERT_EQUAL_UINT64(mask, scopeActionsAll(ODD));
+  TEST_ASSERT_EQUAL_UINT64(mask | SCOPE_LOG_READ, scopeAll(ODD));
+  String names;
+  appendScopeNamesJson(ODD, names, KVM_SCOPE(40) | SCOPE_LOG_READ);
+  TEST_ASSERT_EQUAL_STRING("\"log:read\",\"actions:pc1\"", names.c_str());
+  TEST_ASSERT_FALSE(scopesFromNames(ODD, "actions:mon1", mask, bad));
+  TEST_ASSERT_EQUAL_STRING("actions:mon1", bad.c_str());
+  TEST_ASSERT_EQUAL_PTR(active, &kvmProfile());
+  TEST_ASSERT_EQUAL_UINT32(revision, kvmProfileRevision());
+  TEST_ASSERT_EQUAL_UINT64(activeMask, scopeAll());
+  TEST_ASSERT_EQUAL_UINT32(activeGroups, scopeGroupCount());
+  TEST_ASSERT_EQUAL_STRING("actions:pc1", scopeName(KVM_SCOPE(0)));
+  TEST_ASSERT_TRUE(scopesFromNames("actions:pc1", mask, bad));
+  TEST_ASSERT_EQUAL_UINT64(KVM_SCOPE(0), mask);
+}
+
 int main(int, char **) {
   BUILT_IN = kvmProfileCount();
   UNITY_BEGIN();
@@ -205,6 +235,7 @@ int main(int, char **) {
   RUN_TEST(test_scopes_follow_the_selected_profile);
   RUN_TEST(test_scope_names_parse_against_the_selected_profile);
   RUN_TEST(test_the_same_id_can_have_different_scope_bits);
+  RUN_TEST(test_scopes_can_target_an_inactive_profile_without_switching);
   RUN_TEST(test_removing_the_profile_in_use_falls_back_to_the_default);
   RUN_TEST(test_removing_another_profile_keeps_the_one_in_use);
   RUN_TEST(test_the_default_cannot_be_removed);

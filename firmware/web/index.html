@@ -258,13 +258,32 @@
           </form>
           </dialog>
 
-          <section class="account-card">
+          <section class="account-card keys-section" aria-labelledby="keys-title">
           <div class="card-heading">
-            <h2>API keys</h2>
-            <button type="button" id="add-key">Add key</button>
+            <h2 id="keys-title">API keys</h2>
+            <div class="keys-heading-actions">
+              <button type="button" id="keys-refresh" aria-label="Refresh API keys" title="Refresh API keys"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg></button>
+              <button type="button" id="add-key" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add key</span></button>
+            </div>
           </div>
-          <p class="muted">Keys let scripts and other tools run actions without your password. Each key only gets the scopes you choose.</p>
+          <p class="keys-description muted">Keys let scripts and other tools run actions without your password. Each key only gets the scopes you choose.</p>
           <div id="keys-result" role="status"></div>
+          <div id="keys-overview" class="keys-overview" hidden>
+            <p class="muted"><span id="keys-used">0</span> of <span id="keys-capacity">0</span> keys in use</p>
+            <progress id="keys-usage" aria-label="API key slots used" value="0" max="1"></progress>
+          </div>
+          <form id="keys-filters" class="keys-tools" role="search" aria-label="Search API keys">
+            <label class="keys-search-field" for="keys-search"><span class="sr-only">Search keys</span>
+              <span class="keys-search-box"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" id="keys-search" placeholder="Name, KVM or access" autocomplete="off" aria-controls="keys-list"></span>
+            </label>
+            <label for="keys-kvm-filter"><span class="sr-only">KVM</span><select id="keys-kvm-filter" aria-controls="keys-list"><option value="">All KVMs</option></select></label>
+            <label for="keys-state-filter"><span class="sr-only">Status</span><select id="keys-state-filter" aria-controls="keys-list"><option value="">All statuses</option></select></label>
+          </form>
+          <div id="keys-filter-summary" class="keys-filter-summary" hidden>
+            <p class="muted" role="status" aria-atomic="true"><span id="keys-matched-count">0</span> matching keys</p>
+            <button type="button" id="keys-clear-filters">Clear filters</button>
+          </div>
+          <p id="keys-list-error" class="err" role="status" hidden></p>
           <div id="keys-list"></div>
           </section>
           <dialog id="key-dialog" aria-labelledby="key-dialog-title">
@@ -276,6 +295,9 @@
             <div id="key-form-result" role="alert"></div>
             <label for="key-name">Name</label>
             <input id="key-name" name="name" autocomplete="off" placeholder="for example: rofi menu">
+            <label for="key-kvm">KVM</label>
+            <select id="key-kvm" name="kvm" aria-describedby="key-kvm-help"></select>
+            <p id="key-kvm-help" class="muted"></p>
             <label for="key-expiry">Expiration</label>
             <select id="key-expiry" name="expiry"></select>
             <input id="key-custom-days" name="custom_days" inputmode="numeric" hidden>
@@ -288,6 +310,17 @@
             </fieldset>
             <button type="submit">Generate key</button>
           </form>
+          </dialog>
+          <dialog id="new-key-dialog" aria-labelledby="new-key-dialog-title" aria-describedby="new-key-notice">
+            <div class="card-heading">
+              <div class="new-key-heading">
+                <span class="new-key-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><circle cx="8" cy="8" r="5"/><path d="m12 12 9 9m-5-5 3-3m-6 0 3-3"/></svg></span>
+                <h2 id="new-key-dialog-title">API key created</h2>
+              </div>
+              <button type="button" id="close-new-key-dialog" aria-label="Close new API key"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+            </div>
+            <div id="new-key-result"></div>
+            <div class="new-key-footer"><button type="button" id="done-new-key">Done</button></div>
           </dialog>
         </section>
 
@@ -399,21 +432,28 @@
 
   <template id="tpl-keys">
     <div>
-      <p class="muted" data-f="usage"></p>
       <p class="err" data-f="notice" hidden></p>
-      <p class="muted" data-f="empty" hidden>No API keys yet.</p>
-      <div class="table-wrap" hidden>
-        <table>
-          <thead><tr><th>Name</th><th>Access</th><th>Created</th><th>Expires</th><th>Last used</th><th></th></tr></thead>
-          <tbody></tbody>
+      <p class="keys-empty muted" data-empty hidden>No API keys yet.</p>
+      <p class="keys-empty muted" data-no-matches hidden>No keys match your search or filters.</p>
+      <div class="table-wrap keys-table-wrap" tabindex="0" role="region" aria-label="API keys">
+        <table class="keys-table">
+          <thead><tr><th scope="col">Key</th><th scope="col">KVM</th><th scope="col">Access</th><th scope="col">Created</th><th scope="col">Expires</th><th scope="col">Last used</th><th scope="col">Status</th></tr></thead>
+          <tbody class="key-entries"></tbody>
         </table>
       </div>
     </div>
   </template>
 
   <template id="tpl-key-row">
-    <tr><td data-f="name"></td><td data-f="access"></td><td data-f="created"></td><td data-f="expires"></td><td data-f="lastUsed"></td>
-      <td><button type="button" class="danger">Revoke</button></td></tr>
+    <tr class="key-table-row">
+      <td class="key-identity"><strong data-f="name"></strong></td>
+      <td class="key-kvm muted" data-f="kvmName"></td>
+      <td class="key-access"><span class="key-access-text" data-f="access"></span></td>
+      <td class="key-date" data-f="created"></td>
+      <td class="key-date"><span data-f="expires"></span></td>
+      <td class="key-date"><span data-f="lastUsed"></span><span class="key-date-secondary" data-f="lastUsedDate" hidden></span></td>
+      <td><div class="key-actions"><span class="key-state" data-f="stateLabel"></span><button type="button" class="danger"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg><span>Revoke</span></button></div></td>
+    </tr>
   </template>
 
   <template id="tpl-scope-group">
@@ -427,10 +467,22 @@
   </template>
 
   <template id="tpl-new-key">
-    <div class="new-key" role="status">
-      <p><strong>Copy your new key now. It will not be shown again.</strong></p>
-      <div class="key-row"><input id="new-key-value" type="text" readonly aria-label="New API key"><button type="button" data-copy="new-key-value">Copy</button></div>
-      <p class="muted">Key "<span data-f="name"></span>". Send it as <code>Authorization: Bearer &lt;key&gt;</code>.</p>
+    <div class="new-key">
+      <div class="new-key-notice" id="new-key-notice">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg>
+        <p><strong>Copy your new key now.</strong><span>It will not be shown again.</span></p>
+      </div>
+      <dl class="new-key-details">
+        <div><dt>Name</dt><dd data-f="name"></dd></div>
+        <div><dt>KVM</dt><dd data-f="kvmName"></dd></div>
+      </dl>
+      <label class="new-key-label" for="new-key-value">API key</label>
+      <div class="new-key-copy">
+        <input id="new-key-value" type="text" readonly autocomplete="off" spellcheck="false" aria-describedby="new-key-notice">
+        <button type="button" data-copy="new-key-value"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg><span data-copy-label>Copy key</span></button>
+      </div>
+      <p class="new-key-copy-status muted" role="status"></p>
+      <p class="new-key-usage muted">Send as <code>Authorization: Bearer &lt;key&gt;</code></p>
     </div>
   </template>
 </body>

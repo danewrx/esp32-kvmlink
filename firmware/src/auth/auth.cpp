@@ -1,5 +1,6 @@
 #include "auth/auth.h"
 
+#include <WebServer.h>
 #include "auth/api_key_store.h"
 #include "auth/session_store.h"
 
@@ -20,6 +21,7 @@ Principal authenticate(WebServer &server, bool refresh) {
     who.user = key.name;
     who.viaKey = true;
     who.keyId = key.id;
+    who.kvm = key.kvm;
     return who;
   }
 
