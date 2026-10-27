@@ -69,6 +69,48 @@
         </section>
 
         <section class="view" id="view-log" data-title="Log" hidden>
+          <div class="card-heading log-heading">
+            <div>
+              <h2>Activity log</h2>
+              <p class="muted">Keyboard actions, sign-ins and package activity.</p>
+            </div>
+            <div class="log-controls">
+              <button type="button" id="log-pause" aria-pressed="false"><span data-running>Pause updates</span><span data-paused hidden>Resume updates</span></button>
+              <button type="button" id="log-refresh"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg><span>Refresh</span></button>
+            </div>
+          </div>
+          <form id="log-filters" class="log-tools" role="search" aria-label="Search activity log">
+            <label class="log-search-field" for="log-search"><span class="sr-only">Search log</span>
+              <span class="log-search-box">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                <input type="search" id="log-search" placeholder="Action, user or IP address" autocomplete="off" aria-controls="log">
+              </span>
+            </label>
+            <label for="log-result-filter"><span class="sr-only">Result</span>
+              <select id="log-result-filter" aria-controls="log">
+                <option value="">All results</option>
+                <option value="success">Successful</option>
+                <option value="failed">Failed</option>
+              </select>
+            </label>
+            <label for="log-identity-filter"><span class="sr-only">Identity type</span>
+              <select id="log-identity-filter" aria-controls="log">
+                <option value="">All identities</option>
+                <option value="user">Users</option>
+                <option value="key">API keys</option>
+                <option value="attempt">Sign-in attempts</option>
+                <option value="none">Unattributed</option>
+              </select>
+            </label>
+          </form>
+          <div class="log-summary">
+            <p class="muted" role="status" aria-atomic="true"><span id="log-visible-count">0</span> of <span id="log-total-count">0</span> entries</p>
+            <span class="log-live" id="log-live"><span class="log-live-dot" aria-hidden="true"></span><span data-running>Live</span><span data-paused hidden>Paused</span></span>
+            <button type="button" id="log-clear-filters" hidden>Clear filters</button>
+          </div>
+          <p id="log-message" class="err" role="status" hidden></p>
+          <p id="log-empty" class="log-empty muted" hidden>No activity yet.</p>
+          <p id="log-no-matches" class="log-empty muted" hidden>No entries match your search or filters.</p>
           <div id="log"></div>
         </section>
 
@@ -336,16 +378,23 @@
   </template>
 
   <template id="tpl-log">
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Time</th><th>Client</th><th>Who</th><th>Action</th><th>Result</th><th>Took</th></tr></thead>
+    <div class="table-wrap log-surface" tabindex="0" role="region" aria-label="Activity log entries">
+      <table class="log-table">
+        <caption class="sr-only">Activity log, newest entries first</caption>
+        <thead><tr><th scope="col">Time</th><th scope="col">Source</th><th scope="col">Action</th><th scope="col">Result</th><th scope="col">Duration</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
   </template>
 
   <template id="tpl-log-row">
-    <tr><td data-f="time"></td><td data-f="client"></td><td data-f="who"></td><td data-f="action"></td><td data-f="result"></td><td data-f="took"></td></tr>
+    <tr>
+      <td><time class="log-time" data-f="time"></time><span class="log-secondary" data-f="date"></span></td>
+      <td><span class="log-who" data-f="who"></span><span class="log-secondary" data-f="client"></span></td>
+      <td><code class="log-action" data-f="action"></code></td>
+      <td><span class="log-result-line"><span class="log-result-code" data-f="status"></span><span class="log-repeat" hidden><span class="sr-only">Occurrences: </span>×<span data-f="count"></span></span></span><span class="log-secondary" data-f="result"></span></td>
+      <td class="log-duration" data-f="took"></td>
+    </tr>
   </template>
 
   <template id="tpl-keys">
