@@ -26,12 +26,25 @@ body.app main { max-width: 60rem; padding: 1.25rem; }
 
 /* home: the actions on the left, the KVM's stats in a column of about 30% on the right */
 .home { display: grid; grid-template-columns: minmax(0, 1fr) 30%; gap: 1.5rem; align-items: start; }
-.home-stats { padding: .25rem 1rem 1rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--panel); }
-.home-stats h2 { margin: .9rem 0 .5rem; font-size: 1.1rem; }
-.status { display: flex; flex-direction: column; gap: .6rem; margin: 0; }
-.status div { display: flex; flex-direction: column; gap: .1rem; }
-.status dt { font-size: .75rem; opacity: .7; text-transform: uppercase; letter-spacing: .05em; }
-.status dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.home-stats { container-type: inline-size; min-width: 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); }
+.home-stats h2 { margin: 0 0 1.25rem; font-size: .95rem; font-weight: 600; }
+.status { margin: 0; }
+.status > div { display: flex; min-width: 0; flex-direction: column; gap: .4rem; padding: .85rem 0; border-top: 1px solid var(--line); }
+.status > div:first-child { padding-top: 0; border-top: 0; }
+.status > div:last-child { padding-bottom: 0; }
+.status dt { display: flex; align-items: center; gap: .55rem; font-size: .75rem; opacity: .6; }
+.status dt .icon { flex: none; width: 1rem; height: 1rem; }
+.status dd { min-width: 0; margin: 0 0 0 1.55rem; font-size: .85rem; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.status-connection { display: inline-flex; align-items: baseline; gap: .4rem; padding: .2rem .55rem; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 999px; font-size: .75rem; background: color-mix(in srgb, currentColor 5%, transparent); }
+.status-connection::before { content: ""; flex: none; width: .35rem; height: .35rem; border-radius: 50%; background: currentColor; }
+.status-connection[data-connected="true"] { color: light-dark(#166534, #86d49a); }
+.status-connection[data-connected="false"] { color: light-dark(#b42318, #ff9c97); }
+.status-version { display: inline-block; max-width: 100%; box-sizing: border-box; padding: .15rem .45rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--control); font-size: .75rem; }
+@container (min-width: 28rem) {
+  .status { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; }
+  .status > div:nth-child(2) { padding-top: 0; border-top: 0; }
+  .status > div:nth-last-child(2) { padding-bottom: 0; }
+}
 
 .action-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
 .action-group-heading h3 { display: flex; align-items: center; gap: .65rem; margin: 0; font-size: .95rem; font-weight: 600; text-transform: none; opacity: 1; }

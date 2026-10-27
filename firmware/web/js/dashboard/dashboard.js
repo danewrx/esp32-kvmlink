@@ -42,7 +42,7 @@
       kvm: d.kvm.name,
       version: d.version,
     });
-    node.querySelector('[data-f="keyboard"]').className = d.keyboard ? 'ok' : 'err';
+    node.querySelector('.status-connection').dataset.connected = String(d.keyboard);
     statusEl.replaceChildren(node);
 
     keyboardPill.classList.toggle('on', d.keyboard);

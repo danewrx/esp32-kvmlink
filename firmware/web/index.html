@@ -62,8 +62,8 @@
             <div id="actions" data-keyboard="on"></div>
             <p id="result" role="status"></p>
           </div>
-          <aside class="home-stats" aria-label="KVM stats">
-            <h2>Stats</h2>
+          <aside class="home-stats" aria-labelledby="stats-title">
+            <h2 id="stats-title">Stats</h2>
             <div id="status"></div>
           </aside>
         </section>
@@ -403,12 +403,12 @@
 
   <template id="tpl-status">
     <dl class="status">
-      <div><dt>Keyboard</dt><dd data-f="keyboard"></dd></div>
-      <div><dt>Address</dt><dd data-f="ip"></dd></div>
-      <div><dt>Signal</dt><dd data-f="signal"></dd></div>
-      <div><dt>Uptime</dt><dd data-f="uptime"></dd></div>
-      <div><dt>KVM</dt><dd data-f="kvm"></dd></div>
-      <div><dt>Version</dt><dd data-f="version"></dd></div>
+      <div><dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 15h10"/></svg>Keyboard</dt><dd><span class="status-connection" data-f="keyboard"></span></dd></div>
+      <div><dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a18 18 0 0 1 0 18 18 18 0 0 1 0-18Z"/></svg>Address</dt><dd data-f="ip"></dd></div>
+      <div><dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0M12 20h.01"/></svg>Signal</dt><dd data-f="signal"></dd></div>
+      <div><dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Uptime</dt><dd data-f="uptime"></dd></div>
+      <div><dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>KVM</dt><dd data-f="kvm"></dd></div>
+      <div><dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/></svg>Version</dt><dd><span class="status-version" data-f="version"></span></dd></div>
     </dl>
   </template>
 
