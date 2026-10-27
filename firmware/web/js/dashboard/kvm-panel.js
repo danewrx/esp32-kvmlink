@@ -197,6 +197,16 @@
     }
     state = r.data;
     document.getElementById('pill-kvm').textContent = state.active.name;
+    ['catalog-profile-usage', 'packages-profile-usage'].forEach((id) => {
+      const overview = fill(tpl('tpl-profile-usage'), state.profileSlots);
+      const progress = overview.querySelector('progress');
+      progress.max = state.profileSlots.max;
+      progress.value = state.profileSlots.used;
+      progress.setAttribute('aria-valuetext', state.profileSlots.message);
+      const container = document.getElementById(id);
+      container.replaceChildren(overview);
+      container.hidden = false;
+    });
     importForm.querySelector('button').dataset.unavailable = String(!state.storageReady);
     render();
     renderStore();

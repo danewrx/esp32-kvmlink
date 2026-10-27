@@ -106,13 +106,17 @@ input:not([type=checkbox]):not([type=radio]), select {
 .keys-heading-actions { display: flex; align-items: center; gap: .5rem; }
 .keys-heading-actions button { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; border-radius: 999px; font-size: .85rem; }
 .keys-heading-actions .icon { width: 1rem; height: 1rem; }
-.keys-overview { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; margin: 1rem 0; }
-.keys-overview[hidden] { display: none; }
-.keys-overview p { margin: 0; font-size: .8rem; }
-#keys-usage { width: 6rem; height: .35rem; overflow: hidden; border: 0; border-radius: 999px; background: var(--control); accent-color: var(--accent); }
-#keys-usage::-moz-progress-bar { border-radius: 999px; background: var(--accent); }
-#keys-usage::-webkit-progress-bar { border-radius: 999px; background: var(--control); }
-#keys-usage::-webkit-progress-value { border-radius: 999px; background: var(--accent); }
+.slots-overview { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .8rem; margin: 1rem 0; }
+.slots-overview[hidden] { display: none; }
+.slots-overview p { margin: 0; font-size: .8rem; }
+.slots-overview .slots-help { flex-basis: 100%; font-size: .75rem; }
+.slots-progress { width: 6rem; height: .35rem; overflow: hidden; border: 0; border-radius: 999px; background: var(--control); accent-color: var(--accent); }
+.slots-progress::-moz-progress-bar { border-radius: 999px; background: var(--accent); }
+.slots-progress::-webkit-progress-bar { border-radius: 999px; background: var(--control); }
+.slots-progress::-webkit-progress-value { border-radius: 999px; background: var(--accent); }
+.slots-footer { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.slots-footer .slots-overview { margin: 0; }
+.slots-footer .slots-progress { flex: none; width: 8rem; max-width: 100%; margin-left: auto; }
 .keys-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 1.25rem 0; }
 .keys-tools label { display: block; min-width: 0; max-width: 100%; }
 .keys-search-field { flex: 1 1 13rem; }

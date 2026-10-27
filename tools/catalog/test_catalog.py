@@ -155,6 +155,41 @@ class MockProfileApiTests(unittest.TestCase):
         self.assertTrue(entry["description"])
         self.assertEqual(entry["description"], installed["description"])
 
+    def test_profile_slot_usage_includes_builtin_and_tracks_install_update_and_uninstall(self):
+        def slots():
+            state = self.request("GET", "/api/kvm")[1]
+            self.assertEqual(len(state["profiles"]), state["profileSlots"]["used"])
+            return state["profileSlots"]
+
+        initial = slots()
+        self.assertEqual(1, initial["used"])
+        self.assertEqual(8, initial["max"])
+        self.assertEqual("1 of 8 profile slots in use", initial["message"])
+        self.assertIn("built-in", initial["help"])
+        self.assertEqual(200, self.request("POST", "/api/kvm/install", profile=self.profile_id)[0])
+        self.assertEqual(2, slots()["used"])
+        manifest = copy.deepcopy(self.board.history[self.profile_id])
+        major, minor, patch = build.version_parts(manifest["profileVersion"])
+        manifest["profileVersion"] = f"{major}.{minor}.{patch + 1}"
+        self.assertEqual(200, self.request("POST", "/api/kvm/import", manifest=json.dumps(manifest))[0])
+        self.assertEqual(2, slots()["used"])
+        self.assertEqual(200, self.request("DELETE", "/api/kvm/profiles/" + self.profile_id)[0])
+        self.assertEqual(initial, slots())
+
+    def test_reported_profile_capacity_matches_install_limit(self):
+        maximum = self.request("GET", "/api/kvm")[1]["profileSlots"]["max"]
+        base = copy.deepcopy(next(p for p in self.board.profiles if p["id"] == self.profile_id)["manifest"])
+        for i in range(maximum - 1):
+            manifest = dict(base, id=f"capacity-test-{i}")
+            self.assertEqual(200, self.request("POST", "/api/kvm/import", manifest=json.dumps(manifest))[0])
+        full = self.request("GET", "/api/kvm")[1]["profileSlots"]
+        self.assertEqual(maximum, full["used"])
+        self.assertEqual(f"{maximum} of {maximum} profile slots in use", full["message"])
+        entry = next(p for p in self.request("GET", "/api/kvm/catalog")[1]["profiles"] if p["id"] == self.profile_id)
+        self.assertFalse(entry["canInstall"])
+        self.assertEqual(400, self.request("POST", "/api/kvm/install", profile=self.profile_id)[0])
+        self.assertEqual(full, self.request("GET", "/api/kvm")[1]["profileSlots"])
+
     def test_catalogue_update_replaces_the_installed_version_and_clears_update_status(self):
         manifest = copy.deepcopy(next(p for p in self.board.profiles if p["id"] == self.profile_id)["manifest"])
         manifest["profileVersion"] = "0.0.0"

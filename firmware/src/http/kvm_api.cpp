@@ -61,6 +61,10 @@ static String stateJson() {
   }
   body += "],\"storageReady\":";
   body += kvmStoreReady() ? "true" : "false";
+  body += ",\"profileSlots\":{\"used\":" + String((unsigned)kvmProfileCount());
+  body += ",\"max\":" + String((unsigned)KVM_MAX_PROFILES);
+  body += ",\"message\":\"" + String((unsigned)kvmProfileCount()) + " of " + String((unsigned)KVM_MAX_PROFILES) + " profile slots in use";
+  body += "\",\"help\":\"Includes the built-in recovery profile.\"}";
   body += ",\"maxManifestBytes\":" + String((unsigned)KVM_MANIFEST_MAX_BYTES) + "}";
   return body;
 }

@@ -151,6 +151,7 @@
           </div>
           <p id="catalog-empty" class="catalog-empty muted" hidden>No catalogue packages match your search or filters.</p>
           <div id="catalog-list" class="catalog-grid"></div>
+          <div id="catalog-profile-usage" class="slots-footer" hidden></div>
         </section>
 
         <section class="view" id="view-settings" data-title="Settings" hidden>
@@ -196,6 +197,7 @@
               <p id="packages-result" role="status"></p>
               <p id="packages-updates-result" role="status"></p>
               <ul id="installed-packages" class="package-list"></ul>
+              <div id="packages-profile-usage" class="slots-footer" hidden></div>
             </section>
             <section class="settings-card" aria-labelledby="import-title">
               <div class="import-heading">
@@ -268,9 +270,9 @@
           </div>
           <p class="keys-description muted">Keys let scripts and other tools run actions without your password. Each key only gets the scopes you choose.</p>
           <div id="keys-result" role="status"></div>
-          <div id="keys-overview" class="keys-overview" hidden>
+          <div id="keys-overview" class="slots-overview" hidden>
             <p class="muted"><span id="keys-used">0</span> of <span id="keys-capacity">0</span> keys in use</p>
-            <progress id="keys-usage" aria-label="API key slots used" value="0" max="1"></progress>
+            <progress id="keys-usage" class="slots-progress" aria-label="API key slots used" value="0" max="1"></progress>
           </div>
           <form id="keys-filters" class="keys-tools" role="search" aria-label="Search API keys">
             <label class="keys-search-field" for="keys-search"><span class="sr-only">Search keys</span>
@@ -327,6 +329,14 @@
       </main>
     </div>
   </div>
+
+  <template id="tpl-profile-usage">
+    <div class="slots-overview">
+      <p class="muted" data-f="message"></p>
+      <progress class="slots-progress" aria-label="KVM profile slots used" value="0" max="1"></progress>
+      <p class="slots-help muted" data-f="help"></p>
+    </div>
+  </template>
 
   <template id="tpl-kvm-option">
     <button class="catalog-card kvm-option" type="button">

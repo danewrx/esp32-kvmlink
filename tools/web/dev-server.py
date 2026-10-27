@@ -181,6 +181,7 @@ EXPIRY_PRESETS = (7, 30, 60, 90)
 KEY_STATES = {"ready": "Ready", "expired": "Expired", "missing": "KVM not installed", "clock": "Clock not set"}
 EXPIRY_DEFAULT = 30
 MAX_KEYS = 16
+MAX_PROFILES = 8
 MAX_EXPIRY_DAYS = 3650
 LOG_CAPACITY = 100
 RESULT_TEXT = {200: "ok", 401: "unauthorised", 403: "forbidden", 404: "unknown action", 503: "keyboard not connected"}
@@ -495,7 +496,7 @@ class MockBoard:
                     version = catalog_builder.version_text(existing["profileVersion"]) if existing else None
                     update = bool(existing and not builtin and catalog_builder.version_parts(entry["profileVersion"]) > catalog_builder.version_parts(version))
                     active = entry["id"] == self.profile["id"]
-                    full = not existing and len(self.installed_ids) >= 8
+                    full = not existing and len(self.installed_ids) >= MAX_PROFILES
                     can_install = not builtin and (not existing or update) and not active and not full
                     entry.update(installed=bool(existing), builtin=builtin, installedVersion=version,
                                  canInstall=can_install, updateAvailable=update, canUpdate=update and can_install,
@@ -531,7 +532,7 @@ class MockBoard:
                         raise ValueError("The built-in recovery profile cannot be replaced.")
                     if profile_id == self.profile["id"]:
                         raise ValueError("Select another KVM before updating the active profile.")
-                    if profile_id not in self.installed_ids and len(self.installed_ids) >= 8:
+                    if profile_id not in self.installed_ids and len(self.installed_ids) >= MAX_PROFILES:
                         raise ValueError("Profile storage is full. Remove an unused profile first.")
                     if profile_id in self.history:
                         old = self.history[profile_id]
@@ -577,6 +578,9 @@ class MockBoard:
                     self.add_log("127.0.0.1", "kvm:select", 200, user, "user")
             return 200, {"active": {"id": self.profile["id"], "name": self.profile["name"]},
                          "storageReady": True, "maxManifestBytes": catalog_builder.MAX_BYTES,
+                         "profileSlots": {"used": len(self.listed_profiles()), "max": MAX_PROFILES,
+                                          "message": f"{len(self.listed_profiles())} of {MAX_PROFILES} profile slots in use",
+                                          "help": "Includes the built-in recovery profile."},
                          "profiles": [{"id": p["id"], "name": p["name"], "brand": p["brand"], "model": p["model"],
                                        "image": p.get("image", ""), "brandLogo": p.get("brandLogo", ""),
                                        "author": p.get("author", "Unknown"),
