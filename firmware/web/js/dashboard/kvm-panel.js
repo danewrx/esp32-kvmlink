@@ -9,6 +9,10 @@
   const catalogue = document.getElementById('view-store');
   const storeResult = document.getElementById('catalog-result');
   const catalogueList = document.getElementById('catalog-list');
+  const searchInput = document.getElementById('catalog-search');
+  const brandFilter = document.getElementById('catalog-brand-filter');
+  const statusFilter = document.getElementById('catalog-status-filter');
+  const clearFilters = document.getElementById('catalog-clear-filters');
   const importForm = document.getElementById('profile-import-form');
   const importResult = document.getElementById('import-result');
   const management = document.getElementById('profile-management');
@@ -21,6 +25,7 @@
   let animation;
   let viewRefreshPending = false;
   let catalogueProfiles = [];
+  let catalogueLoaded = false;
   let state;
   let busy = false;
 
@@ -91,11 +96,38 @@
     lock(busy);
   };
 
+  const applyStoreFilters = () => {
+    const terms = searchInput.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    const brand = brandFilter.value;
+    const status = statusFilter.value;
+    const matches = catalogueProfiles.filter((profile) => {
+      if (brand && profile.brand !== brand) return false;
+      if (status === 'installed' && !profile.installed) return false;
+      if (status === 'uninstalled' && profile.installed) return false;
+      if (status === 'updates' && !profile.updateAvailable) return false;
+      if (status === 'builtin' && !profile.builtin) return false;
+      const text = [profile.id, profile.name, profile.model, profile.brand, profile.description, '@' + (profile.author || '')].join(' ').toLocaleLowerCase();
+      return terms.every((term) => text.includes(term));
+    });
+    const visibleIds = new Set(matches.map((profile) => profile.id));
+    [...catalogueList.children].forEach((card) => { card.hidden = !visibleIds.has(card.dataset.profile); });
+    document.getElementById('catalog-visible-count').textContent = matches.length;
+    document.getElementById('catalog-total-count').textContent = catalogueProfiles.length;
+    document.getElementById('catalog-filter-summary').hidden = !catalogueLoaded;
+    document.getElementById('catalog-empty').hidden = !catalogueLoaded || matches.length > 0;
+    clearFilters.hidden = !terms.length && !brand && !status;
+  };
+
   const renderStore = () => {
     if (!state) return;
+    const selectedBrand = brandFilter.value;
+    const brands = [...new Set(catalogueProfiles.map((profile) => profile.brand).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    brandFilter.replaceChildren(brandFilter.options[0], ...brands.map((brand) => new Option(brand, brand)));
+    brandFilter.value = brands.includes(selectedBrand) ? selectedBrand : '';
     catalogueList.replaceChildren(...catalogueProfiles.map((profile) => {
       const local = state.profiles.find((entry) => entry.id === profile.id);
       const card = fill(tpl('tpl-catalog-profile'), profile);
+      card.dataset.profile = profile.id;
       card.querySelector('[data-f="description"]').hidden = !profile.description;
       card.querySelector('[data-f="notice"]').hidden = !profile.notice;
       card.querySelector('[data-f="updateSummary"]').hidden = !profile.updateAvailable;
@@ -112,8 +144,21 @@
       card.querySelector('.catalog-actions').hidden = install.hidden && uninstall.hidden;
       return card;
     }));
+    applyStoreFilters();
     lock(busy);
   };
+
+  document.getElementById('catalog-filters').addEventListener('submit', (event) => event.preventDefault());
+  searchInput.addEventListener('input', applyStoreFilters);
+  brandFilter.addEventListener('change', applyStoreFilters);
+  statusFilter.addEventListener('change', applyStoreFilters);
+  clearFilters.addEventListener('click', () => {
+    searchInput.value = '';
+    brandFilter.value = '';
+    statusFilter.value = '';
+    applyStoreFilters();
+    searchInput.focus();
+  });
 
   const renderPackages = () => {
     if (!state) return;
@@ -164,12 +209,14 @@
     if (r?.status === 401) return;
     if (!r || !r.ok) {
       catalogueProfiles = [];
+      catalogueLoaded = false;
       renderStore();
       renderPackages();
       say(r ? window.kvm.message(r.data, 'The catalogue could not be loaded.') : 'Cannot reach the board.', 'err', target);
       return;
     }
     catalogueProfiles = r.data.profiles;
+    catalogueLoaded = true;
     renderStore();
     renderPackages();
     render();
@@ -235,6 +282,7 @@
       if (r.ok) {
         renderSource(r.data);
         catalogueProfiles = [];
+        catalogueLoaded = false;
         storeResult.textContent = '';
         updatesResult.textContent = '';
         renderStore();

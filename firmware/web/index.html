@@ -81,6 +81,33 @@
             <button type="button" id="catalog-refresh"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg><span>Refresh</span></button>
           </div>
           <p id="catalog-result" role="status"></p>
+          <form id="catalog-filters" class="catalog-tools" role="search" aria-label="Search catalogue">
+            <label class="catalog-search-field" for="catalog-search"><span class="sr-only">Search</span>
+              <span class="catalog-search-box">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                <input type="search" id="catalog-search" placeholder="Model, brand or @author" autocomplete="off" aria-controls="catalog-list">
+              </span>
+            </label>
+            <label for="catalog-brand-filter"><span class="sr-only">Brand</span>
+              <select id="catalog-brand-filter" aria-controls="catalog-list">
+                <option value="">All brands</option>
+              </select>
+            </label>
+            <label for="catalog-status-filter"><span class="sr-only">Status</span>
+              <select id="catalog-status-filter" aria-controls="catalog-list">
+                <option value="">All packages</option>
+                <option value="installed">Installed</option>
+                <option value="uninstalled">Not installed</option>
+                <option value="updates">Updates available</option>
+                <option value="builtin">Built in</option>
+              </select>
+            </label>
+          </form>
+          <div id="catalog-filter-summary" class="catalog-results" hidden>
+            <p class="muted" role="status" aria-atomic="true"><span id="catalog-visible-count">0</span> of <span id="catalog-total-count">0</span> packages</p>
+            <button type="button" id="catalog-clear-filters" hidden>Clear filters</button>
+          </div>
+          <p id="catalog-empty" class="catalog-empty muted" hidden>No catalogue packages match your search or filters.</p>
           <div id="catalog-list" class="catalog-grid"></div>
         </section>
 
