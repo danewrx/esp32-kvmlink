@@ -3,19 +3,19 @@ body.auth main { box-sizing: border-box; max-width: none; min-height: 100vh; min
 #backdrop { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; color: CanvasText; opacity: .3; pointer-events: none; }
 body.auth::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at center, transparent 15%, Canvas 90%); }
 .auth-box { width: 100%; max-width: 22rem; }
-.card { container-type: inline-size; padding: 1.5rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--panel); box-shadow: none; }
+.card { container-type: inline-size; padding: 1.5rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); box-shadow: none; }
 .logo { display: flex; justify-content: center; margin: 0 0 1.25rem; }
 .logo pre { margin: 0; font: 7px/1 var(--mono); font-size: calc(100cqw / 33); white-space: pre; }
-.forgot { margin: 1rem 0 0; text-align: center; font-size: .9rem; }
-#login label { display: block; margin: .6rem 0 .2rem; font-weight: 600; }
-#login input { width: 100%; box-sizing: border-box; padding: .5rem; font: inherit; }
+.forgot { margin: 1rem 0 0; text-align: center; font-size: var(--text-small); }
+#login label { display: block; margin: .6rem 0 .2rem; }
+#login input { width: 100%; box-sizing: border-box; padding: .5rem; }
 #login button { margin-top: 1rem; width: 100%; }
-#login-error { margin: .5rem 0; font-weight: 600; }
-dialog { box-sizing: border-box; width: min(26rem, calc(100% - 2rem)); padding: 1.25rem 1.5rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--panel); color: inherit; box-shadow: 0 1rem 3rem rgb(0 0 0 / .35); }
+#login-error { margin: .5rem 0; font-weight: var(--weight-heading); }
+dialog { box-sizing: border-box; width: min(26rem, calc(100% - 2rem)); padding: 1.25rem 1.5rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); color: inherit; box-shadow: 0 1rem 3rem rgb(0 0 0 / .35); }
 dialog::backdrop { background: rgb(0 0 0 / .55); }
-dialog h2 { margin: 0 0 .5rem; font-size: 1.2rem; }
+dialog h2 { margin: 0 0 .5rem; font-size: var(--text-title); }
 dialog .option { margin: .75rem 0; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: .5rem; }
-dialog .option h3 { margin: 0 0 .25rem; font-size: .8rem; }
+dialog .option h3 { margin: 0 0 .25rem; font-size: var(--text-small); }
 dialog .option p { margin: .25rem 0; }
 dialog button { margin-top: .5rem; width: 100%; }
 

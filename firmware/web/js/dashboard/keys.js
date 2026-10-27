@@ -230,7 +230,7 @@
         lastUsedDate.textContent = window.kvm.when(k.lastUsed, 'time');
         lastUsedDate.hidden = false;
       }
-      else setCell(lastUsed, 'not since restart', 'muted');
+      else setCell(lastUsed, 'Not since restart', 'muted');
       const revoke = row.querySelector('button');
       revoke.dataset.id = k.id;
       revoke.dataset.name = k.name;

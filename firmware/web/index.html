@@ -22,15 +22,15 @@
       <div class="nav-group">
         <a class="brand" href="#home" aria-label="NET-KVM">KVM</a>
         <ul>
-          <li><a class="nav-item" href="#home" data-view="home"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span><span>home</span></a></li>
-          <li><a class="nav-item" href="#log" data-view="log"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg></span><span>log</span></a></li>
+          <li><a class="nav-item" href="#home" data-view="home"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span><span>Home</span></a></li>
+          <li><a class="nav-item" href="#log" data-view="log"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg></span><span>Log</span></a></li>
         </ul>
       </div>
       <ul>
           <li><a class="nav-item" href="#store" data-view="store" aria-label="KVM catalogue"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16v12H4z"/><path d="m3 9 2-6h14l2 6"/><path d="M9 21v-7h6v7"/></svg></span><span>KVM catalogue</span></a></li>
-          <li><a class="nav-item" href="#settings" data-view="settings" aria-label="Settings"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></span><span>settings</span></a></li>
-          <li><a class="nav-item" href="#account" data-view="account"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></span><span>account</span></a></li>
-          <li><button class="nav-item" id="signout" type="button"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span><span>sign out</span></button></li>
+          <li><a class="nav-item" href="#settings" data-view="settings" aria-label="Settings"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></span><span>Settings</span></a></li>
+          <li><a class="nav-item" href="#account" data-view="account"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></span><span>Account</span></a></li>
+          <li><button class="nav-item" id="signout" type="button"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span><span>Sign out</span></button></li>
       </ul>
     </nav>
 
@@ -78,7 +78,7 @@
                 <path id="wifi-chart-line" class="wifi-chart-line" vector-effect="non-scaling-stroke"/>
                 <circle id="wifi-chart-point" class="wifi-chart-point" r="3" visibility="hidden" vector-effect="non-scaling-stroke"/>
               </svg>
-              <div class="wifi-chart-times" aria-hidden="true"><span>10 min ago</span><span>now</span></div>
+              <div class="wifi-chart-times" aria-hidden="true"><span>10 min ago</span><span>Now</span></div>
               <p id="wifi-chart-empty" class="wifi-chart-note muted">Waiting for a signal reading…</p>
             </figure>
           </aside>
@@ -175,31 +175,31 @@
             <h2 id="appearance-title">Appearance</h2>
             <div class="settings-card">
             <fieldset class="setting" aria-describedby="theme-help">
-              <legend>theme</legend>
+              <legend>Theme</legend>
               <div class="segments">
-                <label><input type="radio" name="theme" value="auto"><span>auto</span></label>
-                <label><input type="radio" name="theme" value="light"><span>light</span></label>
-                <label><input type="radio" name="theme" value="dark"><span>dark</span></label>
+                <label><input type="radio" name="theme" value="auto"><span>Auto</span></label>
+                <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+                <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
               </div>
-              <p class="muted" id="theme-help">auto theme switches between light and dark depending on your device’s display mode.</p>
+              <p class="muted" id="theme-help">Auto theme switches between light and dark depending on your device’s display mode.</p>
             </fieldset>
             </div>
             <div class="settings-card">
             <fieldset class="setting" aria-describedby="accent-help">
-              <legend>accent colour</legend>
+              <legend>Accent colour</legend>
               <div class="accent-options">
-                <label class="swatch" data-colour="blue" title="blue"><input type="radio" name="accent" value="blue"><span><span class="sr-only">blue</span></span></label>
-                <label class="swatch" data-colour="purple" title="purple"><input type="radio" name="accent" value="purple"><span><span class="sr-only">purple</span></span></label>
-                <label class="swatch" data-colour="pink" title="pink"><input type="radio" name="accent" value="pink"><span><span class="sr-only">pink</span></span></label>
-                <label class="swatch" data-colour="orange" title="orange"><input type="radio" name="accent" value="orange"><span><span class="sr-only">orange</span></span></label>
-                <label class="swatch" data-colour="green" title="green"><input type="radio" name="accent" value="green"><span><span class="sr-only">green</span></span></label>
-                <label class="swatch" data-colour="teal" title="teal"><input type="radio" name="accent" value="teal"><span><span class="sr-only">teal</span></span></label>
+                <label class="swatch" data-colour="blue" title="Blue"><input type="radio" name="accent" value="blue"><span><span class="sr-only">Blue</span></span></label>
+                <label class="swatch" data-colour="purple" title="Purple"><input type="radio" name="accent" value="purple"><span><span class="sr-only">Purple</span></span></label>
+                <label class="swatch" data-colour="pink" title="Pink"><input type="radio" name="accent" value="pink"><span><span class="sr-only">Pink</span></span></label>
+                <label class="swatch" data-colour="orange" title="Orange"><input type="radio" name="accent" value="orange"><span><span class="sr-only">Orange</span></span></label>
+                <label class="swatch" data-colour="green" title="Green"><input type="radio" name="accent" value="green"><span><span class="sr-only">Green</span></span></label>
+                <label class="swatch" data-colour="teal" title="Teal"><input type="radio" name="accent" value="teal"><span><span class="sr-only">Teal</span></span></label>
                 <div class="custom-swatch">
-                  <label class="swatch" title="custom colour"><input type="radio" name="accent" value="custom"><span><span class="sr-only">custom colour</span><svg class="icon picker-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5M14 5l5 5M15 6 4 17v3h3L18 9"/><path d="m14 5 3-3a2.1 2.1 0 0 1 3 3l-3 3"/></svg></span></label>
+                  <label class="swatch" title="Custom colour"><input type="radio" name="accent" value="custom"><span><span class="sr-only">Custom colour</span><svg class="icon picker-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5M14 5l5 5M15 6 4 17v3h3L18 9"/><path d="m14 5 3-3a2.1 2.1 0 0 1 3 3l-3 3"/></svg></span></label>
                   <input type="color" id="custom-accent" value="#8ab4ff" aria-label="Choose custom accent colour" title="Choose custom accent colour">
                 </div>
               </div>
-              <p class="muted" id="accent-help">used across the site. appearance preferences are saved in this browser.</p>
+              <p class="muted" id="accent-help">Used across the site. Appearance preferences are saved in this browser.</p>
             </fieldset>
             </div>
           </section>
@@ -207,7 +207,7 @@
             <h2 id="packages-title">Packages</h2>
             <section class="settings-card" id="profile-management" aria-labelledby="management-title">
               <div class="card-heading">
-                <h3 id="management-title">installed packages</h3>
+                <h3 id="management-title">Installed packages</h3>
                 <button type="button" id="packages-refresh">Check for updates</button>
               </div>
               <p id="packages-result" role="status"></p>
@@ -218,7 +218,7 @@
             <section class="settings-card" aria-labelledby="import-title">
               <div class="import-heading">
                 <span class="import-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-7m-3 3 3-3 3 3"/></svg></span>
-                <h3 id="import-title">import a manifest</h3>
+                <h3 id="import-title">Import a manifest</h3>
               </div>
               <p id="import-result" role="status"></p>
               <form id="profile-import-form">
@@ -231,7 +231,7 @@
           <section class="settings-category" aria-labelledby="endpoints-title">
             <h2 id="endpoints-title">Endpoints</h2>
             <section class="settings-card" aria-labelledby="catalog-source-title">
-              <h3 id="catalog-source-title">catalogue source</h3>
+              <h3 id="catalog-source-title">Catalogue source</h3>
               <div id="catalog-source-callout" class="source-warning" role="note" hidden>
                 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18.5A2 2 0 0 0 3.5 21h17a2 2 0 0 0 1.7-2.5L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/></svg>
                 <p id="catalog-source-warning"></p>
@@ -254,7 +254,7 @@
           <section class="account-card">
             <div class="card-heading">
               <h2>Account</h2>
-              <button type="button" id="change-password">Change password</button>
+              <button type="button" id="change-password" class="accent-action">Change password</button>
             </div>
             <p class="muted">Signed in as <strong id="whoami-name"></strong>.</p>
           </section>
@@ -281,7 +281,7 @@
             <h2 id="keys-title">API keys</h2>
             <div class="keys-heading-actions">
               <button type="button" id="keys-refresh" aria-label="Refresh API keys" title="Refresh API keys"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg></button>
-              <button type="button" id="add-key" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add key</span></button>
+              <button type="button" id="add-key" class="accent-action" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add key</span></button>
             </div>
           </div>
           <p class="keys-description muted">Keys let scripts and other tools run actions without your password. Each key only gets the scopes you choose.</p>
@@ -312,7 +312,7 @@
           <form id="key-form" class="panel">
             <div id="key-form-result" role="alert"></div>
             <label for="key-name">Name</label>
-            <input id="key-name" name="name" autocomplete="off" placeholder="for example: rofi menu">
+            <input id="key-name" name="name" autocomplete="off" placeholder="For example: rofi menu">
             <label for="key-kvm">KVM</label>
             <select id="key-kvm" name="kvm" aria-describedby="key-kvm-help"></select>
             <p id="key-kvm-help" class="muted"></p>
@@ -391,7 +391,7 @@
         <p class="catalog-update" data-f="updateSummary" hidden></p>
         <p class="catalog-notice muted" data-f="notice" hidden></p>
         <div class="buttons catalog-actions">
-          <button type="button" data-action="install"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/></svg><span data-f="installLabel"></span></button>
+          <button type="button" class="accent-action" data-action="install"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/></svg><span data-f="installLabel"></span></button>
           <button type="button" class="danger" data-action="uninstall" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg><span>Uninstall</span></button>
         </div>
       </div>
@@ -411,7 +411,7 @@
         </div>
       </div>
       <div class="package-actions">
-        <button type="button" class="package-update" data-action="update" data-f="installLabel" hidden></button>
+        <button type="button" class="package-update accent-action" data-action="update" data-f="installLabel" hidden></button>
         <button type="button" class="danger" data-action="uninstall">Uninstall</button>
       </div>
     </li>
@@ -510,7 +510,7 @@
       <label class="new-key-label" for="new-key-value">API key</label>
       <div class="new-key-copy">
         <input id="new-key-value" type="text" readonly autocomplete="off" spellcheck="false" aria-describedby="new-key-notice">
-        <button type="button" data-copy="new-key-value"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg><span data-copy-label>Copy key</span></button>
+        <button type="button" class="accent-action" data-copy="new-key-value"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg><span data-copy-label>Copy key</span></button>
       </div>
       <p class="new-key-copy-status muted" role="status"></p>
       <p class="new-key-usage muted">Send as <code>Authorization: Bearer &lt;key&gt;</code></p>

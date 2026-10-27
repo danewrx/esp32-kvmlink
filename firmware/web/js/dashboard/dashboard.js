@@ -84,7 +84,7 @@
     const d = r.data;
     recordWifiSignal(d.rssi);
     const node = fill(tpl('tpl-status'), {
-      keyboard: d.keyboard ? 'connected' : 'not connected',
+      keyboard: d.keyboard ? 'Connected' : 'Not connected',
       ip: d.ip,
       uptime: window.kvm.uptime(d.uptime),
       kvm: d.kvm.name,
@@ -94,7 +94,7 @@
     statusEl.replaceChildren(node);
 
     keyboardPill.classList.toggle('on', d.keyboard);
-    keyboardPill.querySelector('[data-f="keyboard"]').textContent = d.keyboard ? 'keyboard connected' : 'keyboard not connected';
+    keyboardPill.querySelector('[data-f="keyboard"]').textContent = d.keyboard ? 'Keyboard connected' : 'Keyboard not connected';
     kvmPill.textContent = d.kvm.name;
     actionsEl.dataset.keyboard = d.keyboard ? 'on' : 'off';
   };
@@ -119,7 +119,7 @@
         if (a.confirm) button.dataset.confirm = a.confirm;
         const small = button.querySelector('small');
         small.hidden = !a.last;
-        if (a.last) small.textContent = 'last ' + (a.last.epoch ? window.kvm.when(a.last.epoch, 'time') : 'up ' + window.kvm.uptime(a.last.uptime));
+        if (a.last) small.textContent = 'Last ' + (a.last.epoch ? window.kvm.when(a.last.epoch, 'time') : 'up ' + window.kvm.uptime(a.last.uptime));
         section.querySelector('.action-grid').append(button);
       });
       sections.push(section);
