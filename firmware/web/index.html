@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>KVM</title>
   <script src="/assets/js/shared/theme.js"></script>
   <link rel="stylesheet" href="/assets/css/shared/base.css">
@@ -27,11 +27,16 @@
         </ul>
       </div>
       <ul>
-          <li><a class="nav-item" href="#store" data-view="store" aria-label="KVM catalogue"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16v12H4z"/><path d="m3 9 2-6h14l2 6"/><path d="M9 21v-7h6v7"/></svg></span><span>KVM catalogue</span></a></li>
+          <li><a class="nav-item" href="#store" data-view="store" aria-label="KVM catalogue"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16v12H4z"/><path d="m3 9 2-6h14l2 6"/><path d="M9 21v-7h6v7"/></svg></span><span><span class="nav-label-prefix">KVM </span>Catalogue</span></a></li>
           <li><a class="nav-item" href="#settings" data-view="settings" aria-label="Settings"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></span><span>Settings</span></a></li>
           <li><a class="nav-item" href="#account" data-view="account"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></span><span>Account</span></a></li>
           <li><button class="nav-item" id="signout" type="button"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span><span>Sign out</span></button></li>
       </ul>
+      <button class="nav-item nav-more" id="nav-more" type="button" popovertarget="nav-overflow" aria-expanded="false" aria-controls="nav-overflow" aria-label="More navigation options" hidden><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span><span>More</span></button>
+      <div id="nav-overflow" popover aria-label="More navigation">
+        <h2>More</h2>
+        <ul></ul>
+      </div>
     </nav>
 
     <div class="content">
@@ -85,16 +90,6 @@
         </section>
 
         <section class="view" id="view-log" data-title="Log" hidden>
-          <div class="card-heading log-heading">
-            <div>
-              <h2>Activity log</h2>
-              <p class="muted">Keyboard actions, sign-ins and package activity.</p>
-            </div>
-            <div class="log-controls">
-              <button type="button" id="log-pause" aria-pressed="false"><span data-running>Pause updates</span><span data-paused hidden>Resume updates</span></button>
-              <button type="button" id="log-refresh"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg><span>Refresh</span></button>
-            </div>
-          </div>
           <form id="log-filters" class="log-tools" role="search" aria-label="Search activity log">
             <label class="log-search-field" for="log-search"><span class="sr-only">Search log</span>
               <span class="log-search-box">
@@ -118,6 +113,10 @@
                 <option value="none">Unattributed</option>
               </select>
             </label>
+            <div class="log-controls">
+              <button type="button" id="log-pause" aria-pressed="false"><span data-running>Pause updates</span><span data-paused hidden>Resume updates</span></button>
+              <button type="button" id="log-refresh"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg><span>Refresh</span></button>
+            </div>
           </form>
           <div class="log-summary">
             <p class="muted" role="status" aria-atomic="true"><span id="log-visible-count">0</span> of <span id="log-total-count">0</span> entries</p>
@@ -130,14 +129,7 @@
           <div id="log"></div>
         </section>
 
-        <section class="view" id="view-store" data-title="KVM catalogue" aria-labelledby="catalog-title" hidden>
-          <div class="card-heading catalog-heading">
-            <div>
-              <h2 id="catalog-title">KVM catalogue</h2>
-              <p class="muted">Browse KVM profiles to install on this board.</p>
-            </div>
-            <button type="button" id="catalog-refresh"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg><span>Refresh</span></button>
-          </div>
+        <section class="view" id="view-store" data-title="KVM catalogue" aria-labelledby="view-title" hidden>
           <p id="catalog-result" role="status"></p>
           <form id="catalog-filters" class="catalog-tools" role="search" aria-label="Search catalogue">
             <label class="catalog-search-field" for="catalog-search"><span class="sr-only">Search</span>
@@ -160,6 +152,7 @@
                 <option value="builtin">Built in</option>
               </select>
             </label>
+            <button type="button" id="catalog-refresh"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg><span>Refresh</span></button>
           </form>
           <div id="catalog-filter-summary" class="catalog-results" hidden>
             <p class="muted" role="status" aria-atomic="true"><span id="catalog-visible-count">0</span> of <span id="catalog-total-count">0</span> packages</p>

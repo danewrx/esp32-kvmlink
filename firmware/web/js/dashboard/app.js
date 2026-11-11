@@ -35,6 +35,37 @@
   const sections = VIEWS.map((name) => document.getElementById('view-' + name));
   const links = document.querySelectorAll('.nav-item[data-view]');
   const title = document.getElementById('view-title');
+  const navigation = document.querySelector('.sidebar');
+  const more = document.getElementById('nav-more');
+  const overflow = document.getElementById('nav-overflow');
+  const overflowList = overflow.querySelector('ul');
+  const navigationItems = [...navigation.querySelectorAll(':scope > .nav-group > ul > li, :scope > ul > li')];
+  const originalLists = navigationItems.map((item) => item.parentElement);
+  const mobileNavigation = matchMedia('(max-width: 40rem)');
+  const closeOverflow = () => overflow.hidePopover();
+  const updateMore = () => {
+    more.toggleAttribute('data-current', !!overflow.querySelector('[aria-current="page"]'));
+  };
+  const arrangeNavigation = () => {
+    const slots = Math.max(3, Math.floor((navigation.clientWidth - 12) / 76));
+    const visible = mobileNavigation.matches && slots < navigationItems.length ? slots - 1 : navigationItems.length;
+    navigationItems.forEach((item, index) => {
+      const target = index < visible ? originalLists[index] : overflowList;
+      target.append(item);
+    });
+    more.hidden = visible === navigationItems.length;
+    if (more.hidden) closeOverflow();
+    updateMore();
+  };
+  overflow.addEventListener('toggle', () => more.setAttribute('aria-expanded', String(overflow.matches(':popover-open'))));
+  overflow.addEventListener('click', (event) => {
+    if (event.target.closest('.nav-item')) closeOverflow();
+  });
+  document.addEventListener('kvm:view', () => { closeOverflow(); updateMore(); });
+  new ResizeObserver(arrangeNavigation).observe(navigation);
+  mobileNavigation.addEventListener('change', arrangeNavigation);
+  arrangeNavigation();
+
 
   const showView = () => {
     const wanted = location.hash.slice(1);

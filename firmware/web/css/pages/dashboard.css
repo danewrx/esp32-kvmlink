@@ -88,8 +88,7 @@ tr.failed td { color: var(--err); }
 tr.inactive td { opacity: .55; }
 
 .log-heading { align-items: flex-start; }
-.log-heading h2 { margin: 0; font-size: var(--text-title); }
-.log-heading p { margin: .5rem 0 0; font-size: var(--text-small); }
+.log-heading p { margin: 0; font-size: var(--text-small); }
 .log-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 .log-controls button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; white-space: nowrap; font-size: var(--text-small); }
 .log-controls .icon { width: 1rem; height: 1rem; }
