@@ -15,14 +15,32 @@
   const passwordForm = document.getElementById('password-form');
   const passwordMessage = document.getElementById('password-message');
   const passwordDialog = document.getElementById('password-dialog');
+  const passwordSuccess = document.getElementById('password-success');
 
   document.getElementById('change-password').addEventListener('click', () => {
     passwordMessage.textContent = '';
+    passwordSuccess.textContent = '';
     passwordDialog.showModal();
     document.getElementById('current-password').focus();
   });
   document.getElementById('close-password-dialog').addEventListener('click', () => passwordDialog.close());
-  passwordDialog.addEventListener('close', () => passwordForm.reset());
+  passwordDialog.addEventListener('close', () => {
+    passwordForm.reset();
+    passwordForm.querySelectorAll('[data-password]').forEach((button) => {
+      document.getElementById(button.dataset.password).type = 'password';
+      button.setAttribute('aria-pressed', 'false');
+      button.setAttribute('aria-label', 'Show password');
+    });
+  });
+  passwordForm.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-password]');
+    if (!button) return;
+    const input = document.getElementById(button.dataset.password);
+    const visible = input.type === 'password';
+    input.type = visible ? 'text' : 'password';
+    button.setAttribute('aria-pressed', String(visible));
+    button.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+  });
   document.addEventListener('kvm:view', (event) => {
     if (event.detail !== 'account' && passwordDialog.open) passwordDialog.close();
   });
@@ -101,8 +119,8 @@
     if (!r) {
       say('Cannot reach the board.', false);
     } else if (r.ok) {
-      passwordForm.reset();
-      say('Password changed. Your other sessions were signed out.', true);
+      passwordDialog.close();
+      passwordSuccess.textContent = 'Password changed. Your other sessions were signed out.';
     } else if (r.status !== 401) {
       say(kvm.message(r.data, 'The password could not be changed.'), false);
     }

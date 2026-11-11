@@ -374,3 +374,17 @@ input:not([type=checkbox]):not([type=radio]), select {
   .keys-table button.danger .icon { display: block; width: 1rem; height: 1rem; }
   .keys-tools .keys-search-field { flex-basis: 100%; }
 }
+
+#password-dialog { box-sizing: border-box; width: min(32rem, calc(100% - 2rem)); }
+#password-dialog .card-heading { align-items: flex-start; margin-bottom: 1.75rem; }
+#password-dialog-title { margin: 0; font-size: var(--text-title); }
+#close-password-dialog { display: grid; flex: none; place-items: center; padding: .3rem; border-color: transparent; background: transparent; opacity: .6; }
+#close-password-dialog:hover { opacity: 1; }
+#password-form label { display: block; margin: 1rem 0 .6rem; font-size: var(--text-small); }
+#password-form .setup-password input { flex: 1; width: 0; min-width: 0; min-height: 3.25rem; padding: .8rem; border: 0; outline: none; background: transparent; font-size: 16px; }
+#password-form .setup-password button { display: grid; place-items: center; flex: 0 0 3rem; width: 3rem; min-width: 3rem; margin: 0; padding: .5rem; }
+#password-form .password-session-note { margin: 1rem 0 0; font-size: var(--text-small); line-height: 1.6; }
+#password-dialog button[type=submit] { min-height: 3.25rem; margin: 0; font-weight: var(--weight-medium); }
+
+#password-success:empty { display: none; }
+#password-success { margin: 1rem 0 0; padding: .85rem 1rem; border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent); border-radius: .75rem; background: color-mix(in srgb, var(--ok) 6%, transparent); font-size: var(--text-small); line-height: 1.6; }

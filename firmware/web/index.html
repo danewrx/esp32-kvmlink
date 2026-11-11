@@ -250,22 +250,23 @@
               <button type="button" id="change-password" class="accent-action">Change password</button>
             </div>
             <p class="muted">Signed in as <strong id="whoami-name"></strong>.</p>
+            <p id="password-success" class="ok" role="status" aria-live="polite"></p>
           </section>
           <dialog id="password-dialog" aria-labelledby="password-dialog-title">
             <div class="card-heading">
-              <h2 id="password-dialog-title">Change password</h2>
-              <button type="button" id="close-password-dialog" aria-label="Close change password dialog">Close</button>
+              <div class="network-dialog-heading"><span class="network-dialog-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></span><h2 id="password-dialog-title">Change password</h2></div>
+              <button type="button" id="close-password-dialog" aria-label="Close change password dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             </div>
           <form id="password-form" class="panel">
             <p id="password-message" role="status"></p>
             <label for="current-password">Current password</label>
-            <input id="current-password" type="password" autocomplete="current-password">
+            <div class="setup-password"><input id="current-password" type="password" autocomplete="current-password"><button type="button" data-password="current-password" aria-controls="current-password" aria-label="Show password" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="password-eye-slash" d="m3 3 18 18"/></svg></button></div>
             <label for="new-password">New password</label>
-            <input id="new-password" type="password" autocomplete="new-password">
+            <div class="setup-password"><input id="new-password" type="password" autocomplete="new-password"><button type="button" data-password="new-password" aria-controls="new-password" aria-label="Show password" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="password-eye-slash" d="m3 3 18 18"/></svg></button></div>
             <label for="confirm-password">Confirm new password</label>
-            <input id="confirm-password" type="password" autocomplete="new-password">
-            <button type="submit">Change password</button>
-            <p class="muted">Your other signed-in sessions will be signed out.</p>
+            <div class="setup-password"><input id="confirm-password" type="password" autocomplete="new-password"><button type="button" data-password="confirm-password" aria-controls="confirm-password" aria-label="Show password" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="password-eye-slash" d="m3 3 18 18"/></svg></button></div>
+            <p class="password-session-note muted">Your other signed-in sessions will be signed out.</p>
+            <div class="network-dialog-actions"><button type="submit">Change password</button></div>
           </form>
           </dialog>
 
