@@ -471,11 +471,11 @@
   <template id="tpl-key-row">
     <tr class="key-table-row">
       <td class="key-identity"><strong data-f="name"></strong></td>
-      <td class="key-kvm muted" data-f="kvmName"></td>
-      <td class="key-access"><span class="key-access-text" data-f="access"></span></td>
-      <td class="key-date" data-f="created"></td>
-      <td class="key-date"><span data-f="expires"></span></td>
-      <td class="key-date"><span data-f="lastUsed"></span><span class="key-date-secondary" data-f="lastUsedDate" hidden></span></td>
+      <td class="key-kvm muted"><span class="key-mobile-label" aria-hidden="true">KVM</span><span data-f="kvmName"></span></td>
+      <td class="key-access"><span class="key-mobile-label" aria-hidden="true">Access</span><span class="key-access-text" data-f="access"></span></td>
+      <td class="key-date"><span class="key-mobile-label" aria-hidden="true">Created</span><span data-f="created"></span></td>
+      <td class="key-date"><span class="key-mobile-label" aria-hidden="true">Expires</span><span data-f="expires"></span></td>
+      <td class="key-date"><span class="key-mobile-label" aria-hidden="true">Last used</span><span><span data-f="lastUsed"></span><span class="key-date-secondary" data-f="lastUsedDate" hidden></span></span></td>
       <td><div class="key-actions"><span class="key-state" data-f="stateLabel"></span><button type="button" class="danger"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg><span>Revoke</span></button></div></td>
     </tr>
   </template>

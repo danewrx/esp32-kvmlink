@@ -354,3 +354,23 @@ input:not([type=checkbox]):not([type=radio]), select {
   #log-filters .log-controls { flex-basis: 100%; justify-content: flex-end; padding-top: .15rem; }
   #catalog-refresh { padding-inline: .7rem; }
 }
+
+.key-mobile-label { display: none; }
+@media (max-width: 40rem) {
+  .keys-table-wrap { max-height: 65vh; max-height: 65dvh; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; border: 0; border-radius: .85rem; }
+  .keys-table { display: block; }
+  .keys-table thead { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .keys-table tbody { display: grid; gap: 1rem; }
+  .keys-table .key-table-row { display: grid; gap: .65rem; padding: 1rem; border: 1px solid var(--line); border-radius: .85rem; background: var(--bg); }
+  .keys-table .key-table-row td { display: grid; grid-template-columns: 5.25rem minmax(0, 1fr); align-items: baseline; gap: .7rem; padding: 0; border: 0; text-align: left; font-size: var(--text-small); overflow-wrap: anywhere; }
+  .keys-table .key-table-row .key-identity, .keys-table .key-table-row td:last-child { display: block; }
+  .keys-table .key-identity { margin-bottom: .2rem; }
+  .keys-table .key-identity strong { font-size: var(--text-body); }
+  .key-mobile-label { display: block; color: var(--text); opacity: .55; font-size: var(--text-caption); }
+  .keys-table .key-access-text { display: block; overflow: visible; }
+  .keys-table .key-actions { flex-direction: row; align-items: center; justify-content: space-between; gap: .75rem; margin-top: .3rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+  .keys-table .key-state { white-space: normal; }
+  .keys-table button.danger { min-height: 2.75rem; padding: .5rem .75rem; white-space: nowrap; font-size: var(--text-small); }
+  .keys-table button.danger .icon { display: block; width: 1rem; height: 1rem; }
+  .keys-tools .keys-search-field { flex-basis: 100%; }
+}
