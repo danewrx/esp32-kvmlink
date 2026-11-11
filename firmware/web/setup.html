@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>KVM setup</title>
   <script src="/assets/js/shared/theme.js"></script>
   <link rel="stylesheet" href="/assets/css/shared/base.css">
@@ -14,62 +14,148 @@
 </head>
 <body class="setup">
   <main id="setup">
-    <h1>KVM setup</h1>
-    <noscript><p class="err">This page needs JavaScript.</p></noscript>
-    <p id="setup-error" class="err" role="alert" hidden></p>
-    <p id="setup-loading" class="muted">Loading...</p>
-
-    <form id="setup-form" hidden>
-      <p data-only="claim">This KVM has no admin account yet. Create one to finish setting it up.</p>
-
-      <div data-only="full">
-        <h2>Wi-Fi network</h2>
-        <p class="muted">Choose the network this KVM should join. Only 2.4 GHz networks work.</p>
-        <label for="ssid">Network</label>
-        <select id="ssid" name="ssid"></select>
-        <p id="no-networks" class="muted" hidden>No networks found. Scan again, or type the network name below.</p>
-        <label for="manual">Or type a network name</label>
-        <input id="manual" name="ssid_manual" autocomplete="off" autocapitalize="none">
-        <label for="password">Wi-Fi password</label>
-        <input id="password" name="password" type="password" autocomplete="off">
+    <header class="setup-brand"><span>KVM</span><span class="setup-brand-label">Setup</span></header>
+    <div class="setup-shell">
+      <aside class="setup-sidebar" aria-label="Setup progress">
+        <ol id="setup-steps" class="setup-steps" hidden>
+          <li data-progress-step="wifi" data-only="full"><span class="setup-step-number">1</span><span><strong>Network</strong></span></li>
+          <li data-progress-step="account"><span class="setup-step-number">2</span><span><strong>Account</strong></span></li>
+          <li data-progress-step="review"><span class="setup-step-number">3</span><span><strong>Review</strong></span></li>
+        </ol>
+        <p id="setup-progress-text" class="setup-progress-text muted" role="status"></p>
+      </aside>
+      <div class="setup-content" id="setup-content">
+        <noscript><p class="err">This page needs JavaScript.</p></noscript>
+        <p id="setup-error" class="setup-error err" role="alert" tabindex="-1" hidden></p>
+        <section id="setup-loading" class="setup-page setup-outcome">
+          <span class="setup-hero-icon setup-spinner" aria-hidden="true"></span>
+          <h1 tabindex="-1">Preparing setup</h1>
+          <p class="setup-description muted">Checking your device and preparing setup…</p>
+        </section>
+        <form id="setup-form" hidden>
+          <section class="setup-page" data-setup-step="wifi" hidden>
+            <div class="setup-intro">
+            <span class="setup-step-art" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0"/><circle cx="12" cy="20" r=".6"/></svg></span>
+            <h1 tabindex="-1">Connect to Wi-Fi</h1>
+            <p class="setup-description muted" id="wifi-help"></p>
+            </div>
+            <fieldset class="setup-fields" id="setup-wifi-fields">
+              <legend class="sr-only">Wi-Fi details</legend>
+              <div class="setup-field-heading"><span id="network-label">Available networks</span><button id="rescan" type="button" class="setup-rescan"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg>Scan again</button></div>
+              <select id="ssid" name="ssid" hidden></select>
+              <div id="setup-networks" class="setup-networks" role="group" aria-labelledby="network-label" aria-describedby="setup-scan-status no-networks" hidden></div>
+              <p id="setup-scan-status" class="setup-field-help muted" role="status" hidden>Searching for nearby networks…</p>
+              <p id="no-networks" class="setup-field-help muted" hidden>No networks found. Scan again, or enter a network name below.</p>
+              <button type="button" id="manual-network" class="setup-manual-button">Join another network<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+            </fieldset>
+            <p class="setup-footnote muted">Scanning can briefly disconnect you from the setup network.</p>
+            <div class="setup-actions"><button type="submit" class="setup-next" id="wifi-next" disabled>Next<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button></div>
+          </section>
+          <section class="setup-page" data-setup-step="account" hidden>
+            <div class="setup-intro">
+            <span class="setup-step-art" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19a7 7 0 0 1 14 0"/></svg></span>
+            <h1 tabindex="-1">Create your account</h1>
+            <p class="setup-description muted">Choose how you’ll sign in to your KVM dashboard. This will be your administrator account.</p>
+            <p class="setup-claim-note muted" data-only="claim" hidden>Your Wi-Fi is already configured, so you can go straight to creating your account.</p>
+            </div>
+            <fieldset class="setup-fields">
+              <legend class="sr-only">Account details</legend>
+              <div class="setup-input-group">
+                <div class="setup-input-row">
+                  <label for="username">Username</label>
+                  <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false">
+                </div>
+                <div class="setup-input-row">
+                  <label for="account_password">Password</label>
+                  <div class="setup-password"><input id="account_password" name="account_password" type="password" data-secret autocomplete="new-password"><button type="button" data-password="account_password" aria-controls="account_password" aria-label="Show password" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="password-eye-slash" d="m3 3 18 18"/></svg></button></div>
+                </div>
+                <div class="setup-input-row">
+                  <label for="account_confirm">Confirm password</label>
+                  <div class="setup-password"><input id="account_confirm" name="account_confirm" type="password" data-secret autocomplete="new-password"><button type="button" data-password="account_confirm" aria-controls="account_confirm" aria-label="Show password" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="password-eye-slash" d="m3 3 18 18"/></svg></button></div>
+                </div>
+              </div>
+            </fieldset>
+            <div class="setup-actions"><button type="button" data-go-step="wifi" data-only="full"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>Back</button><button type="submit" class="setup-next">Next<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button></div>
+          </section>
+          <section class="setup-page" data-setup-step="review" hidden>
+            <div class="setup-intro">
+            <span class="setup-step-art" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="m8 12 3 3 5-6M10 19h4"/></svg></span>
+            <h1 tabindex="-1">Finish setup</h1>
+            <p class="setup-description muted"><span data-only="full">Your Wi-Fi is connected. We’ll create your account and save your setup.</span><span data-only="claim" hidden>We’ll create your account so you can start using your KVM.</span></p>
+            </div>
+            <dl class="setup-review">
+              <div data-only="full"><dt>Wi-Fi network</dt><dd id="review-network"></dd><button type="button" data-go-step="wifi" aria-label="Edit Wi-Fi details">Edit</button></div>
+              <div><dt>Username</dt><dd id="review-username"></dd><button type="button" data-go-step="account" aria-label="Edit account details">Edit</button></div>
+            </dl>
+            <div class="setup-actions"><button type="button" data-go-step="account"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>Back</button><button id="setup-submit" type="submit" class="setup-next">Finish setup<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button></div>
+          </section>
+        </form>
+        <dialog id="network-dialog" aria-labelledby="network-dialog-title">
+          <form id="network-form">
+            <div class="card-heading">
+              <div class="network-dialog-heading">
+                <span class="network-dialog-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0M12 20h.01"/></svg></span>
+                <div><h2 id="network-dialog-title">Connect to Wi-Fi</h2><p id="network-dialog-name" class="muted"></p></div>
+              </div>
+              <button type="button" id="network-dialog-close" aria-label="Close network dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+            </div>
+            <p id="network-dialog-error" class="setup-error err" role="alert" hidden></p>
+            <div id="network-name-field" class="network-dialog-field">
+              <label for="manual">Network name</label><input id="manual" autocomplete="off" autocapitalize="none" spellcheck="false">
+            </div>
+            <div class="network-dialog-field">
+              <label for="password">Wi-Fi password</label>
+              <div class="setup-password"><input id="password" type="password" data-secret autocomplete="off" aria-describedby="wifi-password-help"><button type="button" data-password="password" aria-controls="password" aria-label="Show password" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="password-eye-slash" d="m3 3 18 18"/></svg></button></div>
+            </div>
+            <p id="wifi-password-help" class="setup-field-help muted"></p>
+            <div class="network-dialog-actions"><button type="submit">Connect</button></div>
+          </form>
+        </dialog>
+        <section id="setup-connecting" class="setup-page setup-outcome" hidden>
+          <span class="setup-hero-icon setup-spinner" aria-hidden="true"></span>
+          <h1 tabindex="-1">Connecting your KVM</h1>
+          <p class="setup-description">Connecting to <strong data-f="ssid"></strong> and finishing your account setup…</p>
+          <p class="setup-footnote muted">If this page stops updating, reconnect to the setup network and reload.</p>
+        </section>
+        <section id="setup-joined" class="setup-page setup-outcome" hidden>
+          <span class="setup-hero-icon setup-success" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
+          <h1 tabindex="-1">You’re all set</h1>
+          <p class="setup-description">Your KVM is connected to <strong data-f="ssid"></strong>. Sign in as <strong data-f="user"></strong> to get started.</p>
+          <div class="setup-address"><span>Dashboard address</span><code data-f="url"></code></div>
+          <p class="setup-field-help muted">Join your own Wi-Fi again, then open your dashboard.</p>
+          <p class="setup-footnote muted">The setup network closes shortly. Your device should then return to your own Wi-Fi.</p>
+          <a class="setup-link-button" data-dashboard-link hidden>Open dashboard<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+        </section>
+        <section id="setup-claimed" class="setup-page setup-outcome" hidden>
+          <span class="setup-hero-icon setup-success" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
+          <h1 tabindex="-1">Your account is ready</h1>
+          <p class="setup-description">Sign in as <strong data-f="user"></strong> to start using your KVM.</p>
+          <div id="claimed-address" class="setup-address"><span>Dashboard address</span><code data-f="url"></code></div>
+          <p id="claimed-no-address" class="setup-field-help muted">Open your KVM’s address and sign in.</p>
+          <p class="setup-footnote muted">The setup network closes shortly.</p>
+          <a class="setup-link-button" data-dashboard-link hidden>Open dashboard<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+        </section>
+        <section id="setup-failed" class="setup-page setup-outcome" hidden>
+          <span class="setup-hero-icon setup-failure" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span>
+          <h1 tabindex="-1">Connection unsuccessful</h1>
+          <p class="setup-description">Could not join <strong data-f="ssid"></strong>: <span data-f="reason"></span></p>
+          <p class="setup-field-help muted">Review your details, then try connecting again.</p>
+          <div class="setup-actions"><button id="retry" type="button" class="accent-action">Back to setup</button></div>
+        </section>
+        <section id="setup-closed" class="setup-page setup-outcome" hidden>
+          <span class="setup-hero-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg></span>
+          <h1 tabindex="-1">Setup isn’t available</h1>
+          <a class="setup-link-button" href="/">Go to dashboard<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+        </section>
       </div>
-
-      <h2>Admin account</h2>
-      <p class="muted">You will sign in to the KVM with this.</p>
-      <label for="username">Username</label>
-      <input id="username" name="username" autocomplete="username" autocapitalize="none">
-      <label for="account_password">Password</label>
-      <input id="account_password" name="account_password" type="password" autocomplete="new-password">
-      <label for="account_confirm">Confirm password</label>
-      <input id="account_confirm" name="account_confirm" type="password" autocomplete="new-password">
-      <button id="setup-submit" type="submit"><span data-only="full">Connect and create account</span><span data-only="claim">Create account</span></button>
-      <p data-only="full"><a id="rescan" href="#">Scan again</a> <span class="muted">(this can disconnect you for a few seconds)</span></p>
-    </form>
-
-    <section id="setup-connecting" hidden>
-      <p>Connecting to <strong data-f="ssid"></strong>...</p>
-      <p class="muted">If this page stops updating, reconnect to this setup network and reload.</p>
-    </section>
-
-    <section id="setup-joined" hidden>
-      <p class="ok">Connected to <strong data-f="ssid"></strong>.</p>
-      <p>Join your own Wi-Fi again, then open:</p>
-      <p><strong data-f="url"></strong></p>
-      <p>Your admin account is <strong data-f="user"></strong>.</p>
-      <p class="muted">This setup network closes in a few seconds, and your phone should return to your own Wi-Fi.</p>
-    </section>
-
-    <section id="setup-claimed" hidden>
-      <p class="ok">Your admin account <strong data-f="user"></strong> is ready.</p>
-      <p id="claimed-address">Open <strong data-f="url"></strong> and sign in.</p>
-      <p id="claimed-no-address">Open your KVM's address and sign in.</p>
-      <p class="muted">This setup network closes in a few seconds.</p>
-    </section>
-
-    <section id="setup-failed" hidden>
-      <p class="err">Could not join <strong data-f="ssid"></strong>: <span data-f="reason"></span></p>
-      <p><a id="retry" href="#">Try again</a></p>
-    </section>
+    </div>
   </main>
+  <template id="tpl-setup-network">
+    <button type="button" class="setup-network-row">
+      <svg class="icon setup-network-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0M12 20h.01"/></svg>
+      <span class="setup-network-info"><strong class="setup-network-name"></strong><span class="setup-network-meta"></span></span>
+      <span class="setup-network-state" aria-hidden="true"></span>
+    </button>
+  </template>
 </body>
 </html>

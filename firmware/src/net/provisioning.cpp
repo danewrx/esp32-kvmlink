@@ -11,6 +11,7 @@
 #include "core/json_util.h"
 #include "auth/user_store.h"
 #include "net/wifi_manager.h"
+#include "net/setup_validation.h"
 
 static_assert(!SETUP_AP_PASSWORD_ENABLED || sizeof(SETUP_AP_PASSWORD) - 1 >= 8,
               "SETUP_AP_PASSWORD must be at least 8 characters (WPA2)");
@@ -25,7 +26,8 @@ static const uint32_t SUCCESS_GRACE_MS = 5000;
 static const uint32_t SUCCESS_MAX_WAIT_MS = 30000;
 static const size_t MAX_NETWORKS = 20;
 
-enum class State { Idle, Connecting, Connected, Failed };
+enum class State { Idle, Connecting, WifiReady, Connected, Failed };
+static bool networkOnlyAttempt = false;
 
 static WebServer *portal = nullptr;
 static DNSServer dns;
@@ -99,8 +101,15 @@ static void sendJson(int status, const String &body) {
   portal->send(status, "application/json; charset=utf-8", body);
 }
 
-static void sendError(int status, const char *message) {
-  sendJson(status, jsonError(message));
+static void sendError(int status, const char *message, const char *step = nullptr) {
+  String body = jsonError(message);
+  if (step) {
+    body.remove(body.length() - 1);
+    body += ",\"step\":\"";
+    appendJsonEscaped(body, step);
+    body += "\"}";
+  }
+  sendJson(status, body);
 }
 
 static bool requireActive() {
@@ -147,12 +156,9 @@ static void appendNetworksJson(String &out) {
   }
 }
 
-static const char *accountError(const String &username, const String &password, const String &confirm) {
-  if (!userNameValid(username)) return "The username must be 1 to 32 letters, numbers, dots, dashes or underscores.";
-  if (!passwordValid(password)) return "The account password must be 8 to 128 characters.";
-  if (password != confirm) return "The two account passwords do not match.";
-  if (password.equalsIgnoreCase(username)) return "The account password must not be the same as the username.";
-  return nullptr;
+static String requestedSsid() {
+  String manual = portal->arg("ssid_manual");
+  return manual.length() ? manual : portal->arg("ssid");
 }
 
 static String addressText() {
@@ -164,6 +170,7 @@ static String addressText() {
 static const char *stateName() {
   switch (state) {
     case State::Connecting: return "connecting";
+    case State::WifiReady:  return "wifi_connected";
     case State::Connected:  return "connected";
     case State::Failed:     return "failed";
     default:                return "idle";
@@ -190,6 +197,8 @@ static void handleState() {
   String body = String("{\"mode\":\"") + (accountOnly ? "claim" : "full") + "\",\"state\":\"" + stateName() + "\"";
   body += ",\"scanning\":";
   body += !accountOnly && WiFi.scanComplete() == WIFI_SCAN_RUNNING ? "true" : "false";
+  body += ",\"wifiConnected\":";
+  body += (state == State::WifiReady || state == State::Connected) && WiFi.status() == WL_CONNECTED ? "true" : "false";
   body += ",\"networks\":[";
   if (!accountOnly) appendNetworksJson(body);
   body += "],\"ssid\":\"";
@@ -202,7 +211,8 @@ static void handleState() {
   if (connectedIp.length()) appendJsonEscaped(body, ("http://" + addressText() + "/").c_str());
   body += "\",\"reason\":\"";
   appendJsonEscaped(body, failReason.c_str());
-  body += "\"}";
+  body += "\",\"wifiHelp\":\"Choose the Wi-Fi network your KVM should join. Only 2.4 GHz networks are supported.\"";
+  body += ",\"wifiPasswordHelp\":\"Leave the password empty if this network does not require one.\"}";
   sendJson(200, body);
 
   if (state == State::Connected && (int32_t)(closeAt - (millis() + SUCCESS_GRACE_MS)) > 0) {
@@ -212,8 +222,95 @@ static void handleState() {
 
 static void handleScan() {
   if (!requireActive()) return;
+  if (state == State::Connecting || state == State::Connected) {
+    sendError(409, "Setup is already in progress.");
+    return;
+  }
   if (!accountOnly) startScan();
   sendJson(202, "{}");
+}
+
+static void handleConnect() {
+  if (!requireActive()) return;
+  if (accountOnly || state == State::Connecting || state == State::Connected) {
+    sendError(409, "A network connection cannot be started right now.", "wifi");
+    return;
+  }
+  String ssid = requestedSsid();
+  String password = portal->arg("password");
+  const char *error = setupWifiError(ssid, password);
+  if (error) {
+    sendError(400, error, "wifi");
+    return;
+  }
+  pendingSsid = ssid;
+  pendingPassword = password;
+  pendingAccountPassword = "";
+  networkOnlyAttempt = true;
+  connectedIp = "";
+  failReason = "";
+  attemptGotIp = false;
+  attemptFailReason = 0;
+  state = State::Connecting;
+  connectDeadline = millis() + CONNECT_TIMEOUT_MS;
+  sendJson(202, "{}");
+  WiFi.disconnect();
+  WiFi.begin(pendingSsid.c_str(), pendingPassword.c_str());
+}
+
+static bool finishSetup() {
+  userStoreReset();
+  apiKeyStoreReset();
+  bool accountSaved = userCreate(pendingUser, pendingAccountPassword, Role::Admin);
+  pendingAccountPassword = "";
+  if (!accountSaved) failReason = "the admin account could not be saved.";
+  else if (!configSetWifi(pendingSsid, pendingPassword)) {
+    userStoreReset();
+    failReason = "the settings could not be saved.";
+  }
+  if (failReason.length()) {
+    state = State::Failed;
+    WiFi.disconnect();
+    return false;
+  }
+  pendingPassword = "";
+  state = State::Connected;
+  closeAt = millis() + SUCCESS_MAX_WAIT_MS;
+  return true;
+}
+
+static void handleValidate() {
+  if (!requireActive()) return;
+  if (state == State::Connecting || state == State::Connected) {
+    sendError(409, "Setup is already in progress.");
+    return;
+  }
+  String step = portal->arg("step");
+  String value;
+  const char *error = nullptr;
+  const char *field = nullptr;
+  if (step == "wifi" && !accountOnly) {
+    value = requestedSsid();
+    error = setupWifiError(value, portal->arg("password"));
+    field = "ssid";
+  } else if (step == "account") {
+    value = portal->arg("username");
+    value.trim();
+    error = setupAccountError(value, portal->arg("account_password"), portal->arg("account_confirm"));
+    value.toLowerCase();
+    field = "username";
+  } else {
+    sendError(400, "Unknown setup step.");
+    return;
+  }
+  if (error) {
+    sendError(400, error, step.c_str());
+    return;
+  }
+  String body = "{\"ok\":true,\"" + String(field) + "\":\"";
+  appendJsonEscaped(body, value.c_str());
+  body += "\"}";
+  sendJson(200, body);
 }
 
 static void handleClaim() {
@@ -223,16 +320,16 @@ static void handleClaim() {
   String accountConfirm = portal->arg("account_confirm");
   Serial.printf("Setup: account form submitted for \"%s\"\n", username.c_str());
 
-  const char *error = accountError(username, accountPassword, accountConfirm);
+  const char *error = setupAccountError(username, accountPassword, accountConfirm);
   if (error) {
-    sendError(400, error);
+    sendError(400, error, "account");
     return;
   }
 
   userStoreReset();
   apiKeyStoreReset();
   if (!userCreate(username, accountPassword, Role::Admin)) {
-    sendError(500, "The admin account could not be saved.");
+    sendError(500, "The admin account could not be saved.", "account");
     return;
   }
 
@@ -255,10 +352,13 @@ static void handleSave() {
     handleClaim();
     return;
   }
+  if (networkOnlyAttempt && state != State::WifiReady) {
+    sendError(409, "Connect to your Wi-Fi network before continuing.", "wifi");
+    return;
+  }
 
-  String ssid = portal->arg("ssid_manual");
-  bool typed = ssid.length() > 0;
-  if (!typed) ssid = portal->arg("ssid");
+  String ssid = requestedSsid();
+  bool typed = portal->arg("ssid_manual").length() > 0;
   String password = portal->arg("password");
   String username = portal->arg("username");
   username.trim();
@@ -272,14 +372,30 @@ static void handleSave() {
                   (int)WiFi.channel(i), (int)WiFi.RSSI(i), (int)WiFi.encryptionType(i));
   }
 
-  const char *error = nullptr;
-  if (!ssid.length() || ssid.length() > 32) error = "Choose a network, or type its name (up to 32 characters).";
-  else if (password.length() > 63) error = "The password is too long (up to 63 characters).";
-  else if (password.length() && password.length() < 8) error = "A Wi-Fi password is at least 8 characters.";
-  else error = accountError(username, accountPassword, accountConfirm);
-
+  const char *error = setupWifiError(ssid, password);
   if (error) {
-    sendError(400, error);
+    sendError(400, error, "wifi");
+    return;
+  }
+  error = setupAccountError(username, accountPassword, accountConfirm);
+  if (error) {
+    sendError(400, error, "account");
+    return;
+  }
+
+  if (state == State::WifiReady) {
+    if (WiFi.status() != WL_CONNECTED || ssid != pendingSsid || WiFi.SSID() != pendingSsid) {
+      sendError(409, "Connect to your Wi-Fi network before continuing.", "wifi");
+      return;
+    }
+    pendingUser = username;
+    pendingUser.toLowerCase();
+    pendingAccountPassword = accountPassword;
+    if (!finishSetup()) {
+      sendError(500, failReason.c_str(), "account");
+      return;
+    }
+    sendJson(202, "{}");
     return;
   }
 
@@ -288,6 +404,7 @@ static void handleSave() {
   pendingUser = username;
   pendingUser.toLowerCase();
   pendingAccountPassword = accountPassword;
+  networkOnlyAttempt = false;
   failReason = "";
   attemptGotIp = false;
   attemptFailReason = 0;
@@ -327,6 +444,8 @@ void provisioningRegister(WebServer &server) {
   server.on("/setup", HTTP_GET, handlePage);
   server.on("/setup/api/state", HTTP_GET, handleState);
   server.on("/setup/api/scan", HTTP_POST, handleScan);
+  server.on("/setup/api/validate", HTTP_POST, handleValidate);
+  server.on("/setup/api/connect", HTTP_POST, handleConnect);
   server.on("/setup/api/save", HTTP_POST, handleSave);
   server.on("/setup/api/retry", HTTP_POST, handleRetry);
 
@@ -372,7 +491,7 @@ void provisioningLoop() {
 
   dns.processNextRequest();
 
-  bool idle = state == State::Idle || state == State::Failed;
+  bool idle = state == State::Idle || state == State::Failed || state == State::WifiReady;
   if (idle && WiFi.softAPgetStationNum() == 0 && (uint32_t)(millis() - openedAt) >= SETUP_WINDOW_MS) {
     Serial.println("Setup window ended; restart the board to open it again");
     closeSetupNetwork();
@@ -382,26 +501,8 @@ void provisioningLoop() {
   if (state == State::Connecting) {
     if (attemptGotIp) {
       connectedIp = WiFi.localIP().toString();
-      userStoreReset();
-      apiKeyStoreReset();
-      bool accountSaved = userCreate(pendingUser, pendingAccountPassword, Role::Admin);
-      pendingAccountPassword = "";
-      if (!accountSaved) {
-        failReason = "the admin account could not be saved.";
-      } else if (!configSetWifi(pendingSsid, pendingPassword)) {
-        userStoreReset();
-        failReason = "the settings could not be saved.";
-      }
-
-      if (failReason.length()) {
-        state = State::Failed;
-        WiFi.disconnect();
-      } else {
-        state = State::Connected;
-        closeAt = millis() + SUCCESS_MAX_WAIT_MS;
-        Serial.printf("Setup: joined \"%s\" at %s, admin account \"%s\" created\n", pendingSsid.c_str(),
-                      connectedIp.c_str(), pendingUser.c_str());
-      }
+      if (networkOnlyAttempt) state = State::WifiReady;
+      else finishSetup();
     } else if (attemptFailReason || (int32_t)(millis() - connectDeadline) >= 0) {
       failReason = attemptFailReason ? failureText(attemptFailReason) : "no response in time.";
       Serial.printf("Setup: failed to join \"%s\" (%s reason %u)\n", pendingSsid.c_str(), failReason.c_str(),
@@ -410,6 +511,12 @@ void provisioningLoop() {
       state = State::Failed;
       WiFi.disconnect();
     }
+  }
+
+  if (state == State::WifiReady && WiFi.status() != WL_CONNECTED) {
+    failReason = "the Wi-Fi connection was lost. Select the network to reconnect.";
+    pendingPassword = "";
+    state = State::Failed;
   }
 
   if (state == State::Connected && (int32_t)(millis() - closeAt) >= 0) closeSetupNetwork();

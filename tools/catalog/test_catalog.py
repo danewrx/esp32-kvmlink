@@ -536,5 +536,160 @@ class MockKeyProfileTests(unittest.TestCase):
         self.assertEqual(200, self.key_request(created["key"], "POST", "/action/pc1")[0])
 
 
+class MockSetupInstallerTests(unittest.TestCase):
+    def setUp(self):
+        self.board = dev_server.MockBoard("admin", "password123")
+        self.valid = {"ssid": "HomeNet", "password": "wifi-password", "username": "NewAdmin",
+                      "account_password": "new-password123", "account_confirm": "new-password123"}
+
+    def request(self, name, **form):
+        method = "GET" if name == "state" else "POST"
+        return self.board.handle(method, "/setup/api/" + name, {}, {}, urlencode(form).encode())
+
+    def test_wifi_step_validates_without_saving_credentials_or_accounts(self):
+        before = copy.deepcopy((self.board.setup, self.board.keys, self.board.user, self.board.password))
+        status, data = self.request("validate", step="wifi", ssid="HomeNet", password="wifi-password")
+        self.assertEqual(200, status)
+        self.assertEqual({"ok": True, "ssid": "HomeNet"}, data)
+        self.assertEqual(before, (self.board.setup, self.board.keys, self.board.user, self.board.password))
+        self.assertIsNone(self.board.setup_pending_account)
+
+    def test_account_step_validates_without_wifi_and_normalizes_username(self):
+        status, data = self.request("validate", step="account", username="  NewAdmin  ",
+                                    account_password="new-password123", account_confirm="new-password123")
+        self.assertEqual(200, status)
+        self.assertEqual({"ok": True, "username": "newadmin"}, data)
+        self.assertEqual("admin", self.board.user)
+        self.assertIsNone(self.board.setup_pending_account)
+
+    def test_step_errors_identify_the_correct_screen(self):
+        for step, form in (("wifi", {"ssid": "HomeNet", "password": "short"}),
+                           ("wifi", {"ssid": "é" * 17}),
+                           ("account", {"username": "bad user"}),
+                           ("account", {"username": "admin", "account_password": "password123", "account_confirm": "different"})):
+            with self.subTest(step=step, form=form):
+                status, data = self.request("validate", step=step, **form)
+                self.assertEqual(400, status)
+                self.assertEqual(step, data["step"])
+                self.assertTrue(data["message"])
+                self.assertEqual("idle", self.board.setup["phase"])
+
+    def test_open_and_manual_networks_are_supported(self):
+        self.assertEqual(200, self.request("validate", step="wifi", ssid="Open network")[0])
+        status, data = self.request("validate", step="wifi", ssid="Discovered", ssid_manual=" Hidden name ", password="wifi-password")
+        self.assertEqual(200, status)
+        self.assertEqual(" Hidden name ", data["ssid"])
+
+    def test_final_save_revalidates_both_steps(self):
+        status, data = self.request("save", **dict(self.valid, password="short"))
+        self.assertEqual(400, status)
+        self.assertEqual("wifi", data["step"])
+        status, data = self.request("save", **dict(self.valid, account_confirm="different"))
+        self.assertEqual(400, status)
+        self.assertEqual("account", data["step"])
+        self.assertEqual("idle", self.board.setup["phase"])
+
+    def test_full_setup_creates_account_only_after_connection(self):
+        self.assertEqual(202, self.request("save", **self.valid)[0])
+        self.assertEqual("admin", self.board.user)
+        for _ in range(3):
+            status, state = self.request("state")
+            self.assertEqual(200, status)
+        self.assertEqual("connected", state["state"])
+        self.assertEqual("newadmin", state["user"])
+        self.assertNotIn("password", state)
+        status, result = self.board.handle("POST", "/api/login", {}, {},
+                                           urlencode({"username": "newadmin", "password": "new-password123"}).encode())
+        self.assertEqual(200, status)
+        self.assertTrue(result["token"])
+        self.assertIsNone(self.board.setup_pending_account)
+
+    def test_claim_mode_skips_wifi_and_creates_account(self):
+        self.board.scenario["setup"] = "claim"
+        account = {key: value for key, value in self.valid.items() if key not in ("ssid", "password")}
+        self.assertEqual(200, self.request("validate", step="account", **account)[0])
+        self.assertEqual(400, self.request("validate", step="wifi", ssid="HomeNet")[0])
+        self.assertEqual(202, self.request("save", **account)[0])
+        status, state = self.request("state")
+        self.assertEqual(200, status)
+        self.assertEqual("claim", state["mode"])
+        self.assertEqual("connected", state["state"])
+        self.assertEqual("newadmin", self.board.user)
+
+    def test_failed_connection_keeps_existing_account_and_allows_retry(self):
+        self.board.scenario["setup_outcome"] = "failed"
+        self.assertEqual(202, self.request("save", **self.valid)[0])
+        for _ in range(3):
+            state = self.request("state")[1]
+        self.assertEqual("failed", state["state"])
+        self.assertEqual("admin", self.board.user)
+        self.assertIsNone(self.board.setup_pending_account)
+        self.assertEqual(204, self.request("retry")[0])
+        self.assertEqual("idle", self.request("state")[1]["state"])
+        self.assertEqual(200, self.request("validate", step="wifi", ssid="HomeNet", password="password123")[0])
+
+    def test_validation_rejects_closed_in_progress_and_unknown_steps(self):
+        self.assertEqual(400, self.request("validate", step="unknown")[0])
+        self.assertEqual(202, self.request("save", **self.valid)[0])
+        self.assertEqual(409, self.request("validate", step="wifi", **self.valid)[0])
+        self.board.scenario["setup"] = "closed"
+        self.assertEqual(404, self.request("validate", step="account", **self.valid)[0])
+
+    def test_network_can_connect_before_an_account_is_created(self):
+        before = copy.deepcopy((self.board.user, self.board.password, self.board.keys))
+        self.assertEqual(202, self.request("connect", ssid="HomeNet", password="wifi-password")[0])
+        self.assertEqual("connecting", self.request("state")[1]["state"])
+        self.assertFalse(self.request("state")[1]["wifiConnected"])
+        state = self.request("state")[1]
+        self.assertEqual("wifi_connected", state["state"])
+        self.assertTrue(state["wifiConnected"])
+        self.assertEqual("HomeNet", state["ssid"])
+        self.assertEqual(before, (self.board.user, self.board.password, self.board.keys))
+        self.assertNotIn("password", state)
+
+    def test_connected_network_is_kept_until_account_setup_is_finished(self):
+        self.assertEqual(202, self.request("connect", ssid="HomeNet", password="wifi-password")[0])
+        for _ in range(3):
+            self.request("state")
+        self.assertEqual(200, self.request("validate", step="account", **self.valid)[0])
+        self.assertEqual("wifi_connected", self.request("state")[1]["state"])
+        account = {key: value for key, value in self.valid.items() if key != "password"}
+        self.assertEqual(202, self.request("save", **account)[0])
+        state = self.request("state")[1]
+        self.assertEqual("connected", state["state"])
+        self.assertEqual("newadmin", self.board.user)
+        self.assertIsNone(self.board.setup_wifi_credentials)
+
+    def test_failed_network_attempt_can_be_retried_without_creating_account(self):
+        self.board.scenario["setup_outcome"] = "failed"
+        self.assertEqual(202, self.request("connect", ssid="HomeNet", password="wrong-password")[0])
+        for _ in range(3):
+            state = self.request("state")[1]
+        self.assertEqual("failed", state["state"])
+        self.assertFalse(state["wifiConnected"])
+        self.assertEqual("admin", self.board.user)
+        self.assertEqual(409, self.request("save", **self.valid)[0])
+        self.board.scenario["setup_outcome"] = "joined"
+        self.assertEqual(202, self.request("connect", ssid="Open network")[0])
+        for _ in range(3):
+            state = self.request("state")[1]
+        self.assertTrue(state["wifiConnected"])
+        self.assertEqual("Open network", state["ssid"])
+
+    def test_network_connection_guards_and_final_network_identity(self):
+        self.assertEqual(400, self.request("connect", ssid="HomeNet", password="short")[0])
+        self.assertEqual(202, self.request("connect", ssid="HomeNet", password="wifi-password")[0])
+        self.assertEqual(409, self.request("connect", ssid="Other network")[0])
+        self.assertEqual(409, self.request("scan")[0])
+        for _ in range(3):
+            self.request("state")
+        self.assertEqual(409, self.request("save", **dict(self.valid, ssid="Other network"))[0])
+        self.assertEqual("admin", self.board.user)
+        self.board.scenario["setup"] = "claim"
+        self.assertEqual(409, self.request("connect", ssid="Other network")[0])
+        self.board.scenario["setup"] = "closed"
+        self.assertEqual(404, self.request("connect", ssid="Other network")[0])
+
+
 if __name__ == "__main__":
     unittest.main()

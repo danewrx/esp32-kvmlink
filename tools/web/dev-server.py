@@ -217,6 +217,28 @@ SCENARIO_CHOICES = {
 }
 
 
+def setup_wifi_error(ssid, password):
+    if not 1 <= len(ssid.encode()) <= 32:
+        return "Choose a network, or type its name (up to 32 characters)."
+    if len(password.encode()) > 63:
+        return "The password is too long (up to 63 characters)."
+    if 0 < len(password.encode()) < 8:
+        return "A Wi-Fi password is at least 8 characters."
+    return None
+
+
+def setup_account_error(username, password, confirm):
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,32}", username):
+        return "The username must be 1 to 32 letters, numbers, dots, dashes or underscores."
+    if not 8 <= len(password.encode()) <= 128:
+        return "The account password must be 8 to 128 characters."
+    if password != confirm:
+        return "The two account passwords do not match."
+    if password.lower() == username.lower():
+        return "The account password must not be the same as the username."
+    return None
+
+
 class MockBoard:
     def __init__(self, user, password):
         self.profiles = load_profiles()
@@ -284,6 +306,9 @@ class MockBoard:
         self.log = []
         self.keys = []
         self.setup = {"phase": "idle", "polls": 0, "scan": 2, "ssid": "", "user": "", "reason": ""}
+        self.setup_pending_account = None
+        self.setup_network_only = False
+        self.setup_wifi_credentials = None
         self.seed_log()
         self.seed_keys()
 
@@ -794,16 +819,26 @@ class MockBoard:
                 s["polls"] -= 1
                 if s["polls"] <= 0:
                     failed = self.scenario["setup_outcome"] == "failed"
-                    s["phase"] = "failed" if failed else "connected"
+                    s["phase"] = "failed" if failed else "wifi_connected" if self.setup_network_only else "connected"
                     s["reason"] = "the password was not accepted." if failed else ""
+                    if not failed and not self.setup_network_only:
+                        self.finish_setup_account()
+                    if failed:
+                        self.setup_wifi_credentials = None
+                    self.setup_pending_account = None
             networks = [] if claim or scanning or self.scenario["setup_networks"] == "none" else SAMPLE_NETWORKS
             connected = s["phase"] == "connected"
             return 200, {"mode": "claim" if claim else "full", "state": s["phase"], "scanning": scanning,
                          "networks": networks, "ssid": s["ssid"], "user": s["user"],
+                         "wifiConnected": s["phase"] in ("wifi_connected", "connected"),
                          "username": s["user"] or "admin", "url": "http://192.168.10.99/" if connected else "",
-                         "reason": s["reason"]}
+                         "reason": s["reason"],
+                         "wifiHelp": "Choose the Wi-Fi network your KVM should join. Only 2.4 GHz networks are supported.",
+                         "wifiPasswordHelp": "Leave the password empty if this network does not require one."}
 
         if name == "scan" and method == "POST":
+            if s["phase"] in ("connecting", "connected"):
+                return 409, json_error("Setup is already in progress.")
             s["scan"] = 2
             return 202, {}
 
@@ -812,34 +847,66 @@ class MockBoard:
                 s["phase"] = "idle"
             return 204, None
 
-        if name == "save" and method == "POST":
+        if name == "connect" and method == "POST":
+            if claim or s["phase"] in ("connecting", "connected"):
+                return 409, dict(json_error("A network connection cannot be started right now."), step="wifi")
+            ssid = form.get("ssid_manual") or form.get("ssid", "")
+            password = form.get("password", "")
+            error = setup_wifi_error(ssid, password)
+            if error:
+                return 400, dict(json_error(error), step="wifi")
+            self.setup_network_only = True
+            self.setup_wifi_credentials = (ssid, password)
+            self.setup_pending_account = None
+            s.update(ssid=ssid, reason="", phase="connecting", polls=3)
+            return 202, {}
+
+        if name in ("validate", "save") and method == "POST":
             if s["phase"] in ("connecting", "connected"):
                 return 409, json_error("Setup is already in progress.")
             ssid = form.get("ssid_manual") or form.get("ssid", "")
             wifi_password, username = form.get("password", ""), form.get("username", "").strip()
             password, confirm = form.get("account_password", ""), form.get("account_confirm", "")
-            error = None
-            if not claim and not (1 <= len(ssid) <= 32):
-                error = "Choose a network, or type its name (up to 32 characters)."
-            elif not claim and len(wifi_password) > 63:
-                error = "The password is too long (up to 63 characters)."
-            elif not claim and 0 < len(wifi_password) < 8:
-                error = "A Wi-Fi password is at least 8 characters."
-            elif not re.fullmatch(r"[A-Za-z0-9._-]{1,32}", username):
-                error = "The username must be 1 to 32 letters, numbers, dots, dashes or underscores."
-            elif not 8 <= len(password) <= 128:
-                error = "The account password must be 8 to 128 characters."
-            elif password != confirm:
-                error = "The two account passwords do not match."
-            elif password.lower() == username.lower():
-                error = "The account password must not be the same as the username."
+            step = form.get("step")
+            if name == "validate":
+                if step == "wifi" and not claim:
+                    error = setup_wifi_error(ssid, wifi_password)
+                elif step == "account":
+                    error = setup_account_error(username, password, confirm)
+                else:
+                    return 400, json_error("Unknown setup step.")
+                if error:
+                    return 400, dict(json_error(error), step=step)
+                return 200, {"ok": True, "ssid": ssid} if step == "wifi" else {"ok": True, "username": username.lower()}
+            if self.setup_network_only and s["phase"] != "wifi_connected":
+                return 409, dict(json_error("Connect to your Wi-Fi network before continuing."), step="wifi")
+            error = None if claim else setup_wifi_error(ssid, wifi_password)
             if error:
-                return 400, json_error(error)
+                return 400, dict(json_error(error), step="wifi")
+            error = setup_account_error(username, password, confirm)
+            if error:
+                return 400, dict(json_error(error), step="account")
+            if s["phase"] == "wifi_connected" and (not self.setup_wifi_credentials or self.setup_wifi_credentials[0] != ssid):
+                return 409, dict(json_error("Connect to your Wi-Fi network before continuing."), step="wifi")
+            ready = s["phase"] == "wifi_connected"
             s.update(ssid=ssid, user=username.lower(), reason="", polls=3,
-                     phase="connected" if claim else "connecting")
+                     phase="connected" if claim or ready else "connecting")
+            self.setup_network_only = False
+            self.setup_pending_account = (username.lower(), password)
+            if claim or ready:
+                self.finish_setup_account()
+                self.setup_pending_account = None
+                self.setup_wifi_credentials = None
             return 202, {}
 
         return 404, json_error("not found")
+
+    def finish_setup_account(self):
+        if self.setup_pending_account:
+            self.user, self.password = self.setup_pending_account
+            self.sessions.clear()
+            self.keys.clear()
+            self.key_tokens.clear()
 
 
 DEV_PAGE = """<!doctype html>
