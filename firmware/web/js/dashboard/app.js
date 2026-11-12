@@ -209,6 +209,28 @@
     }
   };
 
+  document.getElementById('copy-project-link').addEventListener('click', async () => {
+    const url = 'https://github.com/danewrx/net-kvm-esp32';
+    const status = document.getElementById('project-share-status');
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      }
+    } catch (error) { }
+    if (!copied) {
+      const input = document.createElement('textarea');
+      input.value = url;
+      input.className = 'sr-only';
+      document.body.append(input);
+      input.select();
+      try { copied = document.execCommand('copy'); } catch (error) {
+      input.remove();
+    }
+    status.textContent = copied ? 'Project link copied.' : url;
+  });
+
   const aboutTabs = [...document.querySelectorAll('.about-tabs [role="tab"]')];
   const selectAboutTab = (selected) => {
     if (selected.id === 'about-tab-changelog') loadReleases();
