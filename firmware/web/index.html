@@ -278,12 +278,24 @@
             <div class="contributors-notice release-notice" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><p id="releases-status" class="muted"></p></div>
             <div class="about-links"><a href="https://github.com/danewrx/net-kvm-esp32/releases" target="_blank" rel="noopener noreferrer">View releases on GitHub<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a></div>
           </div>
-          <div class="about-panel" id="about-panel-support" role="tabpanel" aria-labelledby="about-tab-support" tabindex="0" hidden>
-            <p class="about-description muted">Help improve NET-KVM by reporting bugs, sharing ideas or contributing code and KVM profiles.</p>
-            <div class="about-links">
-              <a href="https://github.com/danewrx/net-kvm-esp32/issues" target="_blank" rel="noopener noreferrer"><span>Report an issue<span class="muted">Share a bug or suggest an improvement</span></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
-              <a href="https://github.com/danewrx/net-kvm-esp32/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer"><span>Contribute<span class="muted">Read the contribution guide</span></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
-            </div>
+          <div class="about-support" id="about-panel-support" role="tabpanel" aria-labelledby="about-tab-support" tabindex="0" hidden>
+            <ul class="support-list">
+              <li>
+              <a class="support-card support-github" href="https://github.com/danewrx/net-kvm-esp32" target="_blank" rel="noopener noreferrer">
+                <span class="support-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4 1-4-2-6-2m12 5v-4a3.5 3.5 0 0 0-1-2.7c3.3-.4 6.8-1.6 6.8-7.3a5.7 5.7 0 0 0-1.5-4 5.3 5.3 0 0 0-.1-4S18 0 15 1.5a13.5 13.5 0 0 0-6 0C6 0 4.8 1 4.8 1a5.3 5.3 0 0 0-.1 4 5.7 5.7 0 0 0-1.5 4c0 5.7 3.5 6.9 6.8 7.3A3.5 3.5 0 0 0 9 19v3" transform="translate(0 1) scale(1 .9)"/></svg></span>
+                <span class="support-card-title">GitHub<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></span>
+                <span class="support-card-description muted">Explore the source code, contribute changes or report an issue.</span>
+              </a>
+              </li>
+              <li>
+                <a class="support-card support-discord" href="https://discord.gg/TJ2YXTp6fP" target="_blank" rel="noopener noreferrer">
+                  <span class="support-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 5 6c-2 3-3 7-3 11l5 2 1-2m8-12 3 1c2 3 3 7 3 11l-5 2-1-2M8 6a16 16 0 0 1 8 0M7 16a13 13 0 0 0 10 0"/><circle cx="8" cy="12" r="1"/><circle cx="16" cy="12" r="1"/></svg></span>
+                  <span class="support-card-title">Discord<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></span>
+                  <span class="support-card-description muted">Chat with the community, share your setup and get help.</span>
+                </a>
+              </li>
+            </ul>
+            <p class="support-note muted">For bugs and recurring issues, please use GitHub. For setup help, general questions or a chat with the community, join Discord. When asking for help, include your firmware version, KVM model and a clear description of the issue. Check existing discussions first; support is community-led and a response is not guaranteed.</p>
           </div>
           <div class="about-panel" id="about-panel-donate" role="tabpanel" aria-labelledby="about-tab-donate" tabindex="0" hidden>
             <p class="about-description muted">A donation link has not been added yet. You can also support NET-KVM by sharing the project and contributing.</p>
