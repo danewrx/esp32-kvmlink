@@ -93,6 +93,7 @@
     node.querySelector('.status-connection').dataset.connected = String(d.keyboard);
     statusEl.replaceChildren(node);
 
+
     keyboardPill.classList.toggle('on', d.keyboard);
     keyboardPill.querySelector('[data-f="keyboard"]').textContent = d.keyboard ? 'Keyboard connected' : 'Keyboard not connected';
     kvmPill.textContent = d.kvm.name;

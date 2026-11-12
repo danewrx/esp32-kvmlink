@@ -49,7 +49,7 @@
   document.getElementById('whoami-name').textContent = kvm.user();
 
   // Scripts for a view listen for kvm:view.
-  const VIEWS = ['home', 'log', 'store', 'settings', 'account'];
+  const VIEWS = ['home', 'log', 'store', 'settings', 'account', 'about'];
   const sections = VIEWS.map((name) => document.getElementById('view-' + name));
   const links = document.querySelectorAll('.nav-item[data-view]');
   const title = document.getElementById('view-title');
@@ -124,6 +124,77 @@
     } else if (r.status !== 401) {
       say(kvm.message(r.data, 'The password could not be changed.'), false);
     }
+  });
+
+  let contributorsLoaded = false;
+  let contributorsLoading = false;
+  const loadContributors = async () => {
+    if (contributorsLoaded || contributorsLoading) return;
+    contributorsLoading = true;
+    const status = document.getElementById('contributors-status');
+    status.textContent = 'Loading contributors…';
+    try {
+      const contributors = [];
+      for (let page = 1; ; page++) {
+        const response = await fetch('https://api.github.com/repos/danewrx/net-kvm-esp32/contributors?per_page=100&page=' + page, {
+          credentials: 'omit',
+          headers: { Accept: 'application/vnd.github+json' },
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!response.ok) throw new Error('Contributors unavailable');
+        const entries = response.status === 204 ? [] : await response.json();
+        if (!Array.isArray(entries)) throw new Error('Invalid contributor list');
+        contributors.push(...entries);
+        if (entries.length < 100) break;
+      }
+      const list = document.getElementById('about-contributors');
+      const content = document.createDocumentFragment();
+      const seen = new Set(['danewrx']);
+      contributors.forEach((contributor) => {
+        const username = contributor.login;
+        if (typeof username !== 'string' || seen.has(username.toLowerCase())) return;
+        seen.add(username.toLowerCase());
+        const node = document.getElementById('tpl-contributor').content.cloneNode(true);
+        node.querySelector('a').href = 'https://github.com/' + encodeURIComponent(username);
+        node.querySelector('img').src = 'https://github.com/' + encodeURIComponent(username) + '.png?size=96';
+        node.querySelector('.about-owner-details').textContent = '@' + username;
+        content.append(node);
+      });
+      list.replaceChildren(content);
+      status.textContent = '';
+      contributorsLoaded = true;
+    } catch (error) {
+      status.textContent = 'Contributors could not be loaded. View the full list on GitHub.';
+    } finally {
+      contributorsLoading = false;
+    }
+  };
+  document.addEventListener('kvm:view', (event) => {
+    if (event.detail === 'about') loadContributors();
+  });
+
+  const aboutTabs = [...document.querySelectorAll('.about-tabs [role="tab"]')];
+  const selectAboutTab = (selected) => {
+    aboutTabs.forEach((tab) => {
+      const active = tab === selected;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+      document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
+    });
+  };
+  aboutTabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => selectAboutTab(tab));
+    tab.addEventListener('keydown', (event) => {
+      let next;
+      if (event.key === 'ArrowRight') next = (index + 1) % aboutTabs.length;
+      else if (event.key === 'ArrowLeft') next = (index + aboutTabs.length - 1) % aboutTabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = aboutTabs.length - 1;
+      else return;
+      event.preventDefault();
+      selectAboutTab(aboutTabs[next]);
+      aboutTabs[next].focus();
+    });
   });
 
   document.getElementById('signout').addEventListener('click', async () => {

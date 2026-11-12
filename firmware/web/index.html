@@ -30,6 +30,7 @@
           <li><a class="nav-item" href="#store" data-view="store" aria-label="KVM catalogue"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16v12H4z"/><path d="m3 9 2-6h14l2 6"/><path d="M9 21v-7h6v7"/></svg></span><span><span class="nav-label-prefix">KVM </span>Catalogue</span></a></li>
           <li><a class="nav-item" href="#settings" data-view="settings" aria-label="Settings"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></span><span>Settings</span></a></li>
           <li><a class="nav-item" href="#account" data-view="account"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></span><span>Account</span></a></li>
+          <li><a class="nav-item" href="#about" data-view="about"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg></span><span>About</span></a></li>
           <li><button class="nav-item" id="signout" type="button"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span><span>Sign out</span></button></li>
       </ul>
       <button class="nav-item nav-more" id="nav-more" type="button" popovertarget="nav-overflow" aria-expanded="false" aria-controls="nav-overflow" aria-label="More navigation options" hidden><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span><span>More</span></button>
@@ -243,6 +244,44 @@
           </section>
         </section>
 
+        <section class="view about-page" id="view-about" data-title="About" aria-labelledby="view-title" hidden>
+          <div class="about-intro">
+            <span class="about-mark" aria-hidden="true"><svg viewBox="0 0 96 96" class="about-logo"><rect x="12" y="15" width="72" height="48" rx="9"/><path d="M34 80h28M48 63v17M30 32l-9 7 9 7m36-14 9 7-9 7M54 29 42 49"/></svg></span>
+            <h2>NET-KVM</h2>
+            <p class="muted">Your KVM, connected.</p>
+          </div>
+          <div class="about-tabs" role="tablist" aria-label="About NET-KVM">
+            <button type="button" id="about-tab-overview" role="tab" aria-selected="true" aria-controls="about-panel-overview">About</button>
+            <button type="button" id="about-tab-support" role="tab" aria-selected="false" aria-controls="about-panel-support" tabindex="-1">Support/Contribute</button>
+            <button type="button" id="about-tab-donate" role="tab" aria-selected="false" aria-controls="about-panel-donate" tabindex="-1">Donate</button>
+          </div>
+          <div class="about-overview" id="about-panel-overview" role="tabpanel" aria-labelledby="about-tab-overview" tabindex="0">
+            <div class="about-panel about-description muted">
+              <p>NET-KVM connects your KVM switch to your network, letting you control it from a browser or automate it through an API.</p>
+              <p>An ESP32 plugs into your KVM’s USB keyboard port and sends the same keyboard shortcuts you would normally type yourself. The KVM handles these shortcuts to switch computers or control features such as monitor focus, audio, USB and lighting, depending on the model.</p>
+              <p>Install a profile for your KVM from the catalogue or import a custom manifest. Each profile defines the available actions and keyboard shortcuts, so support for additional models can be added without rebuilding the firmware.</p>
+              <p>The dashboard runs directly on the ESP32. Accounts, sessions and scoped API keys control access, while the activity log records actions and who triggered them.</p>
+            </div>
+            <section class="about-panel about-owner" aria-labelledby="contributors-title">
+              <h3 id="contributors-title">Contributors</h3>
+              <a href="https://github.com/danewrx" target="_blank" rel="noopener noreferrer"><img class="about-avatar" src="https://github.com/danewrx.png?size=160" alt="" width="64" height="64" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="about-owner-details">@danewrx<span class="muted">Lead maintainer</span></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
+              <ul id="about-contributors" class="about-contributors" aria-label="GitHub contributors"></ul>
+              <div class="contributors-notice" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><p id="contributors-status" class="muted"></p></div>
+              <a class="contributors-fallback" href="https://github.com/danewrx/net-kvm-esp32/graphs/contributors" target="_blank" rel="noopener noreferrer">View contributors on GitHub</a>
+            </section>
+          </div>
+          <div class="about-panel" id="about-panel-support" role="tabpanel" aria-labelledby="about-tab-support" tabindex="0" hidden>
+            <p class="about-description muted">Help improve NET-KVM by reporting bugs, sharing ideas or contributing code and KVM profiles.</p>
+            <div class="about-links">
+              <a href="https://github.com/danewrx/net-kvm-esp32/issues" target="_blank" rel="noopener noreferrer"><span>Report an issue<span class="muted">Share a bug or suggest an improvement</span></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
+              <a href="https://github.com/danewrx/net-kvm-esp32/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer"><span>Contribute<span class="muted">Read the contribution guide</span></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
+            </div>
+          </div>
+          <div class="about-panel" id="about-panel-donate" role="tabpanel" aria-labelledby="about-tab-donate" tabindex="0" hidden>
+            <p class="about-description muted">A donation link has not been added yet. You can also support NET-KVM by sharing the project and contributing.</p>
+          </div>
+        </section>
+
         <section class="view" id="view-account" data-title="Account" hidden>
           <section class="account-card">
             <div class="card-heading">
@@ -363,6 +402,10 @@
         <span class="catalog-brand muted" data-f="brand"></span>
       </span>
     </button>
+  </template>
+
+  <template id="tpl-contributor">
+    <li><a target="_blank" rel="noopener noreferrer"><img class="about-avatar" alt="" width="48" height="48" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="about-owner-details"></span></a></li>
   </template>
 
   <template id="tpl-catalog-profile">
