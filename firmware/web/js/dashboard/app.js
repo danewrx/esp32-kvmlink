@@ -225,7 +225,7 @@
       input.className = 'sr-only';
       document.body.append(input);
       input.select();
-      try { copied = document.execCommand('copy'); } catch (error) {
+      try { copied = document.execCommand('copy'); } catch (error) { copied = false; }
       input.remove();
     }
     status.textContent = copied ? 'Project link copied.' : url;
