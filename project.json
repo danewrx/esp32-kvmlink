@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "NET-KVM3",
-  "shortName": "KVM3",
+  "shortName": "KVM",
   "tagline": "Your offline KVM, connected!",
   "github": {
     "owner": "danewrx",
