@@ -967,6 +967,10 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def static(self, path):
+        if path == "/project.json":
+            self.send(200, (Path(ROOT) / "project.json").read_bytes(),
+                      "application/json; charset=utf-8", SECURITY_HEADERS)
+            return True
         if self.mock and path.startswith("/catalog/"):
             asset = (CATALOG / path[len("/catalog/"):]).resolve()
             if not asset.is_relative_to(CATALOG.resolve()) or not asset.is_file() or asset.suffix not in (".jpg", ".png", ".json"):

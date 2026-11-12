@@ -1,4 +1,5 @@
 #include "http/web_ui.h"
+#include "project_asset.h"
 
 #include <Arduino.h>
 #include "net/provisioning.h"
@@ -19,6 +20,9 @@ EMBEDDED(css_pages_login_css);
 EMBEDDED(css_pages_setup_css);
 EMBEDDED(css_shared_controls_css);
 EMBEDDED(js_shared_theme_js);
+EMBEDDED(js_shared_project_ui_js);
+EMBEDDED(js_shared_project_js);
+EMBEDDED(js_vendor_qrcode_min_js);
 EMBEDDED(images_brands_tesmart_png);
 EMBEDDED(images_kvm_tesmart_dks202_m24_jpg);
 EMBEDDED(images_kvm_tesmart_dks203_m24_jpg);
@@ -36,6 +40,10 @@ struct Asset {
 };
 
 static const Asset ASSETS[] = {
+  {"/assets/js/shared/project-ui.js", "text/javascript; charset=utf-8", _binary_web_js_shared_project_ui_js_start, _binary_web_js_shared_project_ui_js_end},
+  {"/project.json", "application/json; charset=utf-8", PROJECT_MANIFEST, PROJECT_MANIFEST + sizeof(PROJECT_MANIFEST)},
+  {"/assets/js/shared/project.js", "text/javascript; charset=utf-8", _binary_web_js_shared_project_js_start, _binary_web_js_shared_project_js_end},
+  {"/assets/js/vendor/qrcode.min.js", "text/javascript; charset=utf-8", _binary_web_js_vendor_qrcode_min_js_start, _binary_web_js_vendor_qrcode_min_js_end},
   {"/assets/images/brands/tesmart.png", "image/png", _binary_web_images_brands_tesmart_png_start, _binary_web_images_brands_tesmart_png_end},
   {"/assets/images/kvm/tesmart/dks202-m24.jpg", "image/jpeg", _binary_web_images_kvm_tesmart_dks202_m24_jpg_start, _binary_web_images_kvm_tesmart_dks202_m24_jpg_end},
   {"/assets/images/kvm/tesmart/dks203-m24.jpg", "image/jpeg", _binary_web_images_kvm_tesmart_dks203_m24_jpg_start, _binary_web_images_kvm_tesmart_dks203_m24_jpg_end},

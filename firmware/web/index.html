@@ -3,8 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>KVM</title>
+  <title data-project-text="shortName"></title>
   <script src="/assets/js/shared/theme.js"></script>
+  <script src="/assets/js/vendor/qrcode.min.js" defer></script>
+  <script src="/assets/js/shared/project.js" defer></script>
+  <script src="/assets/js/shared/project-ui.js" defer></script>
   <link rel="stylesheet" href="/assets/css/shared/base.css">
   <link rel="stylesheet" href="/assets/css/pages/dashboard.css">
   <link rel="stylesheet" href="/assets/css/pages/login.css">
@@ -20,7 +23,7 @@
   <div class="shell">
     <nav class="sidebar" aria-label="Main">
       <div class="nav-group">
-        <a class="brand" href="#home" aria-label="NET-KVM">KVM</a>
+        <a class="brand" href="#home" data-project-label="name" data-project-text="shortName"></a>
         <ul>
           <li><a class="nav-item" href="#home" data-view="home"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span><span>Home</span></a></li>
           <li><a class="nav-item" href="#log" data-view="log"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg></span><span>Log</span></a></li>
@@ -247,10 +250,10 @@
         <section class="view about-page" id="view-about" data-title="About" aria-labelledby="view-title" hidden>
           <div class="about-intro">
             <span class="about-mark" aria-hidden="true"><svg viewBox="0 0 96 96" class="about-logo"><rect x="12" y="15" width="72" height="48" rx="9"/><path d="M34 80h28M48 63v17M30 32l-9 7 9 7m36-14 9 7-9 7M54 29 42 49"/></svg></span>
-            <h2>NET-KVM</h2>
-            <p class="muted">Your KVM, connected.</p>
+            <h2 data-project-text="name"></h2>
+            <p class="muted" data-project-text="tagline"></p>
           </div>
-          <div class="about-tabs" role="tablist" aria-label="About NET-KVM">
+          <div class="about-tabs" role="tablist" data-project-label="text.aboutLabel">
             <button type="button" id="about-tab-overview" role="tab" aria-selected="true" aria-controls="about-panel-overview">About</button>
             <button type="button" id="about-tab-changelog" role="tab" aria-selected="false" aria-controls="about-panel-changelog" tabindex="-1">Changelog</button>
             <button type="button" id="about-tab-support" role="tab" aria-selected="false" aria-controls="about-panel-support" tabindex="-1">Support/Contribute</button>
@@ -258,70 +261,70 @@
           </div>
           <div class="about-overview" id="about-panel-overview" role="tabpanel" aria-labelledby="about-tab-overview" tabindex="0">
             <div class="about-panel about-description">
-              <h3>About NET-KVM</h3>
-              <p>NET-KVM connects your KVM switch to your network, letting you control it from a browser or automate it through an API.</p>
-              <p>An ESP32 plugs into your KVM’s USB keyboard port and sends the same keyboard shortcuts you would normally type yourself. The KVM handles these shortcuts to switch computers or control features such as monitor focus, audio, USB and lighting, depending on the model.</p>
-              <p>Install a profile for your KVM from the catalogue or import a custom manifest. Each profile defines the available actions and keyboard shortcuts, so support for additional models can be added without rebuilding the firmware.</p>
-              <p>The dashboard runs directly on the ESP32. Accounts, sessions and scoped API keys control access, while the activity log records actions and who triggered them.</p>
+              <h3 data-project-text="text.aboutTitle"></h3>
+              <p data-project-text="text.overviewIntro"></p>
+              <p data-project-text="text.howItWorks"></p>
+              <p data-project-text="text.profiles"></p>
+              <p data-project-text="text.dashboard"></p>
             </div>
             <section class="about-panel about-owner" aria-labelledby="contributors-title">
               <h3 id="contributors-title">Contributors</h3>
-              <a href="https://github.com/danewrx" target="_blank" rel="noopener noreferrer"><img class="about-avatar" src="https://github.com/danewrx.png?size=160" alt="" width="64" height="64" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="about-owner-details">@danewrx<span class="muted">Lead maintainer</span></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
+              <a data-project-href="urls.maintainer" target="_blank" rel="noopener noreferrer"><img class="about-avatar" data-project-src="urls.maintainerAvatar" alt="" width="64" height="64" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="about-owner-details"><span data-project-text="maintainer.handle"></span><span class="muted" data-project-text="maintainer.role"></span></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
               <ul id="about-contributors" class="about-contributors" aria-label="GitHub contributors"></ul>
               <div class="contributors-notice" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><p id="contributors-status" class="muted"></p></div>
-              <a class="contributors-fallback" href="https://github.com/danewrx/net-kvm-esp32/graphs/contributors" target="_blank" rel="noopener noreferrer">View contributors on GitHub</a>
+              <a class="contributors-fallback" data-project-href="urls.contributors" target="_blank" rel="noopener noreferrer">View contributors on GitHub</a>
             </section>
           </div>
           <div class="about-panel" id="about-panel-changelog" role="tabpanel" aria-labelledby="about-tab-changelog" tabindex="0" hidden>
             <h3>Changelog</h3>
             <div id="about-releases"></div>
             <div class="contributors-notice release-notice" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><p id="releases-status" class="muted"></p></div>
-            <div class="about-links"><a href="https://github.com/danewrx/net-kvm-esp32/releases" target="_blank" rel="noopener noreferrer">View releases on GitHub<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a></div>
+            <div class="about-links"><a data-project-href="urls.releases" target="_blank" rel="noopener noreferrer">View releases on GitHub<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a></div>
           </div>
           <div class="about-support" id="about-panel-support" role="tabpanel" aria-labelledby="about-tab-support" tabindex="0" hidden>
             <ul class="support-list">
               <li>
-              <a class="support-card support-github" href="https://github.com/danewrx/net-kvm-esp32" target="_blank" rel="noopener noreferrer">
+              <a class="support-card support-github" data-project-href="urls.repository" target="_blank" rel="noopener noreferrer">
                 <span class="support-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4 1-4-2-6-2m12 5v-4a3.5 3.5 0 0 0-1-2.7c3.3-.4 6.8-1.6 6.8-7.3a5.7 5.7 0 0 0-1.5-4 5.3 5.3 0 0 0-.1-4S18 0 15 1.5a13.5 13.5 0 0 0-6 0C6 0 4.8 1 4.8 1a5.3 5.3 0 0 0-.1 4 5.7 5.7 0 0 0-1.5 4c0 5.7 3.5 6.9 6.8 7.3A3.5 3.5 0 0 0 9 19v3" transform="translate(0 1) scale(1 .9)"/></svg></span>
                 <span class="support-card-title">GitHub<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></span>
-                <span class="support-card-description muted">Explore the source code, contribute changes or report an issue.</span>
+                <span class="support-card-description muted" data-project-text="text.githubDescription"></span>
               </a>
               </li>
               <li>
-                <a class="support-card support-discord" href="https://discord.gg/TJ2YXTp6fP" target="_blank" rel="noopener noreferrer">
+                <a class="support-card support-discord" data-project-href="urls.discord" target="_blank" rel="noopener noreferrer">
                   <span class="support-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 5 6c-2 3-3 7-3 11l5 2 1-2m8-12 3 1c2 3 3 7 3 11l-5 2-1-2M8 6a16 16 0 0 1 8 0M7 16a13 13 0 0 0 10 0"/><circle cx="8" cy="12" r="1"/><circle cx="16" cy="12" r="1"/></svg></span>
                   <span class="support-card-title">Discord<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></span>
-                  <span class="support-card-description muted">Chat with the community, share your setup and get help.</span>
+                  <span class="support-card-description muted" data-project-text="text.discordDescription"></span>
                 </a>
               </li>
             </ul>
-            <p class="support-note muted">For bugs and recurring issues, please use GitHub. For setup help, general questions or a chat with the community, join Discord. When asking for help, include your firmware version, KVM model and a clear description of the issue. Check existing discussions first; support is community-led and a response is not guaranteed.</p>
+            <p class="support-note muted" data-project-text="text.supportNote"></p>
           </div>
           <div class="donate-page" id="about-panel-donate" role="tabpanel" aria-labelledby="about-tab-donate" tabindex="0" hidden>
             <div class="donate-grid">
               <section class="about-panel donate-options" aria-labelledby="donate-options-title">
                 <h3 id="donate-options-title">Support development</h3>
-                <p class="muted">Choose the platform that works for you.</p>
+                <p class="muted" data-project-text="text.donationIntro"></p>
                 <div class="donate-platforms">
-                  <a class="donate-platform donate-sponsors" href="https://github.com/sponsors/danewrx" target="_blank" rel="noopener noreferrer"><svg fill="#EA4AAA" class="donate-service-logo" aria-hidden="true" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M17.625 1.499c-2.32 0-4.354 1.203-5.625 3.03-1.271-1.827-3.305-3.03-5.625-3.03C3.129 1.499 0 4.253 0 8.249c0 4.275 3.068 7.847 5.828 10.227a33.14 33.14 0 0 0 5.616 3.876l.028.017.008.003-.001.003c.163.085.342.126.521.125.179.001.358-.041.521-.125l-.001-.003.008-.003.028-.017a33.14 33.14 0 0 0 5.616-3.876C20.932 16.096 24 12.524 24 8.249c0-3.996-3.129-6.75-6.375-6.75zm-.919 15.275a30.766 30.766 0 0 1-4.703 3.316l-.004-.002-.004.002a30.955 30.955 0 0 1-4.703-3.316c-2.677-2.307-5.047-5.298-5.047-8.523 0-2.754 2.121-4.5 4.125-4.5 2.06 0 3.914 1.479 4.544 3.684.143.495.596.797 1.086.796.49.001.943-.302 1.085-.796.63-2.205 2.484-3.684 4.544-3.684 2.004 0 4.125 1.746 4.125 4.5 0 3.225-2.37 6.216-5.048 8.523z"/></svg><span>GitHub Sponsors<small class="muted">Support the project on GitHub</small></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
-                  <a class="donate-platform donate-kofi" href="https://ko-fi.com/danewrx" target="_blank" rel="noopener noreferrer"><svg fill="#FF6433" class="donate-service-logo" aria-hidden="true" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M11.351 2.715c-2.7 0-4.986.025-6.83.26C2.078 3.285 0 5.154 0 8.61c0 3.506.182 6.13 1.585 8.493 1.584 2.701 4.233 4.182 7.662 4.182h.83c4.209 0 6.494-2.234 7.637-4a9.5 9.5 0 0 0 1.091-2.338C21.792 14.688 24 12.22 24 9.208v-.415c0-3.247-2.13-5.507-5.792-5.87-1.558-.156-2.65-.208-6.857-.208m0 1.947c4.208 0 5.09.052 6.571.182 2.624.311 4.13 1.584 4.13 4v.39c0 2.156-1.792 3.844-3.87 3.844h-.935l-.156.649c-.208 1.013-.597 1.818-1.039 2.546-.909 1.428-2.545 3.064-5.922 3.064h-.805c-2.571 0-4.831-.883-6.078-3.195-1.09-2-1.298-4.155-1.298-7.506 0-2.181.857-3.402 3.012-3.714 1.533-.233 3.559-.26 6.39-.26m6.547 2.287c-.416 0-.65.234-.65.546v2.935c0 .311.234.545.65.545 1.324 0 2.051-.754 2.051-2s-.727-2.026-2.052-2.026m-10.39.182c-1.818 0-3.013 1.48-3.013 3.142 0 1.533.858 2.857 1.949 3.897.727.701 1.87 1.429 2.649 1.896a1.47 1.47 0 0 0 1.507 0c.78-.467 1.922-1.195 2.623-1.896 1.117-1.039 1.974-2.364 1.974-3.897 0-1.662-1.247-3.142-3.039-3.142-1.065 0-1.792.545-2.338 1.298-.493-.753-1.246-1.298-2.312-1.298"/></svg><span>Ko-fi<small class="muted">Buy the maintainer a coffee</small></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
+                  <a class="donate-platform donate-sponsors" data-project-href="urls.sponsors" target="_blank" rel="noopener noreferrer"><svg fill="#EA4AAA" class="donate-service-logo" aria-hidden="true" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M17.625 1.499c-2.32 0-4.354 1.203-5.625 3.03-1.271-1.827-3.305-3.03-5.625-3.03C3.129 1.499 0 4.253 0 8.249c0 4.275 3.068 7.847 5.828 10.227a33.14 33.14 0 0 0 5.616 3.876l.028.017.008.003-.001.003c.163.085.342.126.521.125.179.001.358-.041.521-.125l-.001-.003.008-.003.028-.017a33.14 33.14 0 0 0 5.616-3.876C20.932 16.096 24 12.524 24 8.249c0-3.996-3.129-6.75-6.375-6.75zm-.919 15.275a30.766 30.766 0 0 1-4.703 3.316l-.004-.002-.004.002a30.955 30.955 0 0 1-4.703-3.316c-2.677-2.307-5.047-5.298-5.047-8.523 0-2.754 2.121-4.5 4.125-4.5 2.06 0 3.914 1.479 4.544 3.684.143.495.596.797 1.086.796.49.001.943-.302 1.085-.796.63-2.205 2.484-3.684 4.544-3.684 2.004 0 4.125 1.746 4.125 4.5 0 3.225-2.37 6.216-5.048 8.523z"/></svg><span>GitHub Sponsors<small class="muted">Support the project on GitHub</small></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
+                  <a class="donate-platform donate-kofi" data-project-href="urls.kofi" target="_blank" rel="noopener noreferrer"><svg fill="#FF6433" class="donate-service-logo" aria-hidden="true" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M11.351 2.715c-2.7 0-4.986.025-6.83.26C2.078 3.285 0 5.154 0 8.61c0 3.506.182 6.13 1.585 8.493 1.584 2.701 4.233 4.182 7.662 4.182h.83c4.209 0 6.494-2.234 7.637-4a9.5 9.5 0 0 0 1.091-2.338C21.792 14.688 24 12.22 24 9.208v-.415c0-3.247-2.13-5.507-5.792-5.87-1.558-.156-2.65-.208-6.857-.208m0 1.947c4.208 0 5.09.052 6.571.182 2.624.311 4.13 1.584 4.13 4v.39c0 2.156-1.792 3.844-3.87 3.844h-.935l-.156.649c-.208 1.013-.597 1.818-1.039 2.546-.909 1.428-2.545 3.064-5.922 3.064h-.805c-2.571 0-4.831-.883-6.078-3.195-1.09-2-1.298-4.155-1.298-7.506 0-2.181.857-3.402 3.012-3.714 1.533-.233 3.559-.26 6.39-.26m6.547 2.287c-.416 0-.65.234-.65.546v2.935c0 .311.234.545.65.545 1.324 0 2.051-.754 2.051-2s-.727-2.026-2.052-2.026m-10.39.182c-1.818 0-3.013 1.48-3.013 3.142 0 1.533.858 2.857 1.949 3.897.727.701 1.87 1.429 2.649 1.896a1.47 1.47 0 0 0 1.507 0c.78-.467 1.922-1.195 2.623-1.896 1.117-1.039 1.974-2.364 1.974-3.897 0-1.662-1.247-3.142-3.039-3.142-1.065 0-1.792.545-2.338 1.298-.493-.753-1.246-1.298-2.312-1.298"/></svg><span>Ko-fi<small class="muted">Buy the maintainer a coffee</small></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
                 </div>
               </section>
               <section class="about-panel donate-share" aria-labelledby="donate-share-title">
                 <h3 id="donate-share-title">Share the project</h3>
-                <p class="muted">A recommendation or a star helps others discover NET-KVM.</p>
+                <p class="muted" data-project-text="text.shareIntro"></p>
                 <div class="donate-share-content">
-                  <a class="project-qr-link" href="https://github.com/danewrx/net-kvm-esp32" target="_blank" rel="noopener noreferrer" aria-label="Open NET-KVM on GitHub"><svg class="project-qr" viewBox="0 0 37 37" role="img" aria-labelledby="project-qr-title" shape-rendering="crispEdges"><title id="project-qr-title">Scan to open NET-KVM on GitHub</title><path fill="#fff" d="M0 0h37v37H0z"/><path fill="#000" d="M4 4h7v1h-7zM12 4h1v1h-1zM15 4h3v1h-3zM21 4h2v1h-2zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h2v1h-2zM18 5h1v1h-1zM20 5h1v1h-1zM23 5h2v1h-2zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM14 6h1v1h-1zM16 6h4v1h-4zM24 6h1v1h-1zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM16 7h2v1h-2zM20 7h2v1h-2zM23 7h2v1h-2zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h1v1h-1zM15 8h1v1h-1zM20 8h2v1h-2zM23 8h1v1h-1zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM14 9h1v1h-1zM16 9h1v1h-1zM24 9h1v1h-1zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM12 11h1v1h-1zM14 11h2v1h-2zM17 11h2v1h-2zM20 11h1v1h-1zM23 11h2v1h-2zM4 12h2v1h-2zM7 12h2v1h-2zM10 12h1v1h-1zM13 12h3v1h-3zM20 12h2v1h-2zM23 12h1v1h-1zM26 12h1v1h-1zM32 12h1v1h-1zM5 13h3v1h-3zM9 13h1v1h-1zM12 13h2v1h-2zM16 13h1v1h-1zM19 13h2v1h-2zM23 13h1v1h-1zM25 13h1v1h-1zM27 13h2v1h-2zM30 13h2v1h-2zM6 14h7v1h-7zM14 14h2v1h-2zM17 14h4v1h-4zM22 14h1v1h-1zM24 14h1v1h-1zM27 14h2v1h-2zM30 14h1v1h-1zM4 15h3v1h-3zM11 15h1v1h-1zM13 15h4v1h-4zM18 15h1v1h-1zM21 15h2v1h-2zM24 15h4v1h-4zM29 15h1v1h-1zM32 15h1v1h-1zM4 16h4v1h-4zM10 16h2v1h-2zM13 16h1v1h-1zM15 16h2v1h-2zM18 16h1v1h-1zM20 16h1v1h-1zM23 16h2v1h-2zM26 16h2v1h-2zM32 16h1v1h-1zM6 17h2v1h-2zM13 17h1v1h-1zM17 17h1v1h-1zM19 17h3v1h-3zM26 17h7v1h-7zM6 18h1v1h-1zM8 18h1v1h-1zM10 18h2v1h-2zM14 18h3v1h-3zM19 18h2v1h-2zM22 18h5v1h-5zM28 18h1v1h-1zM30 18h1v1h-1zM32 18h1v1h-1zM8 19h2v1h-2zM11 19h1v1h-1zM14 19h2v1h-2zM18 19h2v1h-2zM22 19h2v1h-2zM27 19h2v1h-2zM30 19h1v1h-1zM32 19h1v1h-1zM7 20h4v1h-4zM18 20h3v1h-3zM22 20h4v1h-4zM29 20h1v1h-1zM4 21h1v1h-1zM6 21h2v1h-2zM14 21h4v1h-4zM19 21h1v1h-1zM22 21h2v1h-2zM28 21h1v1h-1zM30 21h2v1h-2zM4 22h3v1h-3zM8 22h4v1h-4zM15 22h1v1h-1zM19 22h1v1h-1zM23 22h1v1h-1zM28 22h2v1h-2zM32 22h1v1h-1zM4 23h5v1h-5zM12 23h2v1h-2zM16 23h1v1h-1zM18 23h2v1h-2zM23 23h1v1h-1zM26 23h1v1h-1zM29 23h2v1h-2zM4 24h3v1h-3zM10 24h2v1h-2zM13 24h2v1h-2zM16 24h3v1h-3zM20 24h2v1h-2zM24 24h8v1h-8zM12 25h2v1h-2zM18 25h2v1h-2zM21 25h2v1h-2zM24 25h1v1h-1zM28 25h2v1h-2zM4 26h7v1h-7zM13 26h1v1h-1zM16 26h1v1h-1zM18 26h3v1h-3zM23 26h2v1h-2zM26 26h1v1h-1zM28 26h2v1h-2zM4 27h1v1h-1zM10 27h1v1h-1zM13 27h2v1h-2zM18 27h1v1h-1zM21 27h4v1h-4zM28 27h1v1h-1zM32 27h1v1h-1zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM12 28h1v1h-1zM14 28h1v1h-1zM17 28h2v1h-2zM20 28h1v1h-1zM23 28h7v1h-7zM31 28h1v1h-1zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM12 29h1v1h-1zM16 29h1v1h-1zM19 29h1v1h-1zM22 29h1v1h-1zM25 29h1v1h-1zM32 29h1v1h-1zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM14 30h1v1h-1zM18 30h3v1h-3zM24 30h2v1h-2zM27 30h2v1h-2zM30 30h3v1h-3zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM14 31h1v1h-1zM16 31h3v1h-3zM26 31h2v1h-2zM29 31h2v1h-2zM32 31h1v1h-1zM4 32h7v1h-7zM12 32h1v1h-1zM15 32h2v1h-2zM19 32h2v1h-2zM23 32h2v1h-2zM26 32h1v1h-1zM28 32h1v1h-1z"/></svg></a>
+                  <a class="project-qr-link" data-project-href="urls.repository" target="_blank" rel="noopener noreferrer" data-project-label="text.openProject"><svg class="project-qr" role="img" aria-labelledby="project-qr-title"><title id="project-qr-title" data-project-text="text.qrTitle"></title></svg></a>
                 <div class="donate-share-actions">
                   <button id="copy-project-link" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>Copy link</button>
-                  <a href="https://github.com/danewrx/net-kvm-esp32" target="_blank" rel="noopener noreferrer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg>Star on GitHub</a>
+                  <a data-project-href="urls.repository" target="_blank" rel="noopener noreferrer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg>Star on GitHub</a>
                 </div>
                 </div>
-                <p class="project-qr-caption muted">Scan to share NET-KVM</p>
+                <p class="project-qr-caption muted" data-project-text="text.qrCaption"></p>
                 <p id="project-share-status" class="muted" role="status"></p>
               </section>
             </div>
-            <div class="donate-note muted"><p>NET-KVM is built for people who want a little more control over their desk. Your support helps the project grow, from dashboard improvements to support for more KVM models.</p><p>If NET-KVM is useful to you, consider supporting its development. Sharing the project, reporting bugs and contributing are just as welcome. Thank you for being part of it.</p></div>
+            <div class="donate-note muted"><p data-project-text="text.donationPurpose"></p><p data-project-text="text.donationThanks"></p></div>
           </div>
         </section>
 

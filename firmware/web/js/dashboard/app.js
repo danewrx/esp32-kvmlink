@@ -1,5 +1,7 @@
-(() => {
+(async () => {
   const kvm = window.kvm;
+  let project;
+  try { project = await window.projectReady; } catch (error) { return; }
 
   // Back after signing out can restore this page from the cache
   const guard = () => {
@@ -99,7 +101,6 @@
   };
 
   window.addEventListener('hashchange', showView);
-  document.addEventListener('DOMContentLoaded', showView);
 
   const say = (text, ok) => {
     passwordMessage.textContent = text;
@@ -136,7 +137,7 @@
     try {
       const contributors = [];
       for (let page = 1; ; page++) {
-        const response = await fetch('https://api.github.com/repos/danewrx/net-kvm-esp32/contributors?per_page=100&page=' + page, {
+        const response = await fetch(project.urls.api + '/contributors?per_page=100&page=' + page, {
           credentials: 'omit',
           headers: { Accept: 'application/vnd.github+json' },
           signal: AbortSignal.timeout(15000),
@@ -149,7 +150,7 @@
       }
       const list = document.getElementById('about-contributors');
       const content = document.createDocumentFragment();
-      const seen = new Set(['danewrx']);
+      const seen = new Set([project.maintainer.username.toLowerCase()]);
       contributors.forEach((contributor) => {
         const username = contributor.login;
         if (typeof username !== 'string' || seen.has(username.toLowerCase())) return;
@@ -181,7 +182,7 @@
     const status = document.getElementById('releases-status');
     status.textContent = 'Loading release notes…';
     try {
-      const response = await fetch('https://api.github.com/repos/danewrx/net-kvm-esp32/releases?per_page=10', {
+      const response = await fetch(project.urls.api + '/releases?per_page=10', {
         credentials: 'omit', headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15000),
       });
       if (!response.ok) throw new Error('Releases unavailable');
@@ -210,7 +211,7 @@
   };
 
   document.getElementById('copy-project-link').addEventListener('click', async () => {
-    const url = 'https://github.com/danewrx/net-kvm-esp32';
+    const url = project.urls.repository;
     const status = document.getElementById('project-share-status');
     let copied = false;
     try {
@@ -274,4 +275,5 @@
     }
     kvm.toLogin();
   });
+  showView();
 })();
