@@ -202,3 +202,13 @@ tr.inactive td { opacity: .55; }
 .contributors-notice { display: flex; align-items: flex-start; gap: .75rem; margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--control); }
 .contributors-notice:has(#contributors-status:empty) { display: none; }
 .contributors-notice > .icon { flex: none; width: 1.2rem; height: 1.2rem; margin-top: .1rem; color: var(--text); opacity: .55; }
+
+.about-panel > h3 { margin: 0 0 1.25rem; font-size: var(--text-section); }
+.about-description > p { color: color-mix(in srgb, var(--text) 65%, var(--panel)); }
+.about-release { padding: 1.25rem 0; border-bottom: 1px solid var(--line); }
+.about-release:last-child { border-bottom: 0; }
+.about-release h4 { margin: 0 0 .4rem; font-size: var(--text-body); }
+.about-release time { font-size: var(--text-caption); }
+.about-release p { margin: 1rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; font-size: var(--text-small); }
+.release-notice:has(#releases-status:empty) { display: none; }
+.release-notice p { margin: 0; font-size: var(--text-small); line-height: 1.6; }

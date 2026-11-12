@@ -252,11 +252,13 @@
           </div>
           <div class="about-tabs" role="tablist" aria-label="About NET-KVM">
             <button type="button" id="about-tab-overview" role="tab" aria-selected="true" aria-controls="about-panel-overview">About</button>
+            <button type="button" id="about-tab-changelog" role="tab" aria-selected="false" aria-controls="about-panel-changelog" tabindex="-1">Changelog</button>
             <button type="button" id="about-tab-support" role="tab" aria-selected="false" aria-controls="about-panel-support" tabindex="-1">Support/Contribute</button>
             <button type="button" id="about-tab-donate" role="tab" aria-selected="false" aria-controls="about-panel-donate" tabindex="-1">Donate</button>
           </div>
           <div class="about-overview" id="about-panel-overview" role="tabpanel" aria-labelledby="about-tab-overview" tabindex="0">
-            <div class="about-panel about-description muted">
+            <div class="about-panel about-description">
+              <h3>About NET-KVM</h3>
               <p>NET-KVM connects your KVM switch to your network, letting you control it from a browser or automate it through an API.</p>
               <p>An ESP32 plugs into your KVM’s USB keyboard port and sends the same keyboard shortcuts you would normally type yourself. The KVM handles these shortcuts to switch computers or control features such as monitor focus, audio, USB and lighting, depending on the model.</p>
               <p>Install a profile for your KVM from the catalogue or import a custom manifest. Each profile defines the available actions and keyboard shortcuts, so support for additional models can be added without rebuilding the firmware.</p>
@@ -269,6 +271,12 @@
               <div class="contributors-notice" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><p id="contributors-status" class="muted"></p></div>
               <a class="contributors-fallback" href="https://github.com/danewrx/net-kvm-esp32/graphs/contributors" target="_blank" rel="noopener noreferrer">View contributors on GitHub</a>
             </section>
+          </div>
+          <div class="about-panel" id="about-panel-changelog" role="tabpanel" aria-labelledby="about-tab-changelog" tabindex="0" hidden>
+            <h3>Changelog</h3>
+            <div id="about-releases"></div>
+            <div class="contributors-notice release-notice" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><p id="releases-status" class="muted"></p></div>
+            <div class="about-links"><a href="https://github.com/danewrx/net-kvm-esp32/releases" target="_blank" rel="noopener noreferrer">View releases on GitHub<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a></div>
           </div>
           <div class="about-panel" id="about-panel-support" role="tabpanel" aria-labelledby="about-tab-support" tabindex="0" hidden>
             <p class="about-description muted">Help improve NET-KVM by reporting bugs, sharing ideas or contributing code and KVM profiles.</p>
@@ -402,6 +410,10 @@
         <span class="catalog-brand muted" data-f="brand"></span>
       </span>
     </button>
+  </template>
+
+  <template id="tpl-about-release">
+    <article class="about-release"><h4></h4><time class="muted"></time><p class="muted"></p></article>
   </template>
 
   <template id="tpl-contributor">

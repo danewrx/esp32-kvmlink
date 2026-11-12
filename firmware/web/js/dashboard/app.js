@@ -173,8 +173,45 @@
     if (event.detail === 'about') loadContributors();
   });
 
+  let releasesLoaded = false;
+  let releasesLoading = false;
+  const loadReleases = async () => {
+    if (releasesLoaded || releasesLoading) return;
+    releasesLoading = true;
+    const status = document.getElementById('releases-status');
+    status.textContent = 'Loading release notes…';
+    try {
+      const response = await fetch('https://api.github.com/repos/danewrx/net-kvm-esp32/releases?per_page=10', {
+        credentials: 'omit', headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) throw new Error('Releases unavailable');
+      const releases = await response.json();
+      if (!Array.isArray(releases)) throw new Error('Invalid releases');
+      const content = document.createDocumentFragment();
+      releases.forEach((release) => {
+        const node = document.getElementById('tpl-about-release').content.cloneNode(true);
+        node.querySelector('h4').textContent = release.name || release.tag_name;
+        const time = node.querySelector('time');
+        if (release.published_at) {
+          time.dateTime = release.published_at;
+          time.textContent = new Date(release.published_at).toLocaleDateString();
+        }
+        node.querySelector('p').textContent = release.body || 'No release notes provided.';
+        content.append(node);
+      });
+      document.getElementById('about-releases').replaceChildren(content);
+      status.textContent = releases.length ? '' : 'No releases have been published yet.';
+      releasesLoaded = true;
+    } catch (error) {
+      status.textContent = 'Release notes could not be loaded. View releases on GitHub.';
+    } finally {
+      releasesLoading = false;
+    }
+  };
+
   const aboutTabs = [...document.querySelectorAll('.about-tabs [role="tab"]')];
   const selectAboutTab = (selected) => {
+    if (selected.id === 'about-tab-changelog') loadReleases();
     aboutTabs.forEach((tab) => {
       const active = tab === selected;
       tab.setAttribute('aria-selected', String(active));
