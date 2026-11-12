@@ -255,3 +255,5 @@ tr.inactive td { opacity: .55; }
 .donate-share-actions > * { min-width: 0; gap: .4rem; padding: .5rem .35rem; font-size: var(--text-caption); white-space: nowrap; }
 .donate-share-actions .icon { flex: none; width: 1rem; height: 1rem; }
 .donate-share .project-qr-caption { order: 1; margin: .85rem 0 0; text-align: center; font-size: var(--text-caption); }
+
+.donate-service-logo { flex: none; width: 1.75rem; height: 1.75rem; }

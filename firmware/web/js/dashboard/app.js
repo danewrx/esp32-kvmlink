@@ -86,7 +86,7 @@
 
 
   const showView = () => {
-    const wanted = location.hash.slice(1);
+    const wanted = location.hash.slice(1).split('/')[0];
     const name = VIEWS.includes(wanted) ? wanted : 'home';
     sections.forEach((section) => { section.hidden = section.id !== 'view-' + name; });
     links.forEach((link) => {
@@ -241,8 +241,17 @@
       document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
     });
   };
+  const navigateAboutTab = (tab) => {
+    const slug = tab.id.replace('about-tab-', '');
+    location.hash = slug === 'overview' ? 'about' : 'about/' + slug;
+  };
+  document.addEventListener('kvm:view', (event) => {
+    if (event.detail !== 'about') return;
+    const slug = location.hash.slice(1).split('/')[1] || 'overview';
+    selectAboutTab(aboutTabs.find((tab) => tab.id === 'about-tab-' + slug) || aboutTabs[0]);
+  });
   aboutTabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => selectAboutTab(tab));
+    tab.addEventListener('click', () => navigateAboutTab(tab));
     tab.addEventListener('keydown', (event) => {
       let next;
       if (event.key === 'ArrowRight') next = (index + 1) % aboutTabs.length;
@@ -251,7 +260,7 @@
       else if (event.key === 'End') next = aboutTabs.length - 1;
       else return;
       event.preventDefault();
-      selectAboutTab(aboutTabs[next]);
+      navigateAboutTab(aboutTabs[next]);
       aboutTabs[next].focus();
     });
   });
