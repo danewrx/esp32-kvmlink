@@ -41,6 +41,7 @@ static void wifiBegin() {
 void wifiSetup() {
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);  // brings up the TCP/IP stack
+  WiFi.setSleep(false);  // USB-powered: keep Wi-Fi awake for responsive HTTP requests
 
   if (!configHasWifi()) {
     Serial.println("No Wi-Fi network configured");

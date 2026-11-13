@@ -257,3 +257,15 @@ tr.inactive td { opacity: .55; }
 .donate-share .project-qr-caption { order: 1; margin: .85rem 0 0; text-align: center; font-size: var(--text-caption); }
 
 .donate-service-logo { flex: none; width: 1.75rem; height: 1.75rem; }
+
+.startup-loading { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; padding: 1.5rem; background: var(--bg); }
+.startup-loading[hidden], .page-loading[hidden] { display: none; }
+.loading-spinner { box-sizing: border-box; width: 2.5rem; height: 2.5rem; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: loading-spin .8s linear infinite; }
+.page-loading { position: fixed; inset: 0 0 auto; height: 3px; z-index: 40; overflow: hidden; background: color-mix(in srgb, var(--accent) 15%, transparent); pointer-events: none; }
+.loading-rail { display: block; width: 35%; height: 100%; border-radius: 999px; background: var(--accent); animation: loading-progress 1.2s ease-in-out infinite; }
+@keyframes loading-spin { to { transform: rotate(360deg); } }
+@keyframes loading-progress { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner, .loading-rail { animation: none; }
+  .loading-rail { width: 100%; }
+}

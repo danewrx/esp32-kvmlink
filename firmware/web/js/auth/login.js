@@ -1,5 +1,10 @@
 (() => {
   const kvm = window.kvm;
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelector('main').hidden = false;
+    document.getElementById('backdrop').hidden = false;
+    document.getElementById('username').focus({ preventScroll: true });
+  }, { once: true });
 
   const form = document.getElementById('login');
   const error = document.getElementById('login-error');
@@ -54,19 +59,40 @@
     if (e.target === dialog) dialog.close();
   });
 
+  const submit = form.querySelector('button[type="submit"]');
+  const submitLabel = submit.querySelector('[data-submit-label]');
+  const submitSpinner = submit.querySelector('.login-submit-spinner');
+  const status = document.getElementById('login-status');
+  let submitting = false;
+  const setSubmitting = (value) => {
+    submitting = value;
+    form.setAttribute('aria-busy', String(value));
+    submit.disabled = value;
+    username.disabled = value;
+    password.disabled = value;
+    submitSpinner.hidden = !value;
+    submitLabel.textContent = value ? 'Signing in…' : 'Sign in';
+    status.textContent = value ? 'Signing in…' : '';
+  };
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (submitting) return;
     const body = new URLSearchParams({ username: username.value, password: password.value });
     password.value = '';
+    error.hidden = true;
+    setSubmitting(true);
 
     const r = await kvm.api('/api/login', { method: 'POST', body, anonymous: true });
-    if (!r) {
-      fail('Cannot reach the board.');
-    } else if (r.ok) {
+    if (r?.ok) {
+      submitLabel.textContent = 'Opening dashboard…';
+      status.textContent = 'Signed in. Opening dashboard…';
       kvm.startSession(r.data.token, r.data.user);
       kvm.toDashboard();
-    } else {
-      fail(kvm.message(r.data, 'The sign-in failed.'));
+      return;
     }
+    setSubmitting(false);
+    fail(r ? kvm.message(r.data, 'The sign-in failed.') : 'Cannot reach the board.');
   });
+  setSubmitting(false);
 })();

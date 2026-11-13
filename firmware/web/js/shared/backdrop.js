@@ -8,7 +8,7 @@
   const GLYPHS = [...'▄▀█░▒▓▐▌▖▗▘▝▙▛▜▟'];
   const CELL = 16;
   const FRAME_MS = 55;
-  const WARM_UP_STEPS = 80;
+  const WARM_UP_STEPS = 12;
 
   let columns = [];
   let width = 0;

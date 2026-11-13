@@ -78,26 +78,33 @@
     wifiPoint.setAttribute('visibility', value === null ? 'hidden' : 'visible');
   };
 
-  const refreshStatus = async () => {
-    const r = await api('/health');
-    if (!r || !r.ok) { recordWifiSignal(null); return; }
-    const d = r.data;
-    recordWifiSignal(d.rssi);
-    const node = fill(tpl('tpl-status'), {
-      keyboard: d.keyboard ? 'Connected' : 'Not connected',
-      ip: d.ip,
-      uptime: window.kvm.uptime(d.uptime),
-      kvm: d.kvm.name,
-      version: d.version,
-    });
-    node.querySelector('.status-connection').dataset.connected = String(d.keyboard);
-    statusEl.replaceChildren(node);
+  let statusLoading = false;
+  const refreshStatus = async (background = false) => {
+    if (statusLoading) return;
+    statusLoading = true;
+    try {
+      const r = await api('/health', { background });
+      if (!r || !r.ok) { recordWifiSignal(null); return; }
+      const d = r.data;
+      recordWifiSignal(d.rssi);
+      const node = fill(tpl('tpl-status'), {
+        keyboard: d.keyboard ? 'Connected' : 'Not connected',
+        ip: d.ip,
+        uptime: window.kvm.uptime(d.uptime),
+        kvm: d.kvm.name,
+        version: d.version,
+      });
+      node.querySelector('.status-connection').dataset.connected = String(d.keyboard);
+      statusEl.replaceChildren(node);
 
 
-    keyboardPill.classList.toggle('on', d.keyboard);
-    keyboardPill.querySelector('[data-f="keyboard"]').textContent = d.keyboard ? 'Keyboard connected' : 'Keyboard not connected';
-    kvmPill.textContent = d.kvm.name;
-    actionsEl.dataset.keyboard = d.keyboard ? 'on' : 'off';
+      keyboardPill.classList.toggle('on', d.keyboard);
+      keyboardPill.querySelector('[data-f="keyboard"]').textContent = d.keyboard ? 'Keyboard connected' : 'Keyboard not connected';
+      kvmPill.textContent = d.kvm.name;
+      actionsEl.dataset.keyboard = d.keyboard ? 'on' : 'off';
+    } finally {
+      statusLoading = false;
+    }
   };
 
   const refreshActions = async () => {
@@ -175,13 +182,13 @@
     table.scrollLeft = scrollLeft;
   };
 
-  const refreshLog = async () => {
+  const refreshLog = async (background = false) => {
     if (logLoading) return;
     logLoading = true;
     logRefresh.disabled = true;
     logEl.setAttribute('aria-busy', 'true');
     try {
-      const r = await api('/log?limit=100');
+      const r = await api('/log?limit=100', { background });
       if (r?.status === 401) return;
       if (!r || !r.ok) {
         logMessage.textContent = r ? window.kvm.message(r.data, 'The log could not be loaded.') : 'Cannot reach the board.';
@@ -210,7 +217,7 @@
     renderLog();
     logSearch.focus();
   });
-  logRefresh.addEventListener('click', refreshLog);
+  logRefresh.addEventListener('click', () => refreshLog());
   logPause.addEventListener('click', () => {
     logPaused = !logPaused;
     logPause.setAttribute('aria-pressed', String(logPaused));
@@ -238,7 +245,7 @@
     if (!r || r.status === 401) return;
     show(window.kvm.message(r.data, 'The action failed'), r.ok ? 'ok' : 'err');
     refreshActions();
-    if (!logPaused) refreshLog();
+    if (window.kvm.view === 'log' && !logPaused) refreshLog();
   });
 
   document.addEventListener('kvm:view', (e) => {
@@ -247,8 +254,8 @@
   });
 
   refreshStatus();
-  setInterval(refreshStatus, STATUS_POLL_MS);
+  setInterval(() => { if (!document.hidden) refreshStatus(true); }, STATUS_POLL_MS);
   setInterval(() => {
-    if (window.kvm.view === 'log' && !logPaused) refreshLog();
+    if (!document.hidden && window.kvm.view === 'log' && !logPaused) refreshLog(true);
   }, LOG_POLL_MS);
 })();

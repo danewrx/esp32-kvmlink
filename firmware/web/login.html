@@ -8,23 +8,19 @@
   <script src="/assets/js/shared/project.js" defer></script>
   <script src="/assets/js/shared/project-ui.js" defer></script>
   <link rel="stylesheet" href="/assets/css/shared/base.css">
-  <link rel="stylesheet" href="/assets/css/pages/dashboard.css">
   <link rel="stylesheet" href="/assets/css/pages/login.css">
-  <link rel="stylesheet" href="/assets/css/pages/setup.css">
-  <link rel="stylesheet" href="/assets/css/shared/controls.css">
   <script src="/assets/js/shared/kvm.js" defer></script>
   <script src="/assets/js/auth/login.js" defer></script>
   <script src="/assets/js/shared/backdrop.js" defer></script>
 </head>
 <body class="auth">
-  <canvas id="backdrop" aria-hidden="true"></canvas>
-  <main>
+  <noscript><p class="err">This page needs JavaScript.</p></noscript>
+  <canvas id="backdrop" aria-hidden="true" hidden></canvas>
+  <main hidden>
     <div class="auth-box">
-      <noscript><p class="err">This page needs JavaScript.</p></noscript>
-
       <p id="banner" class="err" role="alert" hidden></p>
 
-      <form id="login" class="card">
+      <form id="login" class="card" aria-busy="true">
         <div class="logo">
           <h1 class="sr-only" data-project-text="shortName"></h1>
           <pre aria-hidden="true">▄█████▄ ▄██████ ███████       ██  ▄██ ██   ██ ▄██████▄
@@ -37,7 +33,8 @@
         <input id="username" autocomplete="username" autocapitalize="none" autofocus>
         <label for="password">Password</label>
         <input id="password" type="password" autocomplete="current-password">
-        <button type="submit">Sign in</button>
+        <button type="submit" disabled><span class="login-submit-spinner" aria-hidden="true"></span><span data-submit-label>Loading…</span></button>
+        <p id="login-status" class="sr-only" role="status"></p>
         <p class="forgot"><a href="#" id="forgot">Forgot password?</a></p>
       </form>
     </div>

@@ -1,7 +1,8 @@
 (async () => {
   const kvm = window.kvm;
+  const domReady = new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
   let project;
-  try { project = await window.projectReady; } catch (error) { return; }
+  try { [project] = await Promise.all([window.projectReady, domReady]); } catch (error) { return; }
 
   // Back after signing out can restore this page from the cache
   const guard = () => {
@@ -47,7 +48,6 @@
     if (event.detail !== 'account' && passwordDialog.open) passwordDialog.close();
   });
 
-  document.body.classList.remove('pending');
   document.getElementById('whoami-name').textContent = kvm.user();
 
   // Scripts for a view listen for kvm:view.
@@ -276,4 +276,6 @@
     kvm.toLogin();
   });
   showView();
+  document.body.classList.remove('pending');
+  kvm.finishStartup();
 })();

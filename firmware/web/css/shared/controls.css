@@ -79,7 +79,6 @@ input:not([type=checkbox]):not([type=radio]), select {
 .segments span { display: block; padding: .4rem .25rem; border-radius: .55rem; text-align: center; }
 .segments input:checked + span { background: var(--text); color: var(--bg); }
 .segments input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
-:root[data-accent="custom"] { --accent: var(--custom-accent, #8ab4ff); }
 .accent-options { display: flex; flex-wrap: wrap; gap: .8rem; padding: .3rem; }
 .swatch { position: relative; display: block; width: 2.8rem; height: 2.8rem; cursor: pointer; }
 .swatch > input { position: absolute; width: 1px; height: 1px; opacity: 0; }

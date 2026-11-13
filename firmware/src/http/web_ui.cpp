@@ -1,5 +1,6 @@
 #include "http/web_ui.h"
 #include "project_asset.h"
+#include "web_asset_cache.h"
 
 #include <Arduino.h>
 #include "net/provisioning.h"
@@ -67,6 +68,24 @@ static const Asset ASSETS[] = {
 
 static WebServer *web = nullptr;
 
+static bool acceptsGzip() {
+  String encodings = web->header("Accept-Encoding");
+  while (encodings.length()) {
+    int comma = encodings.indexOf(',');
+    String option = comma < 0 ? encodings : encodings.substring(0, comma);
+    encodings = comma < 0 ? String() : encodings.substring(comma + 1);
+    int semicolon = option.indexOf(';');
+    String name = semicolon < 0 ? option : option.substring(0, semicolon);
+    name.trim();
+    if (!name.equalsIgnoreCase("gzip")) continue;
+    if (semicolon < 0) return true;
+    String parameters = option.substring(semicolon + 1);
+    parameters.trim();
+    return !parameters.startsWith("q=") || parameters.substring(2).toFloat() > 0;
+  }
+  return false;
+}
+
 static void serveAsset(const Asset &asset) {
   bool isPage = strcmp(asset.path, "/") == 0 || strcmp(asset.path, "/login") == 0;
   if (isPage && provisioningActive()) {
@@ -80,6 +99,22 @@ static void serveAsset(const Asset &asset) {
   web->sendHeader("Content-Security-Policy",
                   "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' https: http:; "
                   "base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  for (const WebAssetCache &cached : WEB_ASSET_CACHE) {
+    if (strcmp(cached.path, asset.path) != 0) continue;
+    web->sendHeader("ETag", cached.etag);
+    if (cached.gzip) web->sendHeader("Vary", "Accept-Encoding");
+    String requested = web->header("If-None-Match");
+    if (requested == "*" || requested.indexOf(cached.etag) >= 0) {
+      web->send(304);
+      return;
+    }
+    if (cached.gzip && acceptsGzip()) {
+      web->sendHeader("Content-Encoding", "gzip");
+      web->send_P(200, asset.contentType, (PGM_P)cached.gzip, cached.size);
+      return;
+    }
+    break;
+  }
   web->send_P(200, asset.contentType, (PGM_P)asset.start, asset.end - asset.start);
 }
 

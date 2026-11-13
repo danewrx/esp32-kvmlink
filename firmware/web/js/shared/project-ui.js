@@ -6,6 +6,7 @@
       project = await window.projectReady;
     } catch (error) {
       document.body.classList.remove('pending');
+      window.kvm?.finishStartup(true);
       const message = document.getElementById('banner') || document.createElement('p');
       message.className = 'err';
       message.setAttribute('role', 'alert');

@@ -8,6 +8,7 @@
 :root[data-accent="orange"] { --accent: light-dark(#a84908, #ffb47d); }
 :root[data-accent="green"] { --accent: light-dark(#26703b, #8bd89e); }
 :root[data-accent="teal"] { --accent: light-dark(#087573, #7bd8d3); }
+:root[data-accent="custom"] { --accent: var(--custom-accent, #8ab4ff); }
 body { margin: 0; background: var(--bg); color: var(--text); accent-color: var(--accent); }
 a { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

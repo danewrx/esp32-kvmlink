@@ -8,6 +8,26 @@
   const kvm = {};
   window.kvm = kvm;
 
+  const startup = document.getElementById('startup-loading');
+  const progress = document.getElementById('page-loading');
+  const shell = document.querySelector('.shell');
+  let foregroundRequests = 0;
+  let startupReady = false;
+  let startupFinished = !startup;
+  const updateLoading = () => {
+    if (startupReady && foregroundRequests === 0) startupFinished = true;
+    if (startup) startup.hidden = startupFinished;
+    if (shell) shell.inert = !startupFinished;
+    if (progress) progress.hidden = !startupFinished || foregroundRequests === 0;
+  };
+  kvm.finishStartup = (force = false) => {
+    startupReady = true;
+    if (force) startupFinished = true;
+    updateLoading();
+  };
+  updateLoading();
+
+
   kvm.signedIn = () => !!sessionStorage.getItem(TOKEN_KEY);
   kvm.user = () => sessionStorage.getItem(USER_KEY) || '';
 
@@ -38,6 +58,7 @@
   // Resolves to { status, ok, data }, or null when the board cannot be reached.
   // A 401 on a signed-in request ends the session. Pass { anonymous: true } to skip both.
   kvm.api = async (path, options = {}) => {
+    if (!options.background) { foregroundRequests++; updateLoading(); }
     const token = options.anonymous ? null : sessionStorage.getItem(TOKEN_KEY);
     const headers = token ? { Authorization: 'Bearer ' + token } : {};
     const controller = new AbortController();
@@ -53,6 +74,7 @@
       return null;
     } finally {
       clearTimeout(timer);
+      if (!options.background) { foregroundRequests--; updateLoading(); }
     }
   };
 
