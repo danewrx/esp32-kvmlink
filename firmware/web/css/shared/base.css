@@ -2,13 +2,15 @@
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 :root { --text-title: 1.15rem; --text-section: 1rem; --text-body: 1rem; --text-small: .85rem; --text-caption: .75rem; --text-micro: .7rem; --weight-heading: 600; --weight-medium: 500; --ok: light-dark(#166534, #86d49a); --err: light-dark(#b42318, #ff9c97); --warning: light-dark(#806000, #e6c252); }
-:root { --accent: light-dark(#175cd3, #8ab4ff); }
+:root { --accent: light-dark(#a83f49, #f0a0a5); }
+:root[data-accent="red"] { --accent: light-dark(#a83f49, #f0a0a5); }
+:root[data-accent="blue"] { --accent: light-dark(#175cd3, #8ab4ff); }
 :root[data-accent="purple"] { --accent: light-dark(#7135b8, #c4a0ff); }
 :root[data-accent="pink"] { --accent: light-dark(#b42373, #ff9ccc); }
 :root[data-accent="orange"] { --accent: light-dark(#a84908, #ffb47d); }
 :root[data-accent="green"] { --accent: light-dark(#26703b, #8bd89e); }
 :root[data-accent="teal"] { --accent: light-dark(#087573, #7bd8d3); }
-:root[data-accent="custom"] { --accent: var(--custom-accent, #8ab4ff); }
+:root[data-accent="custom"] { --accent: var(--custom-accent, #f0a0a5); }
 body { margin: 0; background: var(--bg); color: var(--text); accent-color: var(--accent); }
 a { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -47,3 +49,10 @@ body.auth, body.setup { display: flow-root; isolation: isolate; min-height: 100v
 @keyframes ambient-tide { from { transform: translate3d(-3%, 4%, 0) rotate(-4deg); opacity: .65; } to { transform: translate3d(5%, -3%, 0) rotate(5deg); opacity: .95; } }
 @keyframes ambient-undertow { from { transform: translate3d(4%, 2%, 0) scale(1); opacity: .45; } to { transform: translate3d(-6%, -4%, 0) scale(1.15); opacity: .8; } }
 @media (prefers-reduced-motion: reduce) { .ambient-wash { animation: none; } }
+
+.ascii-logo { color: light-dark(#000, #fff); -webkit-text-stroke: .15px currentColor; }
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  .brand:hover .ascii-logo { background-image: linear-gradient(110deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 55%, var(--bg)) 25%, var(--accent) 45%, color-mix(in srgb, var(--accent) 55%, white) 60%, var(--accent) 80%, var(--accent) 100%); background-size: 250% 100%; background-clip: text; -webkit-background-clip: text; color: transparent; animation: ascii-shimmer 9s ease-in-out infinite alternate; }
+}
+@keyframes ascii-shimmer { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+@media (prefers-reduced-motion: reduce) { .brand:hover .ascii-logo { animation: none; } }

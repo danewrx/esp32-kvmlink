@@ -1,12 +1,12 @@
 (() => {
   const preferences = [
     { name: 'theme', key: 'kvm-theme', values: ['auto', 'light', 'dark'], fallback: 'auto' },
-    { name: 'accent', key: 'kvm-accent', values: ['blue', 'purple', 'pink', 'orange', 'green', 'teal', 'custom'], fallback: 'blue' },
+    { name: 'accent', key: 'kvm-accent', values: ['red', 'blue', 'purple', 'pink', 'orange', 'green', 'teal', 'custom'], fallback: 'red' },
   ];
 
   const customKey = 'kvm-custom-accent';
   const applyCustom = (value) => {
-    const colour = /^#[0-9a-f]{6}$/i.test(value) ? value : '#8ab4ff';
+    const colour = /^#[0-9a-f]{6}$/i.test(value) ? value : '#f0a0a5';
     document.documentElement.style.setProperty('--custom-accent', colour);
     const picker = document.getElementById('custom-accent');
     if (picker) picker.value = colour;
