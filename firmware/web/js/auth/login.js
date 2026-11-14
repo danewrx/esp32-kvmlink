@@ -1,6 +1,7 @@
 (() => {
   const kvm = window.kvm;
-  document.addEventListener('DOMContentLoaded', () => {
+  document.addEventListener('DOMContentLoaded', async () => {
+    try { await window.projectReady; } catch (error) { /* The shared loader displays the error. */ }
     document.querySelector('main').hidden = false;
     document.getElementById('backdrop').hidden = false;
     document.getElementById('username').focus({ preventScroll: true });

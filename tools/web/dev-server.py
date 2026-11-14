@@ -676,6 +676,7 @@ class MockBoard:
             return 200, {"token": token, "user": self.user, "role": "admin", "expiresIn": 1800}
 
         if path == "/api/recovery" and method == "GET":
+            setup_network = json.loads((Path(ROOT) / "project.json").read_text())["setupNetworkName"] + "-C0E8"
             return 200, {
                 "title": "Forgot your password?",
                 "intro": "Passwords cannot be recovered, but you can reset the accounts from the KVM itself. "
@@ -688,7 +689,7 @@ class MockBoard:
                      "steps": "Hold the BOOT button for 10 seconds until the LED turns red, then let go.",
                      "effect": "Removes all accounts, API keys and the Wi-Fi settings."},
                 ],
-                "after": "The KVM restarts after the LED flashes green. Join the Wi-Fi network called KVM-Setup-C0E8 "
+                "after": f"The KVM restarts after the LED flashes green. Join the Wi-Fi network called {setup_network} "
                          "and create a new admin account on the page that opens.",
             }
 

@@ -1,8 +1,10 @@
 {
   "schemaVersion": 1,
-  "name": "NET-KVM",
-  "shortName": "KVM",
+  "name": "KVMLink",
+  "shortName": "KVMLink",
+  "loginLogo": ".-. .-..-. .-..-.   .-..-.   .-..-. .-..-. .-.\n| |/ / | | | ||  `.'  || |   | ||  `| || |/ / \n| |\\ \\ \\ \\_/ /| |\\ /| || `--.| || |\\  || |\\ \\ \n`-' `-' `---' `-' ` `-'`----'`-'`-' `-'`-' `-'",
   "tagline": "Your offline KVM, connected!",
+  "setupNetworkName": "KVMLink-Setup",
   "github": {
     "owner": "danewrx",
     "repository": "net-kvm-esp32"
@@ -37,6 +39,7 @@
     "discordDescription": "Chat with the community, share your setup and get help."
   },
   "_notes": {
+    "setupNetworkName": "Setup Wi-Fi network prefix. Firmware appends a hyphen and four device-specific hexadecimal digits, for example KVMLink-Setup-C0E8. Maximum 27 UTF-8 bytes; changing it requires rebuilding and flashing the firmware.",
     "schemaVersion": "Manifest format version understood by the app.",
     "name": "Full product name in About and text containing {name}.",
     "shortName": "Sidebar brand, sign-in/setup branding and browser tab titles.",
@@ -69,6 +72,7 @@
     "text.supportNote": "Guidance below the GitHub and Discord options in Support/Contribute.",
     "text.shareIntro": "Introduction in the Share the project card in Donate.",
     "text.githubDescription": "Description inside the GitHub option in Support/Contribute.",
-    "text.discordDescription": "Description inside the Discord option in Support/Contribute."
+    "text.discordDescription": "Description inside the Discord option in Support/Contribute.",
+    "loginLogo": "ASCII artwork shown on the sign-in card and desktop sidebar. Newline characters separate rows; accessible labels use the project name."
   }
 }

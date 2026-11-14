@@ -1,3 +1,4 @@
+#include "project_config.h"
 #include "net/provisioning.h"
 
 #include <Arduino.h>
@@ -84,8 +85,8 @@ static const char *failureText(uint8_t reason) {
 static String apName() {
   uint8_t mac[6];
   WiFi.macAddress(mac);
-  char name[20];
-  snprintf(name, sizeof(name), "KVM-Setup-%02X%02X", mac[4], mac[5]);
+  char name[33];
+  snprintf(name, sizeof(name), "%s-%02X%02X", SETUP_NETWORK_NAME, mac[4], mac[5]);
   return name;
 }
 
