@@ -1,8 +1,6 @@
 /* sign-in page */
-body.auth main[hidden], #backdrop[hidden] { display: none; }
+body.auth main[hidden] { display: none; }
 body.auth main { box-sizing: border-box; max-width: none; min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; }
-#backdrop { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; color: CanvasText; opacity: .3; pointer-events: none; }
-body.auth::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at center, transparent 15%, Canvas 90%); }
 .auth-box { width: 100%; max-width: 26rem; }
 .card { container-type: inline-size; padding: 1.5rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); box-shadow: none; }
 .logo { display: flex; justify-content: center; margin: 0 0 1.25rem; }

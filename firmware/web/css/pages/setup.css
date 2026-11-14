@@ -145,6 +145,7 @@ body.setup main { box-sizing: border-box; width: 100%; max-width: 60rem; height:
   body.setup main { height: min(100dvh, 54rem); min-height: 0; margin-block: max(0px, calc((100dvh - 54rem) / 2)); padding-block: 1.5rem; }
 }
 @media (max-width: 56rem) {
+  body.setup #backdrop { display: none; }
   body.setup { background: var(--bg); }
   body.setup main { max-width: none; min-height: 0; padding: 0; justify-content: flex-start; }
   .setup-brand { flex: none; margin: 0; padding: max(1.5rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right)) 1.5rem max(1.5rem, env(safe-area-inset-left)); }

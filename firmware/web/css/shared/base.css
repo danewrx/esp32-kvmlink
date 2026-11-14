@@ -37,3 +37,13 @@ button small { display: block; font-size: var(--text-micro); font-weight: 400; o
 button.danger { border-color: color-mix(in srgb, var(--err) 35%, transparent); color: var(--err); background: color-mix(in srgb, var(--err) 6%, transparent); }
 button.danger:hover:not(:disabled) { border-color: color-mix(in srgb, var(--err) 55%, transparent); background: color-mix(in srgb, var(--err) 12%, transparent); }
 
+
+body.auth, body.setup { display: flow-root; isolation: isolate; min-height: 100vh; min-height: 100dvh; }
+#backdrop[hidden] { display: none; }
+#backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--bg); }
+.ambient-wash { position: absolute; inset: -20%; background: radial-gradient(ellipse at 15% 75%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 55%), radial-gradient(ellipse at 80% 20%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 50%); animation: ambient-tide 32s ease-in-out infinite alternate; }
+.ambient-wash:nth-child(2) { background: radial-gradient(ellipse at 75% 85%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%); animation: ambient-undertow 43s ease-in-out infinite alternate; animation-delay: -20s; }
+#backdrop[data-paused="true"] .ambient-wash { animation-play-state: paused; }
+@keyframes ambient-tide { from { transform: translate3d(-3%, 4%, 0) rotate(-4deg); opacity: .65; } to { transform: translate3d(5%, -3%, 0) rotate(5deg); opacity: .95; } }
+@keyframes ambient-undertow { from { transform: translate3d(4%, 2%, 0) scale(1); opacity: .45; } to { transform: translate3d(-6%, -4%, 0) scale(1.15); opacity: .8; } }
+@media (prefers-reduced-motion: reduce) { .ambient-wash { animation: none; } }
