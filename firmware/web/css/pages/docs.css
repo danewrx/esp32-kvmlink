@@ -1,0 +1,26 @@
+body.api-docs { min-height: 100dvh; }
+.docs-header { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding: 1rem 1.5rem; border-bottom: 1px solid var(--line); font-size: var(--text-small); }
+.docs-header a { text-decoration: none; }
+.docs-header a:hover { text-decoration: underline; }
+.api-docs main { max-width: 80rem; }
+#docs-status { padding: 1rem; }
+.swagger-ui { color: var(--text); }
+.swagger-ui .svg-assets { position: absolute; width: 0; height: 0; }
+.swagger-ui .wrapper { padding: 0; }
+.swagger-ui .information-container .info { margin: 1.5rem 0; }
+.swagger-ui .info .title, .swagger-ui .info p, .swagger-ui .info li, .swagger-ui .info h1, .swagger-ui .info h2, .swagger-ui .info h3, .swagger-ui .opblock-tag, .swagger-ui .opblock .opblock-summary-description, .swagger-ui .opblock-description-wrapper p, .swagger-ui .opblock-title_normal, .swagger-ui .parameter__name, .swagger-ui .parameter__type, .swagger-ui .parameter__in, .swagger-ui .parameter__deprecated, .swagger-ui .parameters-col_description p, .swagger-ui .response-col_status, .swagger-ui .response-col_description, .swagger-ui table thead tr td, .swagger-ui table thead tr th, .swagger-ui label, .swagger-ui .btn, .swagger-ui .tab li, .swagger-ui .model-title, .swagger-ui .model, .swagger-ui .servers-title, .swagger-ui .opblock-section-header label { color: var(--text); }
+.swagger-ui .scheme-container, .swagger-ui .dialog-ux .modal-ux { background: var(--panel); box-shadow: none; border: 1px solid var(--line); border-radius: .75rem; }
+.swagger-ui .dialog-ux .modal-ux-header h3, .swagger-ui .dialog-ux .modal-ux-content h4, .swagger-ui .dialog-ux .modal-ux-content p { color: var(--text); }
+.swagger-ui .opblock .opblock-section-header { background: var(--control); box-shadow: none; }
+.swagger-ui .opblock .opblock-section-header h4 { color: var(--text); }
+.swagger-ui input, .swagger-ui select, .swagger-ui textarea { background: var(--control); color: var(--text); border-color: var(--line); }
+.swagger-ui textarea { min-height: 8rem; }
+.swagger-ui .opblock-tag { border-color: var(--line); }
+.swagger-ui .opblock-tag svg, .swagger-ui .opblock-control-arrow svg, .swagger-ui .authorization__btn svg, .swagger-ui .expand-operation svg, .swagger-ui .dialog-ux .close-modal svg { fill: var(--text); }
+.swagger-ui .auth-container { border-color: var(--line); }
+.swagger-ui .btn.authorize { border-color: var(--accent); color: var(--accent); }
+.swagger-ui .btn.authorize svg { fill: var(--accent); }
+.swagger-ui .info a { color: var(--accent); }
+@media (max-width: 40rem) { .docs-header { padding: 1rem; } .docs-header > span { display: none; } .swagger-ui .info .title { font-size: 1.7rem; } }
+
+.swagger-ui select { appearance: auto; background-image: none; }

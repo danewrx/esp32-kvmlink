@@ -11,6 +11,11 @@
   extern "C" const uint8_t _binary_web_##name##_end[]
 
 EMBEDDED(index_html);
+EMBEDDED(docs_html);
+EMBEDDED(js_docs_docs_js);
+EMBEDDED(js_vendor_swagger_ui_swagger_ui_bundle_js);
+EMBEDDED(css_vendor_swagger_ui_swagger_ui_css);
+EMBEDDED(css_pages_docs_css);
 EMBEDDED(login_html);
 EMBEDDED(js_shared_kvm_js);
 EMBEDDED(js_auth_login_js);
@@ -41,6 +46,12 @@ struct Asset {
 };
 
 static const Asset ASSETS[] = {
+  {"/docs", "text/html; charset=utf-8", _binary_web_docs_html_start, _binary_web_docs_html_end},
+  {"/openapi.json", "application/json; charset=utf-8", OPENAPI_JSON, OPENAPI_JSON + sizeof(OPENAPI_JSON)},
+  {"/assets/js/docs/docs.js", "text/javascript; charset=utf-8", _binary_web_js_docs_docs_js_start, _binary_web_js_docs_docs_js_end},
+  {"/assets/js/vendor/swagger-ui/swagger-ui-bundle.js", "text/javascript; charset=utf-8", _binary_web_js_vendor_swagger_ui_swagger_ui_bundle_js_start, _binary_web_js_vendor_swagger_ui_swagger_ui_bundle_js_end},
+  {"/assets/css/vendor/swagger-ui/swagger-ui.css", "text/css; charset=utf-8", _binary_web_css_vendor_swagger_ui_swagger_ui_css_start, _binary_web_css_vendor_swagger_ui_swagger_ui_css_end},
+  {"/assets/css/pages/docs.css", "text/css; charset=utf-8", _binary_web_css_pages_docs_css_start, _binary_web_css_pages_docs_css_end},
   {"/assets/js/shared/project-ui.js", "text/javascript; charset=utf-8", _binary_web_js_shared_project_ui_js_start, _binary_web_js_shared_project_ui_js_end},
   {"/project.json", "application/json; charset=utf-8", PROJECT_MANIFEST, PROJECT_MANIFEST + sizeof(PROJECT_MANIFEST)},
   {"/assets/js/shared/project.js", "text/javascript; charset=utf-8", _binary_web_js_shared_project_js_start, _binary_web_js_shared_project_js_end},
@@ -120,6 +131,9 @@ static void serveAsset(const Asset &asset) {
 
 void webUiRegister(WebServer &server) {
   web = &server;
+  for (const char *path : {"/docs/", "/swagger"}) {
+    server.on(path, HTTP_GET, []() { web->sendHeader("Location", "/docs"); web->send(302); });
+  }
   for (const Asset &asset : ASSETS) {
     server.on(asset.path, HTTP_GET, [&asset]() { serveAsset(asset); });
   }

@@ -40,7 +40,7 @@ _spec = importlib.util.spec_from_file_location("catalog_builder", Path(ROOT) / "
 catalog_builder = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(catalog_builder)
 
-PAGES = {"/": "index.html", "/login": "login.html", "/setup": "setup.html"}
+PAGES = {"/": "index.html", "/login": "login.html", "/setup": "setup.html", "/docs": "docs.html"}
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".jpg": "image/jpeg", ".png": "image/png"}
 
 # What the board sends with every page, so a change the real device would block is blocked here too.
@@ -601,7 +601,7 @@ class MockBoard:
                 if wanted != self.profile["id"]:
                     self.use_profile(wanted)
                     self.add_log("127.0.0.1", "kvm:select", 200, user, "user")
-            return 200, {"active": {"id": self.profile["id"], "name": self.profile["name"]},
+            payload = {"active": {"id": self.profile["id"], "name": self.profile["name"]},
                          "storageReady": True, "maxManifestBytes": catalog_builder.MAX_BYTES,
                          "profileSlots": {"used": len(self.listed_profiles()), "max": MAX_PROFILES,
                                           "message": f"{len(self.listed_profiles())} of {MAX_PROFILES} profile slots in use",
@@ -614,6 +614,8 @@ class MockBoard:
                                        "builtin": p == self.profiles[0],
                                        "removeConfirm": "Uninstall " + p["name"] + "? All API keys created for this KVM will be permanently revoked. Reinstalling it will require new keys.",
                                        "canRemove": p != self.profiles[0] and p["id"] != self.profile["id"]} for p in self.listed_profiles()]}
+            payload["active"] = next(p for p in payload["profiles"] if p["id"] == self.profile["id"])
+            return 200, payload
 
         if path == "/actions" and method == "GET":
             out = []
@@ -968,6 +970,13 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def static(self, path):
+        if path in ("/docs/", "/swagger"):
+            self.send(302, b"", None, {**SECURITY_HEADERS, "Location": "/docs"})
+            return True
+        if path == "/openapi.json":
+            self.send(200, (Path(ROOT) / "api/openapi.json").read_bytes(),
+                      "application/json; charset=utf-8", SECURITY_HEADERS)
+            return True
         if path == "/project.json":
             self.send(200, (Path(ROOT) / "project.json").read_bytes(),
                       "application/json; charset=utf-8", SECURITY_HEADERS)
