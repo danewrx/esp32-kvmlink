@@ -1,0 +1,3532 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Device control API",
+    "version": "1.0.0",
+    "description": "Control an existing KVM through USB keyboard hotkeys.\n\nQuick start:\n1. Sign in with POST /api/login, then paste the returned session token using Set token.\n2. Use GET /api/scopes to discover installed profiles and scopes.\n3. Create a least-privilege key using POST /api/keys, then use that key in Set token.\n4. Discover actions using GET /actions and execute POST /action/{id}.\n\nRequests use Authorization: Bearer <token>; there are no cookies. Use the exact case and single space in Bearer followed by the token, with no surrounding whitespace. API keys are permanently bound to a profile and do not require that profile to be selected in the dashboard. Management endpoints require a session. Form bodies use application/x-www-form-urlencoded, not application/json. Errors provide machine-readable error and human-readable message fields. Unix times are seconds and may be zero until the board clock synchronises.\n\nSend request makes real API calls to this device. Action execution controls the attached KVM. Password changes, key revocations and profile removal take effect immediately. The API documentation version describes this contract; /health reports the firmware build."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "This device or local mock server"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Discovery"
+    },
+    {
+      "name": "Actions"
+    },
+    {
+      "name": "Activity"
+    },
+    {
+      "name": "Authentication"
+    },
+    {
+      "name": "API keys"
+    },
+    {
+      "name": "KVM profiles"
+    },
+    {
+      "name": "Catalogue"
+    },
+    {
+      "name": "Setup"
+    }
+  ],
+  "security": [
+    {
+      "SessionBearer": []
+    },
+    {
+      "ApiKeyBearer": []
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "get_health",
+        "summary": "Read device health",
+        "tags": [
+          "Discovery"
+        ],
+        "description": "Public status; does not reveal accounts or keys.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/actions": {
+      "get": {
+        "operationId": "get_actions",
+        "summary": "Discover actions for a KVM profile",
+        "tags": [
+          "Actions"
+        ],
+        "description": "Public requests use the selected profile and omit last-run details. A session uses the selected profile. An API key uses its own installed profile, regardless of the dashboard selection. The list is not filtered by scopes; execution is authorised separately.",
+        "security": [
+          {},
+          {
+            "SessionBearer": []
+          },
+          {
+            "ApiKeyBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Action"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "A public request uses the dashboard-selected profile. A valid API key selects its own bound profile instead.",
+          "The list is not filtered by permissions. Sending an action still requires its scope.",
+          "Public responses omit last-run information. Reading /actions does not refresh a session’s idle timer."
+        ]
+      }
+    },
+    "/action/{id}": {
+      "post": {
+        "operationId": "post_action_id",
+        "summary": "Send an action to the KVM",
+        "tags": [
+          "Actions"
+        ],
+        "description": "Sends real USB keyboard hotkeys. Requires the action scope (for example actions:pc1). API keys target their bound profile; changing the dashboard selection is unnecessary. Confirmation text from /actions must be handled by the client; this endpoint does not prompt.",
+        "security": [
+          {
+            "SessionBearer": []
+          },
+          {
+            "ApiKeyBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "USB keyboard unavailable, or insufficient resources.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Action ID returned by GET /actions.",
+            "schema": {
+              "type": "string",
+              "example": "pc1",
+              "minLength": 1,
+              "maxLength": 24,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "x-requirements": [
+                "Use an action ID returned by GET /actions for the intended credential."
+              ]
+            }
+          }
+        ],
+        "x-required-scope": "actions:{id}",
+        "x-requirements": [
+          "A valid session or API key is required, with the action’s corresponding permission.",
+          "API keys execute against their bound installed profile. The profile does not need to be selected in the dashboard.",
+          "The USB keyboard must be connected. An unavailable keyboard returns 503.",
+          "Read GET /actions for available IDs and optional confirmation text. The caller handles confirmation before sending this request."
+        ]
+      }
+    },
+    "/log": {
+      "get": {
+        "operationId": "get_log",
+        "summary": "Read the activity log",
+        "tags": [
+          "Activity"
+        ],
+        "description": "Newest entries first. Requires log:read or an admin session. Reading does not extend the session idle timeout. Repeated identical failures may coalesce into one entry.",
+        "security": [
+          {
+            "SessionBearer": []
+          },
+          {
+            "ApiKeyBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Log"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Clamped to the in-memory log capacity.",
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "minimum": 1,
+              "maximum": 100,
+              "x-requirements": [
+                "Values outside the displayed range are clamped rather than rejected."
+              ]
+            }
+          }
+        ],
+        "x-required-scope": "log:read",
+        "x-requirements": [
+          "Requires log:read or an administrator session.",
+          "limit is clamped to the in-memory capacity. The current default capacity is 100 entries.",
+          "Logs are kept in memory and are lost on reboot. Reading /log does not refresh the session idle timer."
+        ]
+      }
+    },
+    "/api/login": {
+      "post": {
+        "operationId": "post_api_login",
+        "summary": "Create a session",
+        "tags": [
+          "Authentication"
+        ],
+        "description": "Send form-encoded credentials, then enter the returned token in the API explorer’s Set token dialog. No cookies are used.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Login"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request; inspect message.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Respect the Retry-After header and retryAfter seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until retry is allowed.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "example": "admin",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "x-maxBytes": 64,
+                    "x-minBytes": 1,
+                    "x-requirements": [
+                      "Whitespace is trimmed before the length check. Account lookup is case-insensitive. Accounts are created with the setup username rules."
+                    ]
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true,
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "x-maxBytes": 256,
+                    "x-minBytes": 1,
+                    "x-requirements": [
+                      "Must match the existing account password exactly. This is the login request limit; new passwords use the creation rules."
+                    ]
+                  }
+                },
+                "required": [
+                  "username",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "Send credentials as application/x-www-form-urlencoded, not JSON.",
+          "Login and password changes share a credential-check rate limiter. On HTTP 429, wait for Retry-After before retrying.",
+          "Sessions live in memory and are invalidated by reboot. The response expiresIn reports the idle timeout; the default is 30 minutes, with a 12-hour absolute lifetime unless firmware settings override it."
+        ]
+      }
+    },
+    "/api/logout": {
+      "post": {
+        "operationId": "post_api_logout",
+        "summary": "Destroy the current session",
+        "tags": [
+          "Authentication"
+        ],
+        "description": "Session token only; API keys cannot sign out a session.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful response; no body."
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session": {
+      "get": {
+        "operationId": "get_api_session",
+        "summary": "Inspect the current credential",
+        "tags": [
+          "Authentication"
+        ],
+        "description": "",
+        "security": [
+          {
+            "SessionBearer": []
+          },
+          {
+            "ApiKeyBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/password": {
+      "post": {
+        "operationId": "post_api_password",
+        "summary": "Change your password",
+        "tags": [
+          "Authentication"
+        ],
+        "description": "Requires a session and the current password. Other sessions for this user are signed out; the current session is retained.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request; inspect message.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Respect the Retry-After header and retryAfter seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until retry is allowed.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Persistent storage or internal operation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "current_password": {
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true,
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "x-maxBytes": 256,
+                    "x-minBytes": 1,
+                    "x-requirements": [
+                      "Must match the authenticated account’s current password exactly."
+                    ]
+                  },
+                  "new_password": {
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-maxBytes": 128,
+                    "x-minBytes": 8,
+                    "x-requirements": [
+                      "Must differ from current_password, comparing exact bytes.",
+                      "Must not equal the authenticated username, ignoring case."
+                    ]
+                  },
+                  "confirm_password": {
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true,
+                    "description": "Optional; must match new_password when supplied.",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-maxBytes": 128,
+                    "x-minBytes": 8,
+                    "x-requirements": [
+                      "Optional. If the field is supplied, it must exactly match new_password; an explicitly empty confirmation is rejected."
+                    ]
+                  }
+                },
+                "required": [
+                  "current_password",
+                  "new_password"
+                ]
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "A valid session token is required; API keys cannot change passwords.",
+          "Successful changes retain the current session and invalidate the user’s other sessions.",
+          "Failed current-password checks count toward the shared login rate limit."
+        ]
+      }
+    },
+    "/api/recovery": {
+      "get": {
+        "operationId": "get_api_recovery",
+        "summary": "Read physical recovery instructions",
+        "tags": [
+          "Authentication"
+        ],
+        "description": "Provides instructions for the physical BOOT button. Does not perform a reset.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recovery"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/keys": {
+      "get": {
+        "operationId": "get_api_keys",
+        "summary": "List API keys and creation options",
+        "tags": [
+          "API keys"
+        ],
+        "description": "Metadata only; existing key secrets cannot be retrieved. Read returned limits and expiry options rather than hard-coding them.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Keys"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_keys",
+        "summary": "Create a profile-bound API key",
+        "tags": [
+          "API keys"
+        ],
+        "description": "The full key is returned once. scopes is a comma-separated list from /api/scopes. Omitting kvm uses the selected profile. Omitting expires_in_days or setting it to 0 means no expiry; positive values require a synchronised clock.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request; inspect message.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current state, storage limits or clock availability.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Persistent storage or internal operation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "example": "Home automation",
+                    "minLength": 1,
+                    "maxLength": 32,
+                    "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                    "x-maxBytes": 64,
+                    "x-requirements": [
+                      "Whitespace is trimmed first. Use valid UTF-8 without control characters."
+                    ]
+                  },
+                  "kvm": {
+                    "type": "string",
+                    "example": "tesmart-dks202-m24",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "x-maxBytes": 40,
+                    "x-requirements": [
+                      "Must name an installed profile returned by GET /api/kvm.",
+                      "Omit the field to use the selected profile. Supplying an empty kvm field is not the same as omitting it."
+                    ]
+                  },
+                  "scopes": {
+                    "type": "string",
+                    "example": "actions:pc1,log:read",
+                    "minLength": 1,
+                    "x-requirements": [
+                      "Comma-separated scope names; surrounding whitespace and empty entries are ignored.",
+                      "At least one recognised scope is required. Obtain names from GET /api/scopes for the chosen profile. Unknown names reject the request.",
+                      "actions grants all profile actions; actions:<group> grants a group; actions:<id> grants an action; log:read grants log access."
+                    ]
+                  },
+                  "expires_in_days": {
+                    "type": "integer",
+                    "default": 0,
+                    "minimum": 0,
+                    "maximum": 3650,
+                    "x-requirements": [
+                      "If non-empty, supply only decimal digits, at most five digits. Signs, decimals and spaces are rejected.",
+                      "Omitting the field, supplying an empty value or using 0 creates a non-expiring key. Positive values require a synchronised device clock."
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "scopes"
+                ]
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "A session is required. Keys cannot create, list or revoke other keys.",
+          "The chosen profile must be installed. The resulting key is bound to it regardless of dashboard selection.",
+          "Read max, clockSet and expiry from GET /api/keys. The default key capacity is 16; a full key store returns 409.",
+          "Store the returned key immediately: it is only returned once."
+        ]
+      }
+    },
+    "/api/keys/{id}": {
+      "delete": {
+        "operationId": "delete_api_keys_id",
+        "summary": "Revoke an API key",
+        "tags": [
+          "API keys"
+        ],
+        "description": "Permanently invalidates the key.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful response; no body."
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Key ID, not the complete secret.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 8,
+              "pattern": "^[0-9a-f]{8}$",
+              "x-requirements": [
+                "Use the key ID from GET /api/keys, not its name or complete secret."
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/api/scopes": {
+      "get": {
+        "operationId": "get_api_scopes",
+        "summary": "Discover scopes for key creation",
+        "tags": [
+          "API keys"
+        ],
+        "description": "Returns installed profiles, action groups and individual scopes. actions grants all actions; log:read is separate. Omitting kvm uses the selected profile.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScopeInfo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "kvm",
+            "in": "query",
+            "required": false,
+            "description": "Installed profile ID.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "x-maxBytes": 40,
+              "x-requirements": [
+                "Must name an installed profile. Omit the query parameter to use the selected one; an empty parameter is rejected."
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/api/kvm": {
+      "get": {
+        "operationId": "get_api_kvm",
+        "summary": "Read installed profiles and selection",
+        "tags": [
+          "KVM profiles"
+        ],
+        "description": "Any valid bearer credential can read selection and installed profiles. This endpoint reports dashboard selection; an API key still executes against its bound profile.",
+        "security": [
+          {
+            "SessionBearer": []
+          },
+          {
+            "ApiKeyBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KvmState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_api_kvm",
+        "summary": "Select the dashboard KVM profile",
+        "tags": [
+          "KVM profiles"
+        ],
+        "description": "Session only. Persists the selection. Does not change the profile bound to existing API keys.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KvmState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Persistent storage or internal operation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "profile": {
+                    "type": "string",
+                    "example": "tesmart-dks202-m24",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "x-maxBytes": 40,
+                    "x-requirements": [
+                      "Must name an installed profile returned by GET /api/kvm.",
+                      "Whitespace is trimmed before lookup."
+                    ]
+                  }
+                },
+                "required": [
+                  "profile"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/kvm/catalog": {
+      "get": {
+        "operationId": "get_api_kvm_catalog",
+        "summary": "Browse the configured catalogue",
+        "tags": [
+          "Catalogue"
+        ],
+        "description": "The board fetches its configured catalogue and annotates install/update availability. Imported custom profiles are not added to this list. May take longer while the board fetches upstream data.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalogue"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream catalogue could not be fetched or validated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "USB keyboard unavailable, or insufficient resources.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "A session is required. Catalogue access needs a reachable configured endpoint.",
+          "HTTPS requires synchronised device time and a certificate accepted by the firmware trust store.",
+          "The response reports canInstall, canUpdate and notice for each item; installed profiles continue to work when the catalogue is unavailable."
+        ]
+      }
+    },
+    "/api/kvm/catalog/source": {
+      "get": {
+        "operationId": "get_api_kvm_catalog_source",
+        "summary": "Read the catalogue endpoint",
+        "tags": [
+          "Catalogue"
+        ],
+        "description": "",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueSource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_api_kvm_catalog_source",
+        "summary": "Change the catalogue endpoint",
+        "tags": [
+          "Catalogue"
+        ],
+        "description": "Use a trusted HTTP(S) catalogue directory or index.json URL. The choice is persisted.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueSource"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request; inspect message.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Persistent storage or internal operation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "x-maxBytes": 512,
+                    "x-minBytes": 1,
+                    "pattern": "^https?://",
+                    "x-requirements": [
+                      "Whitespace is trimmed and a trailing slash is added; the 512-byte limit also applies after normalisation.",
+                      "Use lowercase http:// or https:// with an ASCII DNS hostname or IPv4 address. IPv6 literals are not supported.",
+                      "DNS labels contain letters, digits and hyphens; they must not start or end with a hyphen. Labels are at most 63 bytes; the complete host is at most 253 bytes.",
+                      "An optional port must be 1–65535. Percent escapes must contain two hexadecimal digits.",
+                      "No user information, query string, fragment, spaces, control characters, non-ASCII characters, backslashes, quotes or angle brackets. Literal . and .. path segments are rejected.",
+                      "A URL ending in /index.json is normalised to its containing directory."
+                    ]
+                  }
+                },
+                "required": [
+                  "url"
+                ]
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "Saving the URL changes configuration but does not verify that a usable catalogue exists there.",
+          "Use a source you trust; HTTP does not authenticate the catalogue server."
+        ]
+      },
+      "delete": {
+        "operationId": "delete_api_kvm_catalog_source",
+        "summary": "Restore the default catalogue endpoint",
+        "tags": [
+          "Catalogue"
+        ],
+        "description": "",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueSource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Persistent storage or internal operation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/kvm/install": {
+      "post": {
+        "operationId": "post_api_kvm_install",
+        "summary": "Install or update a catalogue profile",
+        "tags": [
+          "KVM profiles"
+        ],
+        "description": "Uses the configured catalogue, version checks and available storage slots. The built-in or currently selected profile cannot be updated. Select another profile first. Existing versions cannot be changed in place; updates must be newer.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request; inspect message.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "profile": {
+                    "type": "string",
+                    "example": "tesmart-dks203-m24",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "x-maxBytes": 40,
+                    "x-requirements": [
+                      "Must exactly match an ID in GET /api/kvm/catalog."
+                    ]
+                  }
+                },
+                "required": [
+                  "profile"
+                ]
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "A session is required and profile storage must be ready.",
+          "A new profile needs a free slot. Read profileSlots and maxManifestBytes from GET /api/kvm; the built-in profile counts toward the default eight slots.",
+          "The built-in profile cannot be replaced. Select a different profile before updating the active one.",
+          "Versions cannot decrease. Reusing a version is allowed only for byte-for-byte identical manifest contents.",
+          "Updates must retain every existing action ID and its assigned scope bit.",
+          "The catalogue must be reachable. Downloaded ID, version, byte length and SHA-256 digest must match the catalogue entry."
+        ]
+      }
+    },
+    "/api/kvm/import": {
+      "post": {
+        "operationId": "post_api_kvm_import",
+        "summary": "Import a custom profile manifest",
+        "tags": [
+          "KVM profiles"
+        ],
+        "description": "manifest is the complete profile JSON encoded as a string in a form field, not a multipart file upload or JSON request body. The same storage and version rules as catalogue installation apply. Obtain the current size limit from GET /api/kvm.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request; inspect message.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "manifest": {
+                    "type": "string",
+                    "description": "Complete KVM profile manifest JSON.",
+                    "contentMediaType": "application/json",
+                    "minLength": 1,
+                    "maxLength": 24576,
+                    "x-maxBytes": 24576,
+                    "x-minBytes": 1,
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/ProfileManifest"
+                    },
+                    "x-content-example": {
+                      "schemaVersion": 1,
+                      "profileVersion": "1.0.0",
+                      "engine": "usb-hotkeys-v1",
+                      "id": "example-kvm",
+                      "name": "Example KVM",
+                      "brand": "Example",
+                      "model": "Two-port switch",
+                      "hotkeys": {
+                        "prefixTaps": 2,
+                        "holdMs": 50,
+                        "gapMs": 50
+                      },
+                      "groups": [
+                        {
+                          "id": "switch-pc",
+                          "label": "Switch PC"
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "id": "pc1",
+                          "label": "Select PC 1",
+                          "group": "switch-pc",
+                          "prefix": 71,
+                          "keys": [
+                            30
+                          ],
+                          "scopeBit": 0
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "manifest"
+                ]
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "A session is required and profile storage must be ready.",
+          "A new profile needs a free slot. Read profileSlots and maxManifestBytes from GET /api/kvm; the built-in profile counts toward the default eight slots.",
+          "The built-in profile cannot be replaced. Select a different profile before updating the active one.",
+          "Versions cannot decrease. Reusing a version is allowed only for byte-for-byte identical manifest contents.",
+          "Updates must retain every existing action ID and its assigned scope bit.",
+          "The form field contains a complete JSON object encoded as a string, not a multipart upload.",
+          "The decoded manifest is limited to 24,576 UTF-8 bytes and six JSON nesting levels. Only whitespace may follow the closing object.",
+          "Group IDs, action IDs and action scope bits must be unique within their respective lists. Every action must reference a declared group, and every group must contain at least one action.",
+          "Scope bit 18 is reserved for log access. HID usage codes must fall within the ranges in the manifest schema.",
+          "Text limits in the firmware count UTF-8 bytes. Use the JSON format reference below for the complete manifest structure.",
+          "Use major.minor.patch version strings with no leading zeroes and each part at most 1,000,000. Legacy positive integer versions are also accepted as N.0.0 for compatibility."
+        ]
+      }
+    },
+    "/api/kvm/profiles/{id}": {
+      "delete": {
+        "operationId": "delete_api_kvm_profiles_id",
+        "summary": "Uninstall a profile and revoke its keys",
+        "tags": [
+          "KVM profiles"
+        ],
+        "description": "Cannot remove the built-in or selected profile. Successful removal permanently revokes every API key bound to the profile; reinstalling does not restore them. A partial storage failure can leave the profile installed with its keys already revoked.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request; inspect message.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Persistent storage or internal operation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Installed profile ID.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "x-requirements": [
+                "Use an installed profile ID returned by GET /api/kvm."
+              ]
+            }
+          }
+        ],
+        "x-requirements": [
+          "A session is required. The profile must be installed and must not be built-in or currently selected.",
+          "All bound API keys are persistently revoked before the profile is removed. Reinstalling does not restore those keys.",
+          "If removal fails after revocation, the profile may remain installed with its keys already revoked."
+        ]
+      }
+    },
+    "/setup/api/state": {
+      "get": {
+        "operationId": "get_setup_api_state",
+        "summary": "Read provisioning progress",
+        "tags": [
+          "Setup"
+        ],
+        "description": "Available only while physical provisioning/claim mode is active; otherwise returns 404. Calls are unauthenticated and are intended for the first-run setup network. Poll to observe scans, Wi-Fi connection and setup completion.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupState"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Setup is closed; physical provisioning or claim mode must be active.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404."
+        ]
+      }
+    },
+    "/setup/api/scan": {
+      "post": {
+        "operationId": "post_setup_api_scan",
+        "summary": "Start a Wi-Fi scan",
+        "tags": [
+          "Setup"
+        ],
+        "description": "Available only while physical provisioning/claim mode is active; otherwise returns 404. Calls are unauthenticated and are intended for the first-run setup network. Scanning may briefly disconnect clients from the setup network. Read /setup/api/state for results.",
+        "security": [],
+        "responses": {
+          "202": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current state, storage limits or clock availability.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Setup is closed; physical provisioning or claim mode must be active.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404.",
+          "Rejected while state is connecting or connected. Scanning is skipped in claim mode.",
+          "A scan can briefly disconnect clients from the setup network. Read state for the asynchronous results."
+        ]
+      }
+    },
+    "/setup/api/validate": {
+      "post": {
+        "operationId": "post_setup_api_validate",
+        "summary": "Validate a setup step",
+        "tags": [
+          "Setup"
+        ],
+        "description": "Available only while physical provisioning/claim mode is active; otherwise returns 404. Calls are unauthenticated and are intended for the first-run setup network. Does not save accounts or Wi-Fi configuration. The wifi step requires ssid or ssid_manual; account requires all three account fields.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupValidation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request; inspect message.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Setup is closed; physical provisioning or claim mode must be active.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "step": {
+                    "type": "string",
+                    "enum": [
+                      "wifi",
+                      "account"
+                    ]
+                  },
+                  "ssid": {
+                    "type": "string",
+                    "description": "Selected network SSID.",
+                    "maxLength": 32,
+                    "x-maxBytes": 32,
+                    "x-required-when": "step is wifi and ssid_manual is empty or omitted",
+                    "x-requirements": [
+                      "The chosen SSID must contain 1–32 UTF-8 bytes; the name is not trimmed."
+                    ],
+                    "example": "HomeNet"
+                  },
+                  "ssid_manual": {
+                    "type": "string",
+                    "description": "Manual SSID; takes precedence over ssid when non-empty.",
+                    "maxLength": 32,
+                    "x-maxBytes": 32,
+                    "x-required-when": "step is wifi and ssid is empty or omitted",
+                    "x-requirements": [
+                      "The chosen SSID must contain 1–32 UTF-8 bytes; the name is not trimmed.",
+                      "A non-empty ssid_manual overrides ssid."
+                    ]
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true,
+                    "description": "Wi-Fi password; empty for open networks.",
+                    "maxLength": 63,
+                    "x-maxBytes": 63,
+                    "anyOf": [
+                      {
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "x-minBytes": 8,
+                        "x-maxBytes": 63
+                      }
+                    ],
+                    "x-requirements": [
+                      "Omit or leave empty for an open network. Otherwise the Wi-Fi password must contain 8–63 UTF-8 bytes."
+                    ]
+                  },
+                  "username": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32,
+                    "pattern": "^[A-Za-z0-9._-]+$",
+                    "x-maxBytes": 32,
+                    "x-requirements": [
+                      "Whitespace is trimmed first; the username is stored lowercase."
+                    ],
+                    "example": "admin",
+                    "x-required-when": "step is account"
+                  },
+                  "account_password": {
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-maxBytes": 128,
+                    "x-minBytes": 8,
+                    "x-required-when": "step is account",
+                    "x-requirements": [
+                      "Must not equal username, ignoring case."
+                    ]
+                  },
+                  "account_confirm": {
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-maxBytes": 128,
+                    "x-minBytes": 8,
+                    "x-required-when": "step is account",
+                    "x-requirements": [
+                      "Must exactly match account_password."
+                    ]
+                  }
+                },
+                "required": [
+                  "step"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "step": {
+                          "const": "wifi"
+                        }
+                      },
+                      "required": [
+                        "step"
+                      ]
+                    },
+                    "then": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "ssid"
+                          ],
+                          "properties": {
+                            "ssid": {
+                              "minLength": 1
+                            }
+                          }
+                        },
+                        {
+                          "required": [
+                            "ssid_manual"
+                          ],
+                          "properties": {
+                            "ssid_manual": {
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "step": {
+                          "const": "account"
+                        }
+                      },
+                      "required": [
+                        "step"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "username",
+                        "account_password",
+                        "account_confirm"
+                      ]
+                    }
+                  }
+                ],
+                "x-requirements": [
+                  "For step=wifi, supply either ssid or ssid_manual; a non-empty manual value takes precedence.",
+                  "For step=account, supply username, account_password and account_confirm. Validation does not save configuration."
+                ]
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404.",
+          "The wifi step is only valid in full mode. The account step is available in both modes.",
+          "Rejected while state is connecting or connected."
+        ]
+      }
+    },
+    "/setup/api/connect": {
+      "post": {
+        "operationId": "post_setup_api_connect",
+        "summary": "Try a Wi-Fi network before account creation",
+        "tags": [
+          "Setup"
+        ],
+        "description": "Available only while physical provisioning/claim mode is active; otherwise returns 404. Calls are unauthenticated and are intended for the first-run setup network. Requires ssid or ssid_manual. Does not persist the network or create an account. Poll state until wifi_connected before continuing.",
+        "security": [],
+        "responses": {
+          "202": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request; inspect message.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current state, storage limits or clock availability.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Setup is closed; physical provisioning or claim mode must be active.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ssid": {
+                    "type": "string",
+                    "description": "Selected network SSID.",
+                    "maxLength": 32,
+                    "x-maxBytes": 32,
+                    "x-required-when": "ssid_manual is empty or omitted",
+                    "x-requirements": [
+                      "The chosen SSID must contain 1–32 UTF-8 bytes; the name is not trimmed."
+                    ],
+                    "example": "HomeNet"
+                  },
+                  "ssid_manual": {
+                    "type": "string",
+                    "description": "Manual SSID; takes precedence over ssid when non-empty.",
+                    "maxLength": 32,
+                    "x-maxBytes": 32,
+                    "x-required-when": "ssid is empty or omitted",
+                    "x-requirements": [
+                      "The chosen SSID must contain 1–32 UTF-8 bytes; the name is not trimmed.",
+                      "A non-empty ssid_manual overrides ssid."
+                    ]
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true,
+                    "description": "Wi-Fi password; empty for open networks.",
+                    "maxLength": 63,
+                    "x-maxBytes": 63,
+                    "anyOf": [
+                      {
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "x-minBytes": 8,
+                        "x-maxBytes": 63
+                      }
+                    ],
+                    "x-requirements": [
+                      "Omit or leave empty for an open network. Otherwise the Wi-Fi password must contain 8–63 UTF-8 bytes."
+                    ]
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "ssid"
+                    ],
+                    "properties": {
+                      "ssid": {
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  {
+                    "required": [
+                      "ssid_manual"
+                    ],
+                    "properties": {
+                      "ssid_manual": {
+                        "minLength": 1
+                      }
+                    }
+                  }
+                ],
+                "x-requirements": [
+                  "Supply either ssid or ssid_manual. Both may be supplied; a non-empty ssid_manual takes precedence."
+                ]
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404.",
+          "Only available in full mode; rejected while state is connecting or connected.",
+          "Only 2.4 GHz Wi-Fi is supported. A 202 response starts the attempt; poll state until wifi_connected or failed.",
+          "This call does not persist Wi-Fi configuration or create the account."
+        ]
+      }
+    },
+    "/setup/api/save": {
+      "post": {
+        "operationId": "post_setup_api_save",
+        "summary": "Complete device setup or account claim",
+        "tags": [
+          "Setup"
+        ],
+        "description": "Available only while physical provisioning/claim mode is active; otherwise returns 404. Calls are unauthenticated and are intended for the first-run setup network. Creates the admin account and persists settings after connection succeeds. Full mode also requires ssid or ssid_manual and the Wi-Fi password where needed; claim mode only requires account fields. Poll state until connected. The setup network then closes.",
+        "security": [],
+        "responses": {
+          "202": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request; inspect message.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current state, storage limits or clock availability.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Persistent storage or internal operation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Setup is closed; physical provisioning or claim mode must be active.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ssid": {
+                    "type": "string",
+                    "description": "Selected network SSID.",
+                    "maxLength": 32,
+                    "x-maxBytes": 32,
+                    "x-required-when": "the mode is full and ssid_manual is empty or omitted",
+                    "x-requirements": [
+                      "The chosen SSID must contain 1–32 UTF-8 bytes; the name is not trimmed."
+                    ],
+                    "example": "HomeNet"
+                  },
+                  "ssid_manual": {
+                    "type": "string",
+                    "description": "Manual SSID; takes precedence over ssid when non-empty.",
+                    "maxLength": 32,
+                    "x-maxBytes": 32,
+                    "x-required-when": "the mode is full and ssid is empty or omitted",
+                    "x-requirements": [
+                      "The chosen SSID must contain 1–32 UTF-8 bytes; the name is not trimmed.",
+                      "A non-empty ssid_manual overrides ssid."
+                    ]
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true,
+                    "description": "Wi-Fi password; empty for open networks.",
+                    "maxLength": 63,
+                    "x-maxBytes": 63,
+                    "anyOf": [
+                      {
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "x-minBytes": 8,
+                        "x-maxBytes": 63
+                      }
+                    ],
+                    "x-requirements": [
+                      "Omit or leave empty for an open network. Otherwise the Wi-Fi password must contain 8–63 UTF-8 bytes."
+                    ]
+                  },
+                  "username": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32,
+                    "pattern": "^[A-Za-z0-9._-]+$",
+                    "x-maxBytes": 32,
+                    "x-requirements": [
+                      "Whitespace is trimmed first; the username is stored lowercase."
+                    ],
+                    "example": "admin"
+                  },
+                  "account_password": {
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-maxBytes": 128,
+                    "x-minBytes": 8,
+                    "x-requirements": [
+                      "Must not equal username, ignoring case."
+                    ]
+                  },
+                  "account_confirm": {
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-maxBytes": 128,
+                    "x-minBytes": 8,
+                    "x-requirements": [
+                      "Must exactly match account_password."
+                    ]
+                  }
+                },
+                "required": [
+                  "username",
+                  "account_password",
+                  "account_confirm"
+                ],
+                "x-requirements": [
+                  "Read GET /setup/api/state first. In full mode, supply either ssid or ssid_manual and any Wi-Fi password. In claim mode, Wi-Fi fields are ignored.",
+                  "username, account_password and account_confirm are required in both modes.",
+                  "After using /setup/api/connect, wait for wifi_connected and save with the same chosen SSID while Wi-Fi is still connected."
+                ]
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404.",
+          "Rejected while state is connecting or connected.",
+          "A 202 response only acknowledges the request. Poll state for connected or failed.",
+          "Successful setup replaces accounts and API keys with the new administrator and closes the setup network after the grace period."
+        ]
+      }
+    },
+    "/setup/api/retry": {
+      "post": {
+        "operationId": "post_setup_api_retry",
+        "summary": "Clear a failed provisioning attempt",
+        "tags": [
+          "Setup"
+        ],
+        "description": "Available only while physical provisioning/claim mode is active; otherwise returns 404. Calls are unauthenticated and are intended for the first-run setup network. Returns a failed attempt to idle. Does not restart a successful setup.",
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "Successful response; no body."
+          },
+          "404": {
+            "description": "Setup is closed; physical provisioning or claim mode must be active.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404."
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "SessionBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Session token returned by POST /api/login. Required for account, API-key and KVM management. Enter only the token; the documentation page adds Bearer."
+      },
+      "ApiKeyBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Profile-bound key returned once by POST /api/keys. Usable for session inspection, profile discovery, scoped actions and log access. Enter only the key, including its kvm_ prefix."
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "retryAfter": {
+            "type": "integer",
+            "description": "Rate-limit delay in seconds."
+          },
+          "step": {
+            "type": "string",
+            "description": "Setup step associated with validation failure."
+          }
+        },
+        "required": [
+          "error",
+          "message"
+        ]
+      },
+      "Ok": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "Health": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "keyboard": {
+            "type": "boolean"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "rssi": {
+            "type": "integer",
+            "description": "Wi-Fi RSSI in dBm."
+          },
+          "uptime": {
+            "type": "integer",
+            "description": "Seconds since boot."
+          },
+          "version": {
+            "type": "string",
+            "description": "Firmware build identifier."
+          },
+          "kvm": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "keyboard",
+          "ip",
+          "rssi",
+          "uptime",
+          "version",
+          "kvm"
+        ]
+      },
+      "Action": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "pc1"
+          },
+          "label": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "string",
+            "description": "Optional confirmation prompt for clients to display before executing."
+          },
+          "last": {
+            "type": "object",
+            "properties": {
+              "epoch": {
+                "type": "integer",
+                "description": "Unix seconds; zero before clock synchronisation."
+              },
+              "uptime": {
+                "type": "integer",
+                "description": "Seconds since boot at the last successful action."
+              }
+            },
+            "required": [
+              "epoch",
+              "uptime"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "group"
+        ]
+      },
+      "ActionResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "action": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "action",
+          "message"
+        ]
+      },
+      "Login": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Session bearer token. Use the API explorer’s Set token dialog to enter it."
+          },
+          "user": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin"
+            ]
+          },
+          "expiresIn": {
+            "type": "integer",
+            "description": "Session idle timeout in seconds; accepted session requests normally refresh it."
+          }
+        },
+        "required": [
+          "token",
+          "user",
+          "role",
+          "expiresIn"
+        ]
+      },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "session",
+              "key"
+            ]
+          },
+          "user": {
+            "type": "string",
+            "description": "Username for sessions, key name for API keys."
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "user"
+            ]
+          },
+          "admin": {
+            "type": "boolean"
+          },
+          "keyId": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "user",
+          "role",
+          "admin",
+          "scopes"
+        ]
+      },
+      "Recovery": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "intro": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "steps": {
+                  "type": "string"
+                },
+                "effect": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "steps",
+                "effect"
+              ]
+            }
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "intro",
+          "options",
+          "after"
+        ]
+      },
+      "LogEntry": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer"
+          },
+          "count": {
+            "type": "integer",
+            "description": "Coalesced occurrence count."
+          },
+          "first": {
+            "type": "integer",
+            "description": "First Unix timestamp, or zero before clock sync."
+          },
+          "last": {
+            "type": "integer",
+            "description": "Latest Unix timestamp, or zero before clock sync."
+          },
+          "uptime": {
+            "type": "integer",
+            "description": "Seconds since boot at the recorded event."
+          },
+          "client": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string"
+          },
+          "whoType": {
+            "type": "string",
+            "enum": [
+              "user",
+              "key",
+              "attempt",
+              "none"
+            ]
+          },
+          "whoText": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "result": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "ms": {
+            "type": "integer",
+            "description": "Duration in milliseconds."
+          }
+        },
+        "required": [
+          "seq",
+          "count",
+          "first",
+          "last",
+          "uptime",
+          "client",
+          "action",
+          "who",
+          "whoType",
+          "whoText",
+          "status",
+          "result",
+          "ok",
+          "ms"
+        ]
+      },
+      "Log": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "Current number of stored log entries."
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LogEntry"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "entries"
+        ]
+      },
+      "Profile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "brandLogo": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "builtin": {
+            "type": "boolean"
+          },
+          "canRemove": {
+            "type": "boolean"
+          },
+          "removeConfirm": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "brand",
+          "model",
+          "image",
+          "brandLogo",
+          "author",
+          "description",
+          "version",
+          "builtin",
+          "canRemove",
+          "removeConfirm"
+        ]
+      },
+      "KvmState": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "profiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Profile"
+            }
+          },
+          "storageReady": {
+            "type": "boolean"
+          },
+          "profileSlots": {
+            "type": "object",
+            "properties": {
+              "used": {
+                "type": "integer"
+              },
+              "max": {
+                "type": "integer"
+              },
+              "message": {
+                "type": "string"
+              },
+              "help": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "used",
+              "max",
+              "message",
+              "help"
+            ]
+          },
+          "maxManifestBytes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active",
+          "profiles",
+          "storageReady",
+          "profileSlots",
+          "maxManifestBytes"
+        ]
+      },
+      "Key": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "access": {
+            "type": "string"
+          },
+          "kvm": {
+            "type": "string"
+          },
+          "kvmName": {
+            "type": "string"
+          },
+          "stateLabel": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "created": {
+            "type": "integer",
+            "description": "Unix seconds, or zero if created before clock sync."
+          },
+          "expires": {
+            "type": "integer",
+            "description": "Unix seconds; zero means no expiry."
+          },
+          "lastUsed": {
+            "type": "integer",
+            "description": "Unix seconds; zero means not used since restart or clock not synced."
+          },
+          "expired": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "expired",
+              "missing",
+              "clock"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "owner",
+          "access",
+          "kvm",
+          "kvmName",
+          "scopes",
+          "active",
+          "created",
+          "expires",
+          "lastUsed",
+          "expired",
+          "state",
+          "stateLabel"
+        ]
+      },
+      "ExpiryOption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "days": {
+            "type": "integer"
+          },
+          "custom": {
+            "type": "boolean"
+          },
+          "placeholder": {
+            "type": "string"
+          },
+          "warning": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ]
+      },
+      "Keys": {
+        "type": "object",
+        "properties": {
+          "max": {
+            "type": "integer"
+          },
+          "clockSet": {
+            "type": "boolean"
+          },
+          "notice": {
+            "type": "string"
+          },
+          "expiry": {
+            "type": "object",
+            "properties": {
+              "default": {
+                "type": "string"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ExpiryOption"
+                }
+              }
+            },
+            "required": [
+              "default",
+              "options"
+            ]
+          },
+          "states": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label"
+              ]
+            }
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            }
+          }
+        },
+        "required": [
+          "max",
+          "clockSet",
+          "expiry",
+          "states",
+          "keys"
+        ]
+      },
+      "CreatedKey": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Full API key, returned only once. Store it securely."
+          },
+          "info": {
+            "$ref": "#/components/schemas/Key"
+          }
+        },
+        "required": [
+          "key",
+          "info"
+        ]
+      },
+      "ScopeInfo": {
+        "type": "object",
+        "properties": {
+          "kvm": {
+            "type": "string"
+          },
+          "profileHelp": {
+            "type": "string"
+          },
+          "profiles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "scope": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "actions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "scope": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "scope",
+                      "id",
+                      "label"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "scope",
+                "label",
+                "actions"
+              ]
+            }
+          },
+          "all": {
+            "type": "string"
+          },
+          "allLabel": {
+            "type": "string"
+          },
+          "log": {
+            "type": "string"
+          },
+          "logLabel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kvm",
+          "profileHelp",
+          "profiles",
+          "groups",
+          "all",
+          "allLabel",
+          "log",
+          "logLabel"
+        ]
+      },
+      "CatalogueProfile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "profileVersion": {
+            "type": "string"
+          },
+          "engine": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "brandLogo": {
+            "type": "string"
+          },
+          "updateSummary": {
+            "type": "string"
+          },
+          "installLabel": {
+            "type": "string"
+          },
+          "notice": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "builtin": {
+            "type": "boolean"
+          },
+          "installedVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "canInstall": {
+            "type": "boolean"
+          },
+          "updateAvailable": {
+            "type": "boolean"
+          },
+          "canUpdate": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "profileVersion",
+          "installed",
+          "builtin",
+          "installedVersion",
+          "canInstall",
+          "updateAvailable",
+          "canUpdate",
+          "updateSummary",
+          "installLabel",
+          "notice"
+        ]
+      },
+      "Catalogue": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "profiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogueProfile"
+            }
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "profiles"
+        ]
+      },
+      "CatalogueSource": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "defaultUrl": {
+            "type": "string"
+          },
+          "help": {
+            "type": "string"
+          },
+          "warning": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "defaultUrl",
+          "help",
+          "warning"
+        ]
+      },
+      "SetupState": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "full",
+              "claim"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "connecting",
+              "wifi_connected",
+              "connected",
+              "failed"
+            ]
+          },
+          "scanning": {
+            "type": "boolean"
+          },
+          "wifiConnected": {
+            "type": "boolean"
+          },
+          "networks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ssid": {
+                  "type": "string"
+                },
+                "rssi": {
+                  "type": "integer"
+                },
+                "open": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "ssid",
+                "rssi",
+                "open"
+              ]
+            }
+          },
+          "ssid": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "wifiHelp": {
+            "type": "string"
+          },
+          "wifiPasswordHelp": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "state",
+          "scanning",
+          "wifiConnected",
+          "networks",
+          "ssid",
+          "user",
+          "username",
+          "url",
+          "reason",
+          "wifiHelp",
+          "wifiPasswordHelp"
+        ]
+      },
+      "SetupValidation": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "ssid": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "ProfileManifest": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "KVM profile manifest",
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "profileVersion": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9][0-9]{0,5}|1000000)\\.(?:0|[1-9][0-9]{0,5}|1000000)\\.(?:0|[1-9][0-9]{0,5}|1000000)$"
+          },
+          "engine": {
+            "const": "usb-hotkeys-v1"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "x-maxBytes": 40,
+            "x-minBytes": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "pattern": "^[^\\u0000-\\u001f]+$",
+            "x-maxBytes": 96,
+            "x-minBytes": 1
+          },
+          "brand": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48,
+            "pattern": "^[^\\u0000-\\u001f]+$",
+            "x-maxBytes": 48,
+            "x-minBytes": 1
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[^\\u0000-\\u001f]+$",
+            "x-maxBytes": 64,
+            "x-minBytes": 1
+          },
+          "hotkeys": {
+            "type": "object",
+            "properties": {
+              "prefixTaps": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "holdMs": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 250
+              },
+              "gapMs": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 250
+              }
+            },
+            "required": [
+              "prefixTaps",
+              "holdMs",
+              "gapMs"
+            ]
+          },
+          "groups": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 24,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                  "x-maxBytes": 24,
+                  "x-minBytes": 1
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 96,
+                  "pattern": "^[^\\u0000-\\u001f]+$",
+                  "x-maxBytes": 96,
+                  "x-minBytes": 1
+                }
+              },
+              "required": [
+                "id",
+                "label"
+              ]
+            }
+          },
+          "actions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 62,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 24,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                  "x-maxBytes": 24,
+                  "x-minBytes": 1
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 96,
+                  "pattern": "^[^\\u0000-\\u001f]+$",
+                  "x-maxBytes": 96,
+                  "x-minBytes": 1
+                },
+                "group": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 24,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                  "x-maxBytes": 24,
+                  "x-minBytes": 1
+                },
+                "prefix": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 4,
+                      "maximum": 115
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 224,
+                      "maximum": 231
+                    }
+                  ]
+                },
+                "keys": {
+                  "type": "array",
+                  "maxItems": 4,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 4,
+                        "maximum": 115
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 224,
+                        "maximum": 231
+                      }
+                    ]
+                  }
+                },
+                "scopeBit": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 63,
+                  "not": {
+                    "const": 18
+                  }
+                },
+                "confirm": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "pattern": "^[^\\u0000-\\u001f]+$",
+                  "x-maxBytes": 256,
+                  "x-minBytes": 1
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "group",
+                "prefix",
+                "keys",
+                "scopeBit"
+              ]
+            }
+          },
+          "author": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "pattern": "^[^\\u0000-\\u001f]+$",
+            "x-maxBytes": 96,
+            "x-minBytes": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[^\\u0000-\\u001f]+$",
+            "x-maxBytes": 256,
+            "x-minBytes": 1
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "profileVersion",
+          "engine",
+          "id",
+          "name",
+          "brand",
+          "model",
+          "hotkeys",
+          "groups",
+          "actions"
+        ]
+      }
+    }
+  }
+}

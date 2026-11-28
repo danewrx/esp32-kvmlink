@@ -14,13 +14,20 @@ for filename in env.GetProjectOption("board_build.embed_files").splitlines():
         continue
     source = project / filename
     relative = source.relative_to(project / "web").as_posix()
-    path = {"index.html": "/", "login.html": "/login", "setup.html": "/setup"}.get(relative, "/assets/" + relative)
+    path = {"index.html": "/", "login.html": "/login", "setup.html": "/setup", "docs.html": "/docs"}.get(relative, "/assets/" + relative)
     assets.append((path, source.read_bytes(), source.suffix in (".html", ".css", ".js")))
 manifest = json.loads((project.parent / "project.json").read_text())
 assets.append(("/project.json", json.dumps(manifest, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), True))
 
+openapi = (project.parent / "api/openapi.json").read_bytes()
+assets.append(("/openapi.json", openapi, True))
+
 content = "#pragma once\n#include <stdint.h>\n#include <stddef.h>\n"
 content += "struct WebAssetCache { const char *path; const uint8_t *gzip; size_t size; const char *etag; };\n"
+content += "static const uint8_t OPENAPI_JSON[] = {\n"
+for offset in range(0, len(openapi), 24):
+    content += ",".join(str(value) for value in openapi[offset:offset + 24]) + ",\n"
+content += "};\n"
 entries = []
 for index, (path, raw, compress) in enumerate(assets):
     etag = 'W/"' + hashlib.sha256(raw).hexdigest()[:24] + '"'

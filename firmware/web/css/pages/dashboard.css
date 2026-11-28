@@ -270,3 +270,8 @@ tr.inactive td { opacity: .55; }
 }
 
 .nav-logo { margin: 0; font: 700 7px/1.3 var(--mono); font-size: calc(100cqw / 29); white-space: pre; }
+
+.home-api-link { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: var(--text-small); text-decoration: none; }
+.home-api-link > span { display: inline-flex; align-items: center; gap: .55rem; }
+.home-api-link .icon { flex: none; width: 1rem; height: 1rem; }
+.home-api-link:hover { text-decoration: underline; }
