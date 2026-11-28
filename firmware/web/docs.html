@@ -6,18 +6,56 @@
   <title>API documentation</title>
   <script src="/assets/js/shared/theme.js"></script>
   <link rel="stylesheet" href="/assets/css/shared/base.css">
-  <link rel="stylesheet" href="/assets/css/vendor/swagger-ui/swagger-ui.css">
   <link rel="stylesheet" href="/assets/css/pages/docs.css">
   <script src="/assets/js/shared/project.js" defer></script>
-  <script src="/assets/js/vendor/swagger-ui/swagger-ui-bundle.js" defer></script>
+  <script src="/assets/js/docs/docs-core.js" defer></script>
   <script src="/assets/js/docs/docs.js" defer></script>
 </head>
 <body class="api-docs">
-  <header class="docs-header"><a href="/">Dashboard</a><span>API documentation</span><a href="/openapi.json" download="openapi.json">Download OpenAPI</a></header>
+  <header class="docs-header">
+    <a class="docs-back" href="/"><svg class="docs-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 5-7 7 7 7M5 12h14"/></svg>Dashboard</a>
+    <span class="docs-header-title">API documentation</span>
+    <div class="docs-header-actions"><a class="docs-button" href="/openapi.json" download="openapi.json">OpenAPI JSON</a><button id="docs-authorize" type="button" aria-haspopup="dialog" aria-controls="docs-auth">Set token</button></div>
+  </header>
   <main>
     <noscript><p>This page needs JavaScript. You can download the OpenAPI definition above.</p></noscript>
-    <p id="docs-status" role="status">Loading API documentation…</p>
-    <div id="swagger-ui"></div>
+    <p id="docs-status" class="docs-notice" role="status">Loading API documentation…</p>
+    <div id="api-explorer" hidden>
+      <div class="docs-intro"><div><span class="docs-eyebrow">Developer tools</span><h1 id="docs-title">API documentation</h1><p id="docs-description" class="muted"></p></div><span id="docs-auth-status" class="docs-badge">No token set</span></div>
+      <details class="docs-guide"><summary>Getting started</summary><p id="docs-guide-text"></p></details>
+      <div class="docs-toolbar">
+        <label class="docs-search" for="docs-search"><span class="sr-only">Search endpoints</span><svg class="docs-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="docs-search" type="search" placeholder="Search endpoints, actions or descriptions" autocomplete="off"></label>
+        <label class="docs-mobile-categories" for="docs-category"><span class="sr-only">Endpoint category</span><select id="docs-category"></select></label>
+        <span id="docs-count" class="muted" role="status"></span>
+      </div>
+      <div id="docs-active-request" class="docs-request-notice" hidden><span role="status">Request in progress…</span><button id="docs-cancel" type="button">Cancel</button></div>
+      <div class="docs-layout">
+        <nav class="docs-categories" aria-label="Endpoint categories"><h2>Endpoints</h2><ul id="docs-categories"></ul></nav>
+        <div class="docs-endpoints"><p id="docs-empty" class="docs-notice muted" hidden>No endpoints match your search.</p><div id="docs-operations"></div></div>
+      </div>
+    </div>
   </main>
+  <dialog id="docs-auth" class="docs-dialog" aria-labelledby="docs-auth-title">
+    <div class="docs-card-heading"><h2 id="docs-auth-title">Bearer token</h2><button id="docs-auth-close" type="button" aria-label="Close token dialog"><svg class="docs-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <p class="muted">Paste a session token from the login response, or a scoped API key. The token is kept only while this page is open.</p>
+    <form id="docs-auth-form" novalidate><label for="docs-token">Token</label><input id="docs-token" type="password" autocomplete="off" spellcheck="false" placeholder="Session token or API key"><div class="docs-dialog-actions"><button id="docs-auth-clear" type="button">Clear token</button><button class="docs-primary" type="submit">Use token</button></div></form>
+  </dialog>
+  <template id="tpl-doc-category"><li><button type="button"><span data-name></span><span class="docs-category-count" data-count></span></button></li></template>
+  <template id="tpl-doc-operation">
+    <details class="docs-operation" name="api-operations"><summary><span class="docs-method" data-method></span><code data-path></code><span class="docs-operation-summary" data-summary></span><svg class="docs-icon docs-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="docs-operation-body" data-body></div></details>
+  </template>
+  <template id="tpl-doc-operation-body">
+    <div><div class="docs-operation-meta"><span class="docs-badge" data-auth></span><code class="docs-scope" data-scope hidden></code><a data-permalink>Permalink</a></div><p class="docs-description muted" data-description></p><section class="docs-requirements" data-requirements-section hidden><h3>Requirements</h3><ul data-requirements></ul></section>
+      <form class="docs-request-form" novalidate><div class="docs-card-heading"><h3>Request</h3><span class="muted docs-small" data-content-type></span></div><div class="docs-request-fields" data-fields></div><p class="muted docs-small" data-no-fields hidden>No parameters or request body.</p><div class="docs-request-actions"><button class="docs-primary" type="submit"><svg class="docs-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 10 7-10 7Z"/></svg><span data-send-label>Send request</span></button><button type="button" data-copy-curl>Copy cURL</button><span class="muted docs-small" role="status" data-copy-status></span></div><p class="muted docs-small">Requests run against this device. Changes take effect immediately.</p></form>
+      <details class="docs-code-panel" data-request-schema-panel hidden><summary>Request body schema</summary><pre data-request-schema></pre></details>
+      <details class="docs-code-panel"><summary>cURL example</summary><pre data-curl></pre><p class="muted docs-small">Tokens and password fields use placeholders in examples.</p></details>
+      <section class="docs-result" data-result hidden aria-label="Actual response"><div class="docs-card-heading"><h3>Response</h3><span class="docs-result-status" data-status role="status"></span></div><pre data-response></pre><details><summary>Response headers</summary><pre data-headers></pre></details></section>
+      <section class="docs-reference"><div class="docs-card-heading"><h3>Response reference</h3><label><span class="sr-only">Response status</span><select data-response-code></select></label></div><p class="muted docs-small" data-response-description></p><details class="docs-code-panel"><summary>Example body</summary><pre data-response-example></pre></details><details class="docs-code-panel" data-schema-panel><summary>Schema</summary><div class="docs-schema-wrap"><table class="docs-schema"><caption class="sr-only">Response fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Description</th></tr></thead><tbody data-schema></tbody></table></div></details></section>
+    </div>
+  </template>
+  <template id="tpl-doc-field"><div class="docs-field"><label><span data-name></span><span class="muted docs-small" data-meta></span></label><input type="text" autocomplete="off"><textarea rows="5" spellcheck="false" hidden></textarea><select hidden></select><p class="muted docs-small" data-description></p><ul class="docs-constraints" data-constraints hidden></ul><div data-content-reference></div></div></template>
+  <template id="tpl-doc-rule"><li></li></template>
+  <template id="tpl-doc-content-schema"><details class="docs-code-panel"><summary>JSON format</summary><pre data-content-example></pre><div class="docs-schema-wrap"><table class="docs-schema"><caption class="sr-only">JSON content fields and constraints</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Requirements</th></tr></thead><tbody data-content-schema></tbody></table></div></details></template>
+  <template id="tpl-doc-schema-row"><tr><th scope="row" data-name></th><td data-type></td><td class="muted" data-description></td></tr></template>
 </body>
 </html>

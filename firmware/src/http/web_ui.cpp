@@ -13,8 +13,7 @@
 EMBEDDED(index_html);
 EMBEDDED(docs_html);
 EMBEDDED(js_docs_docs_js);
-EMBEDDED(js_vendor_swagger_ui_swagger_ui_bundle_js);
-EMBEDDED(css_vendor_swagger_ui_swagger_ui_css);
+EMBEDDED(js_docs_docs_core_js);
 EMBEDDED(css_pages_docs_css);
 EMBEDDED(login_html);
 EMBEDDED(js_shared_kvm_js);
@@ -48,9 +47,8 @@ struct Asset {
 static const Asset ASSETS[] = {
   {"/docs", "text/html; charset=utf-8", _binary_web_docs_html_start, _binary_web_docs_html_end},
   {"/openapi.json", "application/json; charset=utf-8", OPENAPI_JSON, OPENAPI_JSON + sizeof(OPENAPI_JSON)},
+  {"/assets/js/docs/docs-core.js", "text/javascript; charset=utf-8", _binary_web_js_docs_docs_core_js_start, _binary_web_js_docs_docs_core_js_end},
   {"/assets/js/docs/docs.js", "text/javascript; charset=utf-8", _binary_web_js_docs_docs_js_start, _binary_web_js_docs_docs_js_end},
-  {"/assets/js/vendor/swagger-ui/swagger-ui-bundle.js", "text/javascript; charset=utf-8", _binary_web_js_vendor_swagger_ui_swagger_ui_bundle_js_start, _binary_web_js_vendor_swagger_ui_swagger_ui_bundle_js_end},
-  {"/assets/css/vendor/swagger-ui/swagger-ui.css", "text/css; charset=utf-8", _binary_web_css_vendor_swagger_ui_swagger_ui_css_start, _binary_web_css_vendor_swagger_ui_swagger_ui_css_end},
   {"/assets/css/pages/docs.css", "text/css; charset=utf-8", _binary_web_css_pages_docs_css_start, _binary_web_css_pages_docs_css_end},
   {"/assets/js/shared/project-ui.js", "text/javascript; charset=utf-8", _binary_web_js_shared_project_ui_js_start, _binary_web_js_shared_project_ui_js_end},
   {"/project.json", "application/json; charset=utf-8", PROJECT_MANIFEST, PROJECT_MANIFEST + sizeof(PROJECT_MANIFEST)},

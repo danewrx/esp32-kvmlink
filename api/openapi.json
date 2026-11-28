@@ -3,7 +3,7 @@
   "info": {
     "title": "Device control API",
     "version": "1.0.0",
-    "description": "Control an existing KVM through USB keyboard hotkeys.\n\nQuick start:\n1. Sign in with POST /api/login and authorize with the returned session token.\n2. Use GET /api/scopes to discover installed profiles and scopes.\n3. Create a least-privilege key using POST /api/keys, then authorize as ApiKeyBearer.\n4. Discover actions using GET /actions and execute POST /action/{id}.\n\nRequests use Authorization: Bearer <token>; there are no cookies. API keys are permanently bound to a profile and do not require that profile to be selected in the dashboard. Management endpoints require a session. Form bodies use application/x-www-form-urlencoded, not application/json. Errors provide machine-readable error and human-readable message fields. Unix times are seconds and may be zero until the board clock synchronises.\n\nTry it out sends real requests to this device. Action execution controls the attached KVM. Password changes, key revocations and profile removal take effect immediately. The API documentation version describes this contract; /health reports the firmware build."
+    "description": "Control an existing KVM through USB keyboard hotkeys.\n\nQuick start:\n1. Sign in with POST /api/login, then paste the returned session token using Set token.\n2. Use GET /api/scopes to discover installed profiles and scopes.\n3. Create a least-privilege key using POST /api/keys, then use that key in Set token.\n4. Discover actions using GET /actions and execute POST /action/{id}.\n\nRequests use Authorization: Bearer <token>; there are no cookies. Use the exact case and single space in Bearer followed by the token, with no surrounding whitespace. API keys are permanently bound to a profile and do not require that profile to be selected in the dashboard. Management endpoints require a session. Form bodies use application/x-www-form-urlencoded, not application/json. Errors provide machine-readable error and human-readable message fields. Unix times are seconds and may be zero until the board clock synchronises.\n\nSend request makes real API calls to this device. Action execution controls the attached KVM. Password changes, key revocations and profile removal take effect immediately. The API documentation version describes this contract; /health reports the firmware build."
   },
   "servers": [
     {
@@ -100,7 +100,12 @@
               }
             }
           }
-        }
+        },
+        "x-requirements": [
+          "A public request uses the dashboard-selected profile. A valid API key selects its own bound profile instead.",
+          "The list is not filtered by permissions. Sending an action still requires its scope.",
+          "Public responses omit last-run information. Reading /actions does not refresh a session’s idle timer."
+        ]
       }
     },
     "/action/{id}": {
@@ -179,11 +184,23 @@
             "description": "Action ID returned by GET /actions.",
             "schema": {
               "type": "string",
-              "example": "pc1"
+              "example": "pc1",
+              "minLength": 1,
+              "maxLength": 24,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "x-requirements": [
+                "Use an action ID returned by GET /actions for the intended credential."
+              ]
             }
           }
         ],
-        "x-required-scope": "actions:{id}"
+        "x-required-scope": "actions:{id}",
+        "x-requirements": [
+          "A valid session or API key is required, with the action’s corresponding permission.",
+          "API keys execute against their bound installed profile. The profile does not need to be selected in the dashboard.",
+          "The USB keyboard must be connected. An unavailable keyboard returns 503.",
+          "Read GET /actions for available IDs and optional confirmation text. The caller handles confirmation before sending this request."
+        ]
       }
     },
     "/log": {
@@ -244,11 +261,19 @@
               "type": "integer",
               "default": 50,
               "minimum": 1,
-              "maximum": 100
+              "maximum": 100,
+              "x-requirements": [
+                "Values outside the displayed range are clamped rather than rejected."
+              ]
             }
           }
         ],
-        "x-required-scope": "log:read"
+        "x-required-scope": "log:read",
+        "x-requirements": [
+          "Requires log:read or an administrator session.",
+          "limit is clamped to the in-memory capacity. The current default capacity is 100 entries.",
+          "Logs are kept in memory and are lost on reboot. Reading /log does not refresh the session idle timer."
+        ]
       }
     },
     "/api/login": {
@@ -258,7 +283,7 @@
         "tags": [
           "Authentication"
         ],
-        "description": "Send form-encoded credentials, then enter the returned token in Authorize → SessionBearer. No cookies are used.",
+        "description": "Send form-encoded credentials, then enter the returned token in the API explorer’s Set token dialog. No cookies are used.",
         "security": [],
         "responses": {
           "200": {
@@ -319,12 +344,26 @@
                 "properties": {
                   "username": {
                     "type": "string",
-                    "example": "admin"
+                    "example": "admin",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "x-maxBytes": 64,
+                    "x-minBytes": 1,
+                    "x-requirements": [
+                      "Whitespace is trimmed before the length check. Account lookup is case-insensitive. Accounts are created with the setup username rules."
+                    ]
                   },
                   "password": {
                     "type": "string",
                     "format": "password",
-                    "writeOnly": true
+                    "writeOnly": true,
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "x-maxBytes": 256,
+                    "x-minBytes": 1,
+                    "x-requirements": [
+                      "Must match the existing account password exactly. This is the login request limit; new passwords use the creation rules."
+                    ]
                   }
                 },
                 "required": [
@@ -334,7 +373,12 @@
               }
             }
           }
-        }
+        },
+        "x-requirements": [
+          "Send credentials as application/x-www-form-urlencoded, not JSON.",
+          "Login and password changes share a credential-check rate limiter. On HTTP 429, wait for Retry-After before retrying.",
+          "Sessions live in memory and are invalidated by reboot. The response expiresIn reports the idle timeout; the default is 30 minutes, with a 12-hour absolute lifetime unless firmware settings override it."
+        ]
       }
     },
     "/api/logout": {
@@ -510,18 +554,40 @@
                   "current_password": {
                     "type": "string",
                     "format": "password",
-                    "writeOnly": true
+                    "writeOnly": true,
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "x-maxBytes": 256,
+                    "x-minBytes": 1,
+                    "x-requirements": [
+                      "Must match the authenticated account’s current password exactly."
+                    ]
                   },
                   "new_password": {
                     "type": "string",
                     "format": "password",
-                    "writeOnly": true
+                    "writeOnly": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-maxBytes": 128,
+                    "x-minBytes": 8,
+                    "x-requirements": [
+                      "Must differ from current_password, comparing exact bytes.",
+                      "Must not equal the authenticated username, ignoring case."
+                    ]
                   },
                   "confirm_password": {
                     "type": "string",
                     "format": "password",
                     "writeOnly": true,
-                    "description": "Optional; must match new_password when supplied."
+                    "description": "Optional; must match new_password when supplied.",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-maxBytes": 128,
+                    "x-minBytes": 8,
+                    "x-requirements": [
+                      "Optional. If the field is supplied, it must exactly match new_password; an explicitly empty confirmation is rejected."
+                    ]
                   }
                 },
                 "required": [
@@ -531,7 +597,12 @@
               }
             }
           }
-        }
+        },
+        "x-requirements": [
+          "A valid session token is required; API keys cannot change passwords.",
+          "Successful changes retain the current session and invalidate the user’s other sessions.",
+          "Failed current-password checks count toward the shared login rate limit."
+        ]
       }
     },
     "/api/recovery": {
@@ -696,21 +767,46 @@
                 "properties": {
                   "name": {
                     "type": "string",
-                    "example": "Home automation"
+                    "example": "Home automation",
+                    "minLength": 1,
+                    "maxLength": 32,
+                    "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                    "x-maxBytes": 64,
+                    "x-requirements": [
+                      "Whitespace is trimmed first. Use valid UTF-8 without control characters."
+                    ]
                   },
                   "kvm": {
                     "type": "string",
-                    "example": "tesmart-dks202-m24"
+                    "example": "tesmart-dks202-m24",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "x-maxBytes": 40,
+                    "x-requirements": [
+                      "Must name an installed profile returned by GET /api/kvm.",
+                      "Omit the field to use the selected profile. Supplying an empty kvm field is not the same as omitting it."
+                    ]
                   },
                   "scopes": {
                     "type": "string",
-                    "example": "actions:pc1,log:read"
+                    "example": "actions:pc1,log:read",
+                    "minLength": 1,
+                    "x-requirements": [
+                      "Comma-separated scope names; surrounding whitespace and empty entries are ignored.",
+                      "At least one recognised scope is required. Obtain names from GET /api/scopes for the chosen profile. Unknown names reject the request.",
+                      "actions grants all profile actions; actions:<group> grants a group; actions:<id> grants an action; log:read grants log access."
+                    ]
                   },
                   "expires_in_days": {
                     "type": "integer",
                     "default": 0,
                     "minimum": 0,
-                    "maximum": 3650
+                    "maximum": 3650,
+                    "x-requirements": [
+                      "If non-empty, supply only decimal digits, at most five digits. Signs, decimals and spaces are rejected.",
+                      "Omitting the field, supplying an empty value or using 0 creates a non-expiring key. Positive values require a synchronised device clock."
+                    ]
                   }
                 },
                 "required": [
@@ -720,7 +816,13 @@
               }
             }
           }
-        }
+        },
+        "x-requirements": [
+          "A session is required. Keys cannot create, list or revoke other keys.",
+          "The chosen profile must be installed. The resulting key is bound to it regardless of dashboard selection.",
+          "Read max, clockSet and expiry from GET /api/keys. The default key capacity is 16; a full key store returns 409.",
+          "Store the returned key immediately: it is only returned once."
+        ]
       }
     },
     "/api/keys/{id}": {
@@ -778,7 +880,13 @@
             "required": true,
             "description": "Key ID, not the complete secret.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 8,
+              "pattern": "^[0-9a-f]{8}$",
+              "x-requirements": [
+                "Use the key ID from GET /api/keys, not its name or complete secret."
+              ]
             }
           }
         ]
@@ -846,7 +954,14 @@
             "required": false,
             "description": "Installed profile ID.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "x-maxBytes": 40,
+              "x-requirements": [
+                "Must name an installed profile. Omit the query parameter to use the selected one; an empty parameter is rejected."
+              ]
             }
           }
         ]
@@ -974,7 +1089,15 @@
                 "properties": {
                   "profile": {
                     "type": "string",
-                    "example": "tesmart-dks202-m24"
+                    "example": "tesmart-dks202-m24",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "x-maxBytes": 40,
+                    "x-requirements": [
+                      "Must name an installed profile returned by GET /api/kvm.",
+                      "Whitespace is trimmed before lookup."
+                    ]
                   }
                 },
                 "required": [
@@ -1050,7 +1173,12 @@
               }
             }
           }
-        }
+        },
+        "x-requirements": [
+          "A session is required. Catalogue access needs a reachable configured endpoint.",
+          "HTTPS requires synchronised device time and a certificate accepted by the firmware trust store.",
+          "The response reports canInstall, canUpdate and notice for each item; installed profiles continue to work when the catalogue is unavailable."
+        ]
       }
     },
     "/api/kvm/catalog/source": {
@@ -1172,7 +1300,20 @@
                 "properties": {
                   "url": {
                     "type": "string",
-                    "format": "uri"
+                    "format": "uri",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "x-maxBytes": 512,
+                    "x-minBytes": 1,
+                    "pattern": "^https?://",
+                    "x-requirements": [
+                      "Whitespace is trimmed and a trailing slash is added; the 512-byte limit also applies after normalisation.",
+                      "Use lowercase http:// or https:// with an ASCII DNS hostname or IPv4 address. IPv6 literals are not supported.",
+                      "DNS labels contain letters, digits and hyphens; they must not start or end with a hyphen. Labels are at most 63 bytes; the complete host is at most 253 bytes.",
+                      "An optional port must be 1–65535. Percent escapes must contain two hexadecimal digits.",
+                      "No user information, query string, fragment, spaces, control characters, non-ASCII characters, backslashes, quotes or angle brackets. Literal . and .. path segments are rejected.",
+                      "A URL ending in /index.json is normalised to its containing directory."
+                    ]
                   }
                 },
                 "required": [
@@ -1181,7 +1322,11 @@
               }
             }
           }
-        }
+        },
+        "x-requirements": [
+          "Saving the URL changes configuration but does not verify that a usable catalogue exists there.",
+          "Use a source you trust; HTTP does not authenticate the catalogue server."
+        ]
       },
       "delete": {
         "operationId": "delete_api_kvm_catalog_source",
@@ -1303,7 +1448,14 @@
                 "properties": {
                   "profile": {
                     "type": "string",
-                    "example": "tesmart-dks203-m24"
+                    "example": "tesmart-dks203-m24",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "x-maxBytes": 40,
+                    "x-requirements": [
+                      "Must exactly match an ID in GET /api/kvm/catalog."
+                    ]
                   }
                 },
                 "required": [
@@ -1312,7 +1464,15 @@
               }
             }
           }
-        }
+        },
+        "x-requirements": [
+          "A session is required and profile storage must be ready.",
+          "A new profile needs a free slot. Read profileSlots and maxManifestBytes from GET /api/kvm; the built-in profile counts toward the default eight slots.",
+          "The built-in profile cannot be replaced. Select a different profile before updating the active one.",
+          "Versions cannot decrease. Reusing a version is allowed only for byte-for-byte identical manifest contents.",
+          "Updates must retain every existing action ID and its assigned scope bit.",
+          "The catalogue must be reachable. Downloaded ID, version, byte length and SHA-256 digest must match the catalogue entry."
+        ]
       }
     },
     "/api/kvm/import": {
@@ -1379,7 +1539,47 @@
                 "properties": {
                   "manifest": {
                     "type": "string",
-                    "description": "Complete KVM profile manifest JSON."
+                    "description": "Complete KVM profile manifest JSON.",
+                    "contentMediaType": "application/json",
+                    "minLength": 1,
+                    "maxLength": 24576,
+                    "x-maxBytes": 24576,
+                    "x-minBytes": 1,
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/ProfileManifest"
+                    },
+                    "x-content-example": {
+                      "schemaVersion": 1,
+                      "profileVersion": "1.0.0",
+                      "engine": "usb-hotkeys-v1",
+                      "id": "example-kvm",
+                      "name": "Example KVM",
+                      "brand": "Example",
+                      "model": "Two-port switch",
+                      "hotkeys": {
+                        "prefixTaps": 2,
+                        "holdMs": 50,
+                        "gapMs": 50
+                      },
+                      "groups": [
+                        {
+                          "id": "switch-pc",
+                          "label": "Switch PC"
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "id": "pc1",
+                          "label": "Select PC 1",
+                          "group": "switch-pc",
+                          "prefix": 71,
+                          "keys": [
+                            30
+                          ],
+                          "scopeBit": 0
+                        }
+                      ]
+                    }
                   }
                 },
                 "required": [
@@ -1388,7 +1588,20 @@
               }
             }
           }
-        }
+        },
+        "x-requirements": [
+          "A session is required and profile storage must be ready.",
+          "A new profile needs a free slot. Read profileSlots and maxManifestBytes from GET /api/kvm; the built-in profile counts toward the default eight slots.",
+          "The built-in profile cannot be replaced. Select a different profile before updating the active one.",
+          "Versions cannot decrease. Reusing a version is allowed only for byte-for-byte identical manifest contents.",
+          "Updates must retain every existing action ID and its assigned scope bit.",
+          "The form field contains a complete JSON object encoded as a string, not a multipart upload.",
+          "The decoded manifest is limited to 24,576 UTF-8 bytes and six JSON nesting levels. Only whitespace may follow the closing object.",
+          "Group IDs, action IDs and action scope bits must be unique within their respective lists. Every action must reference a declared group, and every group must contain at least one action.",
+          "Scope bit 18 is reserved for log access. HID usage codes must fall within the ranges in the manifest schema.",
+          "Text limits in the firmware count UTF-8 bytes. Use the JSON format reference below for the complete manifest structure.",
+          "Use major.minor.patch version strings with no leading zeroes and each part at most 1,000,000. Legacy positive integer versions are also accepted as N.0.0 for compatibility."
+        ]
       }
     },
     "/api/kvm/profiles/{id}": {
@@ -1463,9 +1676,20 @@
             "required": true,
             "description": "Installed profile ID.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "x-requirements": [
+                "Use an installed profile ID returned by GET /api/kvm."
+              ]
             }
           }
+        ],
+        "x-requirements": [
+          "A session is required. The profile must be installed and must not be built-in or currently selected.",
+          "All bound API keys are persistently revoked before the profile is removed. Reinstalling does not restore those keys.",
+          "If removal fails after revocation, the profile may remain installed with its keys already revoked."
         ]
       }
     },
@@ -1499,7 +1723,10 @@
               }
             }
           }
-        }
+        },
+        "x-requirements": [
+          "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404."
+        ]
       }
     },
     "/setup/api/scan": {
@@ -1543,7 +1770,12 @@
               }
             }
           }
-        }
+        },
+        "x-requirements": [
+          "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404.",
+          "Rejected while state is connecting or connected. Scanning is skipped in claim mode.",
+          "A scan can briefly disconnect clients from the setup network. Read state for the asynchronous results."
+        ]
       }
     },
     "/setup/api/validate": {
@@ -1603,39 +1835,160 @@
                   },
                   "ssid": {
                     "type": "string",
-                    "description": "Selected network SSID."
+                    "description": "Selected network SSID.",
+                    "maxLength": 32,
+                    "x-maxBytes": 32,
+                    "x-required-when": "step is wifi and ssid_manual is empty or omitted",
+                    "x-requirements": [
+                      "The chosen SSID must contain 1–32 UTF-8 bytes; the name is not trimmed."
+                    ],
+                    "example": "HomeNet"
                   },
                   "ssid_manual": {
                     "type": "string",
-                    "description": "Manual SSID; takes precedence over ssid when non-empty."
+                    "description": "Manual SSID; takes precedence over ssid when non-empty.",
+                    "maxLength": 32,
+                    "x-maxBytes": 32,
+                    "x-required-when": "step is wifi and ssid is empty or omitted",
+                    "x-requirements": [
+                      "The chosen SSID must contain 1–32 UTF-8 bytes; the name is not trimmed.",
+                      "A non-empty ssid_manual overrides ssid."
+                    ]
                   },
                   "password": {
                     "type": "string",
                     "format": "password",
                     "writeOnly": true,
-                    "description": "Wi-Fi password; empty for open networks."
+                    "description": "Wi-Fi password; empty for open networks.",
+                    "maxLength": 63,
+                    "x-maxBytes": 63,
+                    "anyOf": [
+                      {
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "x-minBytes": 8,
+                        "x-maxBytes": 63
+                      }
+                    ],
+                    "x-requirements": [
+                      "Omit or leave empty for an open network. Otherwise the Wi-Fi password must contain 8–63 UTF-8 bytes."
+                    ]
                   },
                   "username": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32,
+                    "pattern": "^[A-Za-z0-9._-]+$",
+                    "x-maxBytes": 32,
+                    "x-requirements": [
+                      "Whitespace is trimmed first; the username is stored lowercase."
+                    ],
+                    "example": "admin",
+                    "x-required-when": "step is account"
                   },
                   "account_password": {
                     "type": "string",
                     "format": "password",
-                    "writeOnly": true
+                    "writeOnly": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-maxBytes": 128,
+                    "x-minBytes": 8,
+                    "x-required-when": "step is account",
+                    "x-requirements": [
+                      "Must not equal username, ignoring case."
+                    ]
                   },
                   "account_confirm": {
                     "type": "string",
                     "format": "password",
-                    "writeOnly": true
+                    "writeOnly": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-maxBytes": 128,
+                    "x-minBytes": 8,
+                    "x-required-when": "step is account",
+                    "x-requirements": [
+                      "Must exactly match account_password."
+                    ]
                   }
                 },
                 "required": [
                   "step"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "step": {
+                          "const": "wifi"
+                        }
+                      },
+                      "required": [
+                        "step"
+                      ]
+                    },
+                    "then": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "ssid"
+                          ],
+                          "properties": {
+                            "ssid": {
+                              "minLength": 1
+                            }
+                          }
+                        },
+                        {
+                          "required": [
+                            "ssid_manual"
+                          ],
+                          "properties": {
+                            "ssid_manual": {
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "step": {
+                          "const": "account"
+                        }
+                      },
+                      "required": [
+                        "step"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "username",
+                        "account_password",
+                        "account_confirm"
+                      ]
+                    }
+                  }
+                ],
+                "x-requirements": [
+                  "For step=wifi, supply either ssid or ssid_manual; a non-empty manual value takes precedence.",
+                  "For step=account, supply username, account_password and account_confirm. Validation does not save configuration."
                 ]
               }
             }
           }
-        }
+        },
+        "x-requirements": [
+          "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404.",
+          "The wifi step is only valid in full mode. The account step is available in both modes.",
+          "Rejected while state is connecting or connected."
+        ]
       }
     },
     "/setup/api/connect": {
@@ -1699,23 +2052,84 @@
                 "properties": {
                   "ssid": {
                     "type": "string",
-                    "description": "Selected network SSID."
+                    "description": "Selected network SSID.",
+                    "maxLength": 32,
+                    "x-maxBytes": 32,
+                    "x-required-when": "ssid_manual is empty or omitted",
+                    "x-requirements": [
+                      "The chosen SSID must contain 1–32 UTF-8 bytes; the name is not trimmed."
+                    ],
+                    "example": "HomeNet"
                   },
                   "ssid_manual": {
                     "type": "string",
-                    "description": "Manual SSID; takes precedence over ssid when non-empty."
+                    "description": "Manual SSID; takes precedence over ssid when non-empty.",
+                    "maxLength": 32,
+                    "x-maxBytes": 32,
+                    "x-required-when": "ssid is empty or omitted",
+                    "x-requirements": [
+                      "The chosen SSID must contain 1–32 UTF-8 bytes; the name is not trimmed.",
+                      "A non-empty ssid_manual overrides ssid."
+                    ]
                   },
                   "password": {
                     "type": "string",
                     "format": "password",
                     "writeOnly": true,
-                    "description": "Wi-Fi password; empty for open networks."
+                    "description": "Wi-Fi password; empty for open networks.",
+                    "maxLength": 63,
+                    "x-maxBytes": 63,
+                    "anyOf": [
+                      {
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "x-minBytes": 8,
+                        "x-maxBytes": 63
+                      }
+                    ],
+                    "x-requirements": [
+                      "Omit or leave empty for an open network. Otherwise the Wi-Fi password must contain 8–63 UTF-8 bytes."
+                    ]
                   }
-                }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "ssid"
+                    ],
+                    "properties": {
+                      "ssid": {
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  {
+                    "required": [
+                      "ssid_manual"
+                    ],
+                    "properties": {
+                      "ssid_manual": {
+                        "minLength": 1
+                      }
+                    }
+                  }
+                ],
+                "x-requirements": [
+                  "Supply either ssid or ssid_manual. Both may be supplied; a non-empty ssid_manual takes precedence."
+                ]
               }
             }
           }
-        }
+        },
+        "x-requirements": [
+          "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404.",
+          "Only available in full mode; rejected while state is connecting or connected.",
+          "Only 2.4 GHz Wi-Fi is supported. A 202 response starts the attempt; poll state until wifi_connected or failed.",
+          "This call does not persist Wi-Fi configuration or create the account."
+        ]
       }
     },
     "/setup/api/save": {
@@ -1789,41 +2203,104 @@
                 "properties": {
                   "ssid": {
                     "type": "string",
-                    "description": "Selected network SSID."
+                    "description": "Selected network SSID.",
+                    "maxLength": 32,
+                    "x-maxBytes": 32,
+                    "x-required-when": "the mode is full and ssid_manual is empty or omitted",
+                    "x-requirements": [
+                      "The chosen SSID must contain 1–32 UTF-8 bytes; the name is not trimmed."
+                    ],
+                    "example": "HomeNet"
                   },
                   "ssid_manual": {
                     "type": "string",
-                    "description": "Manual SSID; takes precedence over ssid when non-empty."
+                    "description": "Manual SSID; takes precedence over ssid when non-empty.",
+                    "maxLength": 32,
+                    "x-maxBytes": 32,
+                    "x-required-when": "the mode is full and ssid is empty or omitted",
+                    "x-requirements": [
+                      "The chosen SSID must contain 1–32 UTF-8 bytes; the name is not trimmed.",
+                      "A non-empty ssid_manual overrides ssid."
+                    ]
                   },
                   "password": {
                     "type": "string",
                     "format": "password",
                     "writeOnly": true,
-                    "description": "Wi-Fi password; empty for open networks."
+                    "description": "Wi-Fi password; empty for open networks.",
+                    "maxLength": 63,
+                    "x-maxBytes": 63,
+                    "anyOf": [
+                      {
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "x-minBytes": 8,
+                        "x-maxBytes": 63
+                      }
+                    ],
+                    "x-requirements": [
+                      "Omit or leave empty for an open network. Otherwise the Wi-Fi password must contain 8–63 UTF-8 bytes."
+                    ]
                   },
                   "username": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32,
+                    "pattern": "^[A-Za-z0-9._-]+$",
+                    "x-maxBytes": 32,
+                    "x-requirements": [
+                      "Whitespace is trimmed first; the username is stored lowercase."
+                    ],
+                    "example": "admin"
                   },
                   "account_password": {
                     "type": "string",
                     "format": "password",
-                    "writeOnly": true
+                    "writeOnly": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-maxBytes": 128,
+                    "x-minBytes": 8,
+                    "x-requirements": [
+                      "Must not equal username, ignoring case."
+                    ]
                   },
                   "account_confirm": {
                     "type": "string",
                     "format": "password",
-                    "writeOnly": true
+                    "writeOnly": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-maxBytes": 128,
+                    "x-minBytes": 8,
+                    "x-requirements": [
+                      "Must exactly match account_password."
+                    ]
                   }
                 },
                 "required": [
                   "username",
                   "account_password",
                   "account_confirm"
+                ],
+                "x-requirements": [
+                  "Read GET /setup/api/state first. In full mode, supply either ssid or ssid_manual and any Wi-Fi password. In claim mode, Wi-Fi fields are ignored.",
+                  "username, account_password and account_confirm are required in both modes.",
+                  "After using /setup/api/connect, wait for wifi_connected and save with the same chosen SSID while Wi-Fi is still connected."
                 ]
               }
             }
           }
-        }
+        },
+        "x-requirements": [
+          "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404.",
+          "Rejected while state is connecting or connected.",
+          "A 202 response only acknowledges the request. Poll state for connected or failed.",
+          "Successful setup replaces accounts and API keys with the new administrator and closes the setup network after the grace period."
+        ]
       }
     },
     "/setup/api/retry": {
@@ -1849,7 +2326,10 @@
               }
             }
           }
-        }
+        },
+        "x-requirements": [
+          "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404."
+        ]
       }
     }
   },
@@ -1858,7 +2338,7 @@
       "SessionBearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Session token returned by POST /api/login. Required for account, API-key and KVM management. Enter only the token; Swagger adds Bearer."
+        "description": "Session token returned by POST /api/login. Required for account, API-key and KVM management. Enter only the token; the documentation page adds Bearer."
       },
       "ApiKeyBearer": {
         "type": "http",
@@ -2019,7 +2499,7 @@
         "properties": {
           "token": {
             "type": "string",
-            "description": "Session bearer token. Use Authorize → SessionBearer to enter it."
+            "description": "Session bearer token. Use the API explorer’s Set token dialog to enter it."
           },
           "user": {
             "type": "string"
@@ -2823,6 +3303,228 @@
         },
         "required": [
           "ok"
+        ]
+      },
+      "ProfileManifest": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "KVM profile manifest",
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "profileVersion": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9][0-9]{0,5}|1000000)\\.(?:0|[1-9][0-9]{0,5}|1000000)\\.(?:0|[1-9][0-9]{0,5}|1000000)$"
+          },
+          "engine": {
+            "const": "usb-hotkeys-v1"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "x-maxBytes": 40,
+            "x-minBytes": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "pattern": "^[^\\u0000-\\u001f]+$",
+            "x-maxBytes": 96,
+            "x-minBytes": 1
+          },
+          "brand": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48,
+            "pattern": "^[^\\u0000-\\u001f]+$",
+            "x-maxBytes": 48,
+            "x-minBytes": 1
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[^\\u0000-\\u001f]+$",
+            "x-maxBytes": 64,
+            "x-minBytes": 1
+          },
+          "hotkeys": {
+            "type": "object",
+            "properties": {
+              "prefixTaps": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "holdMs": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 250
+              },
+              "gapMs": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 250
+              }
+            },
+            "required": [
+              "prefixTaps",
+              "holdMs",
+              "gapMs"
+            ]
+          },
+          "groups": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 24,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                  "x-maxBytes": 24,
+                  "x-minBytes": 1
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 96,
+                  "pattern": "^[^\\u0000-\\u001f]+$",
+                  "x-maxBytes": 96,
+                  "x-minBytes": 1
+                }
+              },
+              "required": [
+                "id",
+                "label"
+              ]
+            }
+          },
+          "actions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 62,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 24,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                  "x-maxBytes": 24,
+                  "x-minBytes": 1
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 96,
+                  "pattern": "^[^\\u0000-\\u001f]+$",
+                  "x-maxBytes": 96,
+                  "x-minBytes": 1
+                },
+                "group": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 24,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                  "x-maxBytes": 24,
+                  "x-minBytes": 1
+                },
+                "prefix": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 4,
+                      "maximum": 115
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 224,
+                      "maximum": 231
+                    }
+                  ]
+                },
+                "keys": {
+                  "type": "array",
+                  "maxItems": 4,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 4,
+                        "maximum": 115
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 224,
+                        "maximum": 231
+                      }
+                    ]
+                  }
+                },
+                "scopeBit": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 63,
+                  "not": {
+                    "const": 18
+                  }
+                },
+                "confirm": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "pattern": "^[^\\u0000-\\u001f]+$",
+                  "x-maxBytes": 256,
+                  "x-minBytes": 1
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "group",
+                "prefix",
+                "keys",
+                "scopeBit"
+              ]
+            }
+          },
+          "author": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "pattern": "^[^\\u0000-\\u001f]+$",
+            "x-maxBytes": 96,
+            "x-minBytes": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[^\\u0000-\\u001f]+$",
+            "x-maxBytes": 256,
+            "x-minBytes": 1
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "profileVersion",
+          "engine",
+          "id",
+          "name",
+          "brand",
+          "model",
+          "hotkeys",
+          "groups",
+          "actions"
         ]
       }
     }

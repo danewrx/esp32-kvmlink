@@ -12,8 +12,49 @@ SPEC = json.loads((ROOT / "api/openapi.json").read_text())
 
 
 class OpenApiTests(unittest.TestCase):
+    def body_schema(self, path):
+        return SPEC['paths'][path]['post']['requestBody']['content']['application/x-www-form-urlencoded']['schema']
+
     def test_definition_is_valid_openapi(self):
         validate(SPEC)
+
+    def test_setup_conditional_required_fields(self):
+        connect = Draft202012Validator(self.body_schema('/setup/api/connect'))
+        for payload in ({}, {'ssid': ''}, {'ssid_manual': ''}):
+            self.assertFalse(connect.is_valid(payload), payload)
+        for payload in ({'ssid': 'HomeNet'}, {'ssid_manual': 'Hidden'}, {'ssid': 'HomeNet', 'ssid_manual': ''}):
+            connect.validate(payload)
+        validate_step = Draft202012Validator(self.body_schema('/setup/api/validate'))
+        for payload in ({}, {'step': 'wifi'}, {'step': 'account'}, {'step': 'account', 'username': 'admin'}):
+            self.assertFalse(validate_step.is_valid(payload), payload)
+        validate_step.validate({'step': 'wifi', 'ssid': 'HomeNet'})
+        validate_step.validate({'step': 'account', 'username': 'admin', 'account_password': 'password123', 'account_confirm': 'password123'})
+        save = Draft202012Validator(self.body_schema('/setup/api/save'))
+        self.assertFalse(save.is_valid({}))
+        # Claim mode requires no Wi-Fi fields; full-mode requirements depend on device state.
+        save.validate({'username': 'admin', 'account_password': 'password123', 'account_confirm': 'password123'})
+
+    def test_import_reference_matches_canonical_manifest_schema(self):
+        def without_annotations(value):
+            if isinstance(value, dict):
+                return {key: without_annotations(child) for key, child in value.items() if not key.startswith('x-')}
+            if isinstance(value, list):
+                return [without_annotations(child) for child in value]
+            return value
+        canonical = json.loads((ROOT / 'catalog/manifest.schema.json').read_text())
+        self.assertEqual(canonical, without_annotations(SPEC['components']['schemas']['ProfileManifest']))
+        manifest = self.body_schema('/api/kvm/import')['properties']['manifest']
+        Draft202012Validator(canonical).validate(manifest['x-content-example'])
+
+    def test_documented_validation_limits_follow_firmware_constants(self):
+        constants = dict(re.findall(r'static const size_t (\w+) = (\d+);', (ROOT / 'firmware/src/core/validation.h').read_text()))
+        password = self.body_schema('/api/password')['properties']['new_password']
+        key_name = self.body_schema('/api/keys')['properties']['name']
+        username = self.body_schema('/setup/api/save')['properties']['username']
+        for actual, constant in ((password['x-minBytes'], 'PASSWORD_MIN'), (password['x-maxBytes'], 'PASSWORD_MAX'),
+                                 (key_name['maxLength'], 'KEY_NAME_MAX_CHARS'), (key_name['x-maxBytes'], 'KEY_NAME_MAX_BYTES'),
+                                 (username['maxLength'], 'USER_NAME_MAX')):
+            self.assertEqual(int(constants[constant]), actual, constant)
 
     def test_every_registered_api_operation_is_documented(self):
         registered = set()
@@ -80,7 +121,7 @@ class DocumentationServingTests(unittest.TestCase):
         for path in ("/docs",):
             status, body, mime, headers = self.static(path)
             self.assertEqual(200, status)
-            self.assertIn(b'id="swagger-ui"', body)
+            self.assertIn(b'id="api-explorer"', body)
             self.assertIn("text/html", mime)
             self.assertNotIn("unsafe-inline", headers["Content-Security-Policy"])
         status, body, mime, _ = self.static("/openapi.json")
@@ -115,6 +156,8 @@ class DocumentationServingTests(unittest.TestCase):
             self.assertEqual(200, status)
             self.assertTrue(body)
         self.assertNotRegex(page, r'<script[^>]*src="https?://')
+        self.assertNotIn('swagger-ui', page)
+        self.assertTrue((ROOT / 'firmware/web/js/docs/docs-core.js').is_file())
 
 
 if __name__ == "__main__":
