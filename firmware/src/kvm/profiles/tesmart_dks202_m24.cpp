@@ -47,5 +47,5 @@ const KvmProfile TESMART_DKS202_M24 = {
   "/assets/images/brands/tesmart.png",
   "danewrx",
   "Switch PCs and control monitor focus, audio, USB, lighting, and KVM settings.",
-  "3.0.1",
+  "1.0.0",
 };
