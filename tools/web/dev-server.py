@@ -10,7 +10,7 @@ by passing requests through to a real board or with fake data:
 It restarts itself when the server or firmware profile code changes. Catalogue edits appear without restarting.
 
 In mock mode, open /__dev to switch scenarios (keyboard unplugged, clock not set, empty or full log,
-setup page states) and sign in with the account printed at startup.
+setup page states). Sign in with the mock account from the README or supply your own with --user and --password.
 """
 
 import argparse
@@ -42,6 +42,7 @@ _spec.loader.exec_module(catalog_builder)
 
 PAGES = {"/": "index.html", "/login": "login.html", "/setup": "setup.html", "/docs": "docs.html"}
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".jpg": "image/jpeg", ".png": "image/png"}
+CATALOG_TYPES = {".json": "application/json", ".jpg": TYPES[".jpg"], ".png": TYPES[".png"]}
 
 # What the board sends with every page, so a change the real device would block is blocked here too.
 SECURITY_HEADERS = {
@@ -1077,6 +1078,21 @@ load();
 # HTTP
 # ---------------------------------------------------------------------------------------------
 
+def read_static_file(directory, name, content_types):
+    root = os.path.realpath(directory)
+    try:
+        asset = os.path.realpath(os.path.join(root, name), strict=True)
+        if not asset.startswith(root.rstrip(os.sep) + os.sep):
+            return None
+        content_type = content_types.get(os.path.splitext(asset)[1])
+        if not content_type or not os.path.isfile(asset):
+            return None
+        with open(asset, "rb") as file:
+            return file.read(), content_type
+    except (OSError, ValueError):
+        return None
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     mock = None      # MockBoard, in mock mode
@@ -1110,22 +1126,24 @@ class Handler(BaseHTTPRequestHandler):
                       "application/json; charset=utf-8", SECURITY_HEADERS)
             return True
         if self.mock and path.startswith("/catalog/"):
-            asset = (CATALOG / path[len("/catalog/"):]).resolve()
-            if not asset.is_relative_to(CATALOG.resolve()) or not asset.is_file() or asset.suffix not in (".jpg", ".png", ".json"):
+            asset = read_static_file(CATALOG, path.removeprefix("/catalog/"), CATALOG_TYPES)
+            if asset is None:
                 return False
-            content_type = TYPES.get(asset.suffix, "application/json")
-            self.send(200, asset.read_bytes(), content_type, SECURITY_HEADERS)
+            body, content_type = asset
+            self.send(200, body, content_type, SECURITY_HEADERS)
             return True
         name = PAGES.get(path)
         if not name and path.startswith("/assets/") and path.endswith((".css", ".js", ".jpg", ".png")):
             name = path.removeprefix("/assets/")
             if ".." in name.split("/"):
                 return False
-        if not name or os.path.splitext(name)[1] not in TYPES or not os.path.isfile(os.path.join(WEB, name)):
+        if not name:
             return False
-        with open(os.path.join(WEB, name), "rb") as f:
-            body = f.read()
-        self.send(200, body, TYPES[os.path.splitext(name)[1]] + "; charset=utf-8", SECURITY_HEADERS)
+        asset = read_static_file(WEB, name, TYPES)
+        if asset is None:
+            return False
+        body, content_type = asset
+        self.send(200, body, content_type + "; charset=utf-8", SECURITY_HEADERS)
         return True
 
     def handle_request(self):
@@ -1241,8 +1259,8 @@ def main():
         print("Passing the API through to %s:%d. Actions you run really type on the KVM." % Handler.board)
     else:
         Handler.mock = MockBoard(args.user.lower(), args.password)
-        print("Mock board. Sign in as %s / %s. Scenarios: http://%s:%d/__dev" % (
-            args.user.lower(), args.password, args.host, args.port))
+        print("Mock board. Sign in as %s. Scenarios: http://%s:%d/__dev" % (
+            args.user.lower(), args.host, args.port))
 
     watch_for_changes()
     server = ThreadingHTTPServer((args.host, args.port), Handler)
