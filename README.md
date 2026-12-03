@@ -61,7 +61,7 @@ You can import a custom profile for another hotkey-capable model. See the [catal
    pio run -d firmware -e esp32-s3-devkitc-1 -t upload
    ```
 
-2. Connect the board’s **native USB** port to your KVM’s **USB keyboard** port. On your phone or computer, join `KVMLink-Setup-XXXX` and follow the setup wizard.
+2. Connect the board’s **native USB** port to your KVM’s **USB keyboard** port. Read the temporary setup Wi-Fi password over USB serial, then join `KVMLink-Setup-XXXX` and follow the setup wizard. Use the same temporary password to confirm setup.
 3. Rejoin your normal Wi-Fi, open the dashboard address shown by the wizard, and sign in with the password you set.
 
 See the [firmware guide](firmware/README.md) for port selection, setup troubleshooting, and account recovery. The dashboard and installed profiles work on your local network. Downloads from the default catalogue and GitHub content on the About page use the internet.
@@ -74,7 +74,7 @@ Run the mock dashboard from the repository root with Python 3.12 or newer.
 python3 tools/web/dev-server.py --mock
 ```
 
-Open [localhost:8080](http://127.0.0.1:8080/) and use the mock password `password123`. Try the [setup wizard](http://127.0.0.1:8080/setup) or switch scenarios in the [dev controls](http://127.0.0.1:8080/__dev).
+Open [localhost:8080](http://127.0.0.1:8080/) and use the mock password `password123`. Use `000000000000000000000000` to finish the [mock setup wizard](http://127.0.0.1:8080/setup). Switch scenarios in the [dev controls](http://127.0.0.1:8080/__dev).
 
 ## Community
 

@@ -19,9 +19,9 @@ Install [PlatformIO Core](https://docs.platformio.org/en/stable/core/installatio
 ## First setup
 
 1. Connect the ESP32’s **native USB** port to the **USB keyboard** port on the KVM. Check the KVM’s port labels or manual if it has several USB ports.
-2. Join `KVMLink-Setup-XXXX` from your phone or computer. The suffix identifies the board. If the setup screen doesn’t open automatically, visit `http://192.168.4.1/setup` while connected to the setup network.
+2. Open a USB serial monitor at **115200 baud** on the USB-to-UART port and restart the board. Find **Temporary setup Wi-Fi password** in the boot output. Use it to join `KVMLink-Setup-XXXX` from your phone or computer. If the setup screen doesn’t open automatically, visit `http://192.168.4.1/setup` while connected to the setup network.
 3. Select your 2.4 GHz Wi-Fi network or use **Join another network**. Enter its password if required and wait for the connection tick.
-4. Set and confirm a dashboard password, then select **Finish setup**. New setups create an administrator named `admin`. The normal sign-in screen asks only for the password when multiple accounts are off.
+4. Set and confirm a dashboard password. On the final page, enter the temporary setup Wi-Fi password again and select **Finish setup**. New setups create an administrator named `admin`. The normal sign-in screen asks only for the dashboard password when multiple accounts are off.
 5. Rejoin your normal Wi-Fi and open the dashboard address shown by setup. You can also try `http://kvm.local/` on networks that support mDNS.
 
 On the dashboard, confirm that **Keyboard connected** appears and that the selected profile matches your KVM. The DKS202-M24 is available immediately. Install or import another model’s profile before selecting it. [Catalogue guide](../catalog/README.md)
@@ -34,7 +34,7 @@ Keep the HTTP dashboard on a trusted local network. If you share the device, go 
 | --- | --- |
 | No upload port appears | Use the USB-to-UART port and a data cable. Close any app already using the serial port, then check `pio device list`. |
 | Upload can’t connect | Hold **BOOT**, press and release **RESET**, then release **BOOT** and retry the upload. [Espressif download mode instructions](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/get-started/establish-serial-connection.html) |
-| Setup network is missing | The setup network opens when the board needs Wi-Fi or an account. If initial setup timed out, restart the board to reopen it. |
+| Setup network is missing or the password has changed | The setup network opens when the board needs Wi-Fi or an account. Restart the board to reopen it and read the new temporary password over USB serial. |
 | The wizard can’t connect to Wi-Fi | Confirm that the network offers 2.4 GHz and that the password is correct. If your phone leaves the setup network because it has no internet access, rejoin it. |
 | Dashboard address is unknown | Use the board’s IP from the router’s client list or the serial log. Device addresses can change after a restart. |
 | Keyboard shows as disconnected | Check the data cable between the board’s native USB port and the KVM’s keyboard port. |
@@ -57,4 +57,4 @@ The **BOOT** button also provides two recovery actions while the device is runni
 | About **3 seconds**, when the LED turns **amber** | Accounts and API keys. The board keeps Wi-Fi and installed profiles. |
 | About **10 seconds**, when the LED turns **red** | Accounts, API keys, Wi-Fi, device settings, and downloaded profiles. The built-in profile remains available. |
 
-After the board restarts, join the setup network again. Account recovery skips the Wi-Fi step if the board kept its network settings.
+After the board restarts, read the new temporary password over USB serial and use it to join the setup network and confirm the administrator account. Account recovery skips choosing a 2.4 GHz network if the board kept its Wi-Fi settings.

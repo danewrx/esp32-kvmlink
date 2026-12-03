@@ -64,6 +64,7 @@
   );
   const acceptsToken = (operation) => operation.security.some((option) => Object.keys(option).length);
   const authLabel = (operation) => {
+    if (operation.path.startsWith('/setup/api/')) return 'Setup network';
     if (!acceptsToken(operation)) return 'Public';
     if (operation['x-admin-session']) return 'Administrator session';
     if (operation.security.some((option) => !Object.keys(option).length)) return 'Token optional';
@@ -75,18 +76,19 @@
     let path = operation.path;
     const query = new URLSearchParams();
     const body = new URLSearchParams();
+    const headers = {};
     operation.fields.forEach((field) => {
       const value = String(values[field.key] ?? '');
       if (field.in === 'path') {
         if (!value) throw new Error('Enter a value for ' + field.name + '.');
         path = path.replaceAll('{' + field.name + '}', encodeURIComponent(value));
       } else if (value || field.required) {
-        const target = field.in === 'query' ? query : body;
-        target.append(field.name, redact && secret(field) ? 'YOUR_PASSWORD' : value);
+        const input = redact && secret(field) ? 'YOUR_PASSWORD' : value;
+        if (field.in === 'header') headers[field.name] = input;
+        else (field.in === 'query' ? query : body).append(field.name, input);
       }
     });
     if (!path.startsWith('/') || path.startsWith('//') || /[{}]/.test(path)) throw new Error('Invalid API path.');
-    const headers = {};
     if (token && acceptsToken(operation)) headers.Authorization = 'Bearer ' + (redact ? 'YOUR_TOKEN' : token);
     if (operation.contentType) headers['Content-Type'] = operation.contentType;
     return { path: path + (query.size ? '?' + query : ''), method: operation.method, headers, body: operation.contentType ? body.toString() : undefined };

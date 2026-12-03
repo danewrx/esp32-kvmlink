@@ -8,14 +8,12 @@
 #include <esp_wifi_types.h>
 #include "core/config.h"
 #include "core/config_store.h"
+#include "core/crypto_util.h"
 #include "auth/api_key_store.h"
 #include "core/json_util.h"
 #include "auth/user_store.h"
 #include "net/wifi_manager.h"
 #include "net/setup_validation.h"
-
-static_assert(!SETUP_AP_PASSWORD_ENABLED || sizeof(SETUP_AP_PASSWORD) - 1 >= 8,
-              "SETUP_AP_PASSWORD must be at least 8 characters (WPA2)");
 
 extern "C" const uint8_t _binary_web_setup_html_start[];
 extern "C" const uint8_t _binary_web_setup_html_end[];
@@ -26,6 +24,7 @@ static const uint32_t CONNECT_TIMEOUT_MS = 20000;
 static const uint32_t SUCCESS_GRACE_MS = 5000;
 static const uint32_t SUCCESS_MAX_WAIT_MS = 30000;
 static const size_t MAX_NETWORKS = 20;
+static const size_t SETUP_KEY_BYTES = 12;
 
 enum class State { Idle, Connecting, WifiReady, Connected, Failed };
 static bool networkOnlyAttempt = false;
@@ -36,7 +35,8 @@ static bool active = false;
 static bool accountOnly = false;
 static uint32_t openedAt = 0;
 static State state = State::Idle;
-static String apIp;
+static IPAddress apIp;
+static uint8_t setupKey[SETUP_KEY_BYTES];
 static String pendingSsid;
 static String pendingPassword;
 static String pendingUser;
@@ -113,10 +113,16 @@ static void sendError(int status, const char *message, const char *step = nullpt
   sendJson(status, body);
 }
 
-static bool requireActive() {
-  if (active) return true;
-  sendError(404, "Setup is closed. Restart the KVM to open it again.");
-  return false;
+static bool requireSetupNetwork() {
+  if (!active) {
+    sendError(404, "Setup is closed. Restart the KVM to open it again.");
+    return false;
+  }
+  if (!provisioningOnSetupNetwork(*portal)) {
+    sendError(403, "Join the KVM setup Wi-Fi network to continue.");
+    return false;
+  }
+  return true;
 }
 
 static void startScan() {
@@ -183,6 +189,7 @@ static void handlePage() {
     redirect("/");
     return;
   }
+  if (!requireSetupNetwork()) return;
   portal->sendHeader("Cache-Control", "no-store");
   portal->sendHeader("X-Content-Type-Options", "nosniff");
   portal->sendHeader("Content-Security-Policy",
@@ -193,7 +200,7 @@ static void handlePage() {
 }
 
 static void handleState() {
-  if (!requireActive()) return;
+  if (!requireSetupNetwork()) return;
 
   String body = String("{\"mode\":\"") + (accountOnly ? "claim" : "full") + "\",\"state\":\"" + stateName() + "\"";
   body += ",\"scanning\":";
@@ -222,7 +229,7 @@ static void handleState() {
 }
 
 static void handleScan() {
-  if (!requireActive()) return;
+  if (!requireSetupNetwork()) return;
   if (state == State::Connecting || state == State::Connected) {
     sendError(409, "Setup is already in progress.");
     return;
@@ -232,7 +239,7 @@ static void handleScan() {
 }
 
 static void handleConnect() {
-  if (!requireActive()) return;
+  if (!requireSetupNetwork()) return;
   if (accountOnly || state == State::Connecting || state == State::Connected) {
     sendError(409, "A network connection cannot be started right now.", "wifi");
     return;
@@ -287,7 +294,7 @@ static String requestedUsername() {
 }
 
 static void handleValidate() {
-  if (!requireActive()) return;
+  if (!requireSetupNetwork()) return;
   if (state == State::Connecting || state == State::Connected) {
     sendError(409, "Setup is already in progress.");
     return;
@@ -348,9 +355,17 @@ static void handleClaim() {
 }
 
 static void handleSave() {
-  if (!requireActive()) return;
+  if (!requireSetupNetwork()) return;
   if (state == State::Connecting || state == State::Connected) {
     sendError(409, "Setup is already in progress.");
+    return;
+  }
+  // A setup request must also prove possession of the boot's USB-only credential.
+  String code = portal->header(SETUP_CODE_HEADER);
+  uint8_t supplied[SETUP_KEY_BYTES];
+  if (code.length() != 2 * sizeof(supplied) || !fromHex(code.c_str(), supplied, sizeof(supplied)) ||
+      !constantTimeEqual(supplied, setupKey, sizeof(supplied))) {
+    sendError(403, "Enter the setup Wi-Fi password shown on the board's USB serial console.", "review");
     return;
   }
   if (accountOnly) {
@@ -421,15 +436,15 @@ static void handleSave() {
 }
 
 static void handleRetry() {
-  if (!requireActive()) return;
+  if (!requireSetupNetwork()) return;
   if (state == State::Failed) state = State::Idle;
   portal->sendHeader("Cache-Control", "no-store");
   portal->send(204);
 }
 
 bool provisioningHandleNotFound(WebServer &server) {
-  if (!active) return false;
-  server.sendHeader("Location", "http://" + apIp + "/setup");
+  if (!provisioningOnSetupNetwork(server)) return false;
+  server.sendHeader("Location", "http://" + apIp.toString() + "/setup");
   server.sendHeader("Cache-Control", "no-store");
   server.send(303);
   return true;
@@ -439,8 +454,8 @@ String provisioningNetworkName() {
   return apName();
 }
 
-bool provisioningActive() {
-  return active;
+bool provisioningOnSetupNetwork(WebServer &server) {
+  return active && server.client().localIP() == apIp;
 }
 
 void provisioningRegister(WebServer &server) {
@@ -457,7 +472,9 @@ void provisioningRegister(WebServer &server) {
                                  "/connecttest.txt", "/ncsi.txt", "/redirect", "/canonical.html", "/success.txt",
                                  "/check_network_status.txt"};
   for (const char *path : probes) {
-    server.on(path, HTTP_ANY, [&server]() { provisioningHandleNotFound(server); });
+    server.on(path, HTTP_ANY, [&server]() {
+      if (!provisioningHandleNotFound(server)) server.send(404);
+    });
   }
 }
 
@@ -465,20 +482,30 @@ void provisioningSetup() {
   accountOnly = configHasWifi();
   if (accountOnly && userCount() > 0) return;
 
-  WiFi.mode(WIFI_AP_STA);
+  if (!WiFi.mode(WIFI_AP_STA)) {
+    Serial.println("Could not enable setup Wi-Fi. Restart the board to try again.");
+    return;
+  }
+  randomBytes(setupKey, sizeof(setupKey));
+  const String setupPassword = toHex(setupKey, sizeof(setupKey));
+  String name = apName();
+  if (setupPassword.length() != 2 * sizeof(setupKey) || !WiFi.softAP(name.c_str(), setupPassword.c_str())) {
+    memset(setupKey, 0, sizeof(setupKey));
+    WiFi.mode(WIFI_STA);
+    Serial.println("Could not start the secured setup network. Restart the board to try again.");
+    return;
+  }
   WiFi.setAutoReconnect(false);
   WiFi.onEvent(onAttemptEvent);
-  String name = apName();
-  bool secured = SETUP_AP_PASSWORD_ENABLED;
-  WiFi.softAP(name.c_str(), secured ? SETUP_AP_PASSWORD : nullptr);
-  apIp = WiFi.softAPIP().toString();
+  apIp = WiFi.softAPIP();
 
-  dns.start(DNS_PORT, "*", WiFi.softAPIP());
+  dns.start(DNS_PORT, "*", apIp);
   if (!accountOnly) startScan();
   openedAt = millis();
 
   active = true;
-  Serial.printf("Setup network \"%s\" (%s) at %s\n", name.c_str(), secured ? "password protected" : "open", apIp.c_str());
+  Serial.printf("Setup network \"%s\" at %s\n", name.c_str(), apIp.toString().c_str());
+  Serial.printf("Temporary setup Wi-Fi password: %s\n", setupPassword.c_str());
 }
 
 static void closeSetupNetwork() {
@@ -486,6 +513,7 @@ static void closeSetupNetwork() {
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_STA);
   active = false;
+  memset(setupKey, 0, sizeof(setupKey));
   Serial.println("Setup network closed");
   if (configHasWifi()) wifiStartStation();
 }

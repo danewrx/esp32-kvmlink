@@ -87,6 +87,14 @@
               <div data-only="full"><dt>Wi-Fi network</dt><dd id="review-network"></dd><button type="button" data-go-step="wifi" aria-label="Edit Wi-Fi details">Edit</button></div>
               <div><dt>Administrator account</dt><dd>Password set</dd><button type="button" data-go-step="account" aria-label="Edit account details">Edit</button></div>
             </dl>
+            <fieldset class="setup-fields">
+              <legend class="sr-only">Confirm board access</legend>
+              <div class="setup-input-row">
+                <label for="setup-code">Setup Wi-Fi password</label>
+                <input id="setup-code" type="password" data-secret autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24" aria-describedby="setup-code-help">
+              </div>
+              <p id="setup-code-help" class="setup-field-help muted">Enter the temporary password you used to join the board’s setup network. It appears on the USB serial console.</p>
+            </fieldset>
             <div class="setup-actions"><button type="button" data-go-step="account"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>Back</button><button id="setup-submit" type="submit" class="setup-next">Finish setup<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button></div>
           </section>
         </form>

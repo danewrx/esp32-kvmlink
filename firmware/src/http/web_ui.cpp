@@ -99,7 +99,7 @@ static bool acceptsGzip() {
 
 static void serveAsset(const Asset &asset) {
   bool isPage = strcmp(asset.path, "/") == 0 || strcmp(asset.path, "/login") == 0;
-  if (isPage && provisioningActive()) {
+  if (isPage && provisioningOnSetupNetwork(*web)) {
     web->sendHeader("Location", "/setup");
     web->send(303);
     return;

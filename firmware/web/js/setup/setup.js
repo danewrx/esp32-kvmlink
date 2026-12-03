@@ -311,7 +311,7 @@
 
   const handleError = (result) => {
     if (result?.status === 404) show('closed');
-    else if (result?.data?.step && ['wifi', 'account'].includes(result.data.step)) showStep(result.data.step);
+    else if (result?.data?.step && ['wifi', 'account', 'review'].includes(result.data.step)) showStep(result.data.step);
     showError(result ? result.data?.message || 'The settings could not be saved.' : 'Cannot reach the KVM. Check you are still on the setup network.');
     if (scanning || networkPhase === 'wifi_connected' || !result || result.status === 409 || result.status >= 500) schedulePoll();
   };
@@ -391,14 +391,16 @@
     }
     const body = new URLSearchParams(new FormData(form));
     body.set('step', current);
+    const headers = current === 'review' ? { 'X-KVMLink-Setup-Code': $('setup-code').value.trim() } : {};
     beginRequest();
-    const result = await request('/setup/api/' + (current === 'review' ? 'save' : 'validate'), { method: 'POST', body });
+    const result = await request('/setup/api/' + (current === 'review' ? 'save' : 'validate'), { method: 'POST', headers, body });
     lock(false);
     if (!result || !result.ok || (current !== 'review' && !result.data)) {
       handleError(result);
       return;
     }
     if (current === 'review') {
+      $('setup-code').value = '';
       fill('connecting', { ssid: validated.ssid || '' });
       show('loading');
       poll();

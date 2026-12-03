@@ -49,10 +49,25 @@ test('exposes conditional setup fields and operation requirements', () => {
   const setup = find('POST', '/setup/api/validate');
   assert.ok(setup.fields.find((field) => field.name === 'account_password').schema['x-required-when'].includes('step is account'));
   assert.ok(setup.requirements.some((rule) => rule.includes('step=wifi')));
-  assert.ok(setup.requirements.some((rule) => rule.includes('closed setup returns 404')));
+  assert.ok(setup.requirements.some((rule) => rule.includes('Closed setup returns 404')));
   assert.ok(setup.bodySchema.allOf.length);
   const wifi = setup.fields.find((field) => field.name === 'password');
   assert.ok(core.constraints(spec, wifi.schema).some((rule) => rule.includes('Must equal "".') && rule.includes('8–63 bytes')));
+});
+
+test('sends the setup code in a dedicated header and redacts it from copied commands', () => {
+  const save = find('POST', '/setup/api/save');
+  const code = '000000000000000000000000';
+  const values = { 'header:X-KVMLink-Setup-Code': code };
+  const request = core.buildRequest(save, values, 'unused');
+  assert.equal(core.authLabel(save), 'Setup network');
+  assert.equal(request.headers['X-KVMLink-Setup-Code'], code);
+  assert.equal(request.headers.Authorization, undefined);
+  assert.ok(!request.path.includes(code));
+  assert.ok(!request.body.includes(code));
+  const command = core.curl(save, values, 'http://192.168.4.1');
+  assert.ok(command.includes('X-KVMLink-Setup-Code: YOUR_PASSWORD'));
+  assert.ok(!command.includes(code));
 });
 
 test('renders nested manifest limits, alternatives, reserved bits and constants', () => {

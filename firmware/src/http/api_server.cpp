@@ -176,7 +176,7 @@ static void handleNotFound() {
 }
 
 void apiSetup() {
-  static const char *collected[] = {"Authorization", "Accept-Encoding", "If-None-Match"};
+  static const char *collected[] = {"Authorization", "Accept-Encoding", "If-None-Match", SETUP_CODE_HEADER};
   server.collectHeaders(collected, sizeof(collected) / sizeof(collected[0]));
   if (userCount() == 0) Serial.println("WARNING: no admin account yet, nobody can sign in");
   webUiRegister(server);

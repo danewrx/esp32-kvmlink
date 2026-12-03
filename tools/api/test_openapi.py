@@ -85,7 +85,7 @@ class OpenApiTests(unittest.TestCase):
         ids = [op["operationId"] for item in SPEC["paths"].values() for op in item.values()]
         self.assertEqual(len(ids), len(set(ids)))
 
-    def test_management_requires_sessions_and_setup_is_explicitly_public(self):
+    def test_management_requires_sessions_and_setup_has_its_own_access_rules(self):
         for path, item in SPEC["paths"].items():
             for method, operation in item.items():
                 if path.startswith("/setup/api/") or path in ("/health", "/api/login", "/api/recovery") or (path, method) == ("/api/account-mode", "get"):
@@ -99,6 +99,12 @@ class OpenApiTests(unittest.TestCase):
                     self.assertEqual({"application/x-www-form-urlencoded"}, set(operation["requestBody"]["content"]))
                 if path.startswith("/setup/api/"):
                     self.assertIn("404", operation["responses"])
+                    self.assertIn("403", operation["responses"])
+        save = SPEC["paths"]["/setup/api/save"]["post"]
+        code = next(parameter for parameter in save["parameters"] if parameter["name"] == "X-KVMLink-Setup-Code")
+        self.assertEqual("header", code["in"])
+        self.assertTrue(code["required"])
+        self.assertTrue(code["schema"]["writeOnly"])
         self.assertEqual("log:read", SPEC["paths"]["/log"]["get"]["x-required-scope"])
         self.assertEqual([{"url": "/", "description": "This device or local mock server"}], SPEC["servers"])
 

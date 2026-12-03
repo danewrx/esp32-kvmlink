@@ -1731,7 +1731,7 @@
         "tags": [
           "Setup"
         ],
-        "description": "Available only while physical provisioning/claim mode is active; otherwise returns 404. Calls are unauthenticated and are intended for the first-run setup network. Poll to observe scans, Wi-Fi connection and setup completion.",
+        "description": "Available at the board’s setup Wi-Fi address while provisioning or account recovery is active. Closed setup returns 404. Requests to the normal Wi-Fi address return 403. Poll to observe scans, Wi-Fi connection and setup completion.",
         "security": [],
         "responses": {
           "200": {
@@ -1753,10 +1753,20 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Join the board’s setup Wi-Fi to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
-          "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404."
+          "Connect to the board’s setup Wi-Fi with the temporary password shown over USB serial, then read GET /setup/api/state for mode and state. Closed setup returns 404."
         ]
       }
     },
@@ -1767,7 +1777,7 @@
         "tags": [
           "Setup"
         ],
-        "description": "Available only while physical provisioning/claim mode is active; otherwise returns 404. Calls are unauthenticated and are intended for the first-run setup network. Scanning may briefly disconnect clients from the setup network. Read /setup/api/state for results.",
+        "description": "Available at the board’s setup Wi-Fi address while provisioning or account recovery is active. Closed setup returns 404. Requests to the normal Wi-Fi address return 403. Scanning may briefly disconnect clients from the setup network. Read /setup/api/state for results.",
         "security": [],
         "responses": {
           "202": {
@@ -1800,10 +1810,20 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Join the board’s setup Wi-Fi to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
-          "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404.",
+          "Connect to the board’s setup Wi-Fi with the temporary password shown over USB serial, then read GET /setup/api/state for mode and state. Closed setup returns 404.",
           "Rejected while state is connecting or connected. Scanning is skipped in claim mode.",
           "A scan can briefly disconnect clients from the setup network. Read state for the asynchronous results."
         ]
@@ -1816,7 +1836,7 @@
         "tags": [
           "Setup"
         ],
-        "description": "Available only while physical provisioning/claim mode is active; otherwise returns 404. Calls are unauthenticated and are intended for the first-run setup network. Does not save accounts or Wi-Fi configuration. The wifi step requires ssid or ssid_manual; account requires account_password and account_confirm.",
+        "description": "Available at the board’s setup Wi-Fi address while provisioning or account recovery is active. Closed setup returns 404. Requests to the normal Wi-Fi address return 403. Does not save accounts or Wi-Fi configuration. The wifi step requires ssid or ssid_manual; account requires account_password and account_confirm.",
         "security": [],
         "responses": {
           "200": {
@@ -1841,6 +1861,16 @@
           },
           "404": {
             "description": "Setup is closed; physical provisioning or claim mode must be active.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Join the board’s setup Wi-Fi to continue.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2014,7 +2044,7 @@
           }
         },
         "x-requirements": [
-          "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404.",
+          "Connect to the board’s setup Wi-Fi with the temporary password shown over USB serial, then read GET /setup/api/state for mode and state. Closed setup returns 404.",
           "The wifi step is only valid in full mode. The account step is available in both modes.",
           "Rejected while state is connecting or connected."
         ]
@@ -2027,7 +2057,7 @@
         "tags": [
           "Setup"
         ],
-        "description": "Available only while physical provisioning/claim mode is active; otherwise returns 404. Calls are unauthenticated and are intended for the first-run setup network. Requires ssid or ssid_manual. Does not persist the network or create an account. Poll state until wifi_connected before continuing.",
+        "description": "Available at the board’s setup Wi-Fi address while provisioning or account recovery is active. Closed setup returns 404. Requests to the normal Wi-Fi address return 403. Requires ssid or ssid_manual. Does not persist the network or create an account. Poll state until wifi_connected before continuing.",
         "security": [],
         "responses": {
           "202": {
@@ -2063,6 +2093,16 @@
           },
           "404": {
             "description": "Setup is closed; physical provisioning or claim mode must be active.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Join the board’s setup Wi-Fi to continue.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2154,7 +2194,7 @@
           }
         },
         "x-requirements": [
-          "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404.",
+          "Connect to the board’s setup Wi-Fi with the temporary password shown over USB serial, then read GET /setup/api/state for mode and state. Closed setup returns 404.",
           "Only available in full mode; rejected while state is connecting or connected.",
           "Only 2.4 GHz Wi-Fi is supported. A 202 response starts the attempt; poll state until wifi_connected or failed.",
           "This call does not persist Wi-Fi configuration or create the account."
@@ -2168,7 +2208,7 @@
         "tags": [
           "Setup"
         ],
-        "description": "Available only while physical provisioning/claim mode is active; otherwise returns 404. Calls are unauthenticated and are intended for the first-run setup network. Creates the admin account and persists settings after connection succeeds. Full mode also requires ssid or ssid_manual and the Wi-Fi password where needed; claim mode only requires account fields. Poll state until connected. The setup network then closes.",
+        "description": "Available at the board’s setup Wi-Fi address while provisioning or account recovery is active. Closed setup returns 404. Requests to the normal Wi-Fi address return 403. Creates the admin account and persists settings after connection succeeds. Full mode also requires ssid or ssid_manual and the Wi-Fi password where needed; claim mode omits Wi-Fi fields. Both modes require the temporary setup password in X-KVMLink-Setup-Code. Poll state until connected. The setup network then closes.",
         "security": [],
         "responses": {
           "202": {
@@ -2214,6 +2254,16 @@
           },
           "404": {
             "description": "Setup is closed; physical provisioning or claim mode must be active.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Join the board’s setup Wi-Fi and supply the temporary setup password.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2315,7 +2365,7 @@
                   "account_confirm"
                 ],
                 "x-requirements": [
-                  "Read GET /setup/api/state first. In full mode, supply either ssid or ssid_manual and any Wi-Fi password. In claim mode, Wi-Fi fields are ignored.",
+                  "In full mode, supply either ssid or ssid_manual and any Wi-Fi password. In claim mode, Wi-Fi fields are ignored.",
                   "account_password and account_confirm are required in both modes.",
                   "After using /setup/api/connect, wait for wifi_connected and save with the same chosen SSID while Wi-Fi is still connected.",
                   "Setup starts with multiple accounts disabled."
@@ -2325,10 +2375,24 @@
           }
         },
         "x-requirements": [
-          "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404.",
+          "Connect to the board’s setup Wi-Fi with the temporary password shown over USB serial, then read GET /setup/api/state for mode and state. Closed setup returns 404.",
           "Rejected while state is connecting or connected.",
           "A 202 response only acknowledges the request. Poll state for connected or failed.",
           "Successful setup replaces accounts and API keys with the new administrator and closes the setup network after the grace period."
+        ],
+        "parameters": [
+          {
+            "name": "X-KVMLink-Setup-Code",
+            "in": "header",
+            "required": true,
+            "description": "The temporary setup Wi-Fi password displayed on the board’s USB serial console for this boot.",
+            "schema": {
+              "type": "string",
+              "format": "password",
+              "writeOnly": true,
+              "pattern": "^[0-9A-Fa-f]{24}$"
+            }
+          }
         ]
       }
     },
@@ -2339,7 +2403,7 @@
         "tags": [
           "Setup"
         ],
-        "description": "Available only while physical provisioning/claim mode is active; otherwise returns 404. Calls are unauthenticated and are intended for the first-run setup network. Returns a failed attempt to idle. Does not restart a successful setup.",
+        "description": "Available at the board’s setup Wi-Fi address while provisioning or account recovery is active. Closed setup returns 404. Requests to the normal Wi-Fi address return 403. Returns a failed attempt to idle. Does not restart a successful setup.",
         "security": [],
         "responses": {
           "204": {
@@ -2354,10 +2418,20 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Join the board’s setup Wi-Fi to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
-          "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404."
+          "Connect to the board’s setup Wi-Fi with the temporary password shown over USB serial, then read GET /setup/api/state for mode and state. Closed setup returns 404."
         ]
       }
     },

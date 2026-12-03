@@ -80,7 +80,7 @@ body.setup main { box-sizing: border-box; width: 100%; max-width: 60rem; height:
   .setup-network-row:hover:not([data-connection="connected"]):not(:disabled) { background: color-mix(in srgb, var(--text) 4%, var(--control)); }
 }
 .setup-claim-note { margin: 0 0 1.5rem; text-align: left; font-size: var(--text-small); line-height: 1.7; }
-.setup-review { overflow: hidden; margin: 0 0 2.5rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--control); }
+.setup-review { overflow: hidden; margin: 0 0 1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--control); }
 .setup-review > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem; padding: 1.2rem; border-bottom: 1px solid var(--line); }
 .setup-review > div:last-child { border-bottom: 0; }
 .setup-review dt { font-size: var(--text-caption); opacity: .65; }

@@ -584,9 +584,22 @@ class MockSetupInstallerTests(unittest.TestCase):
         self.valid = {"ssid": "HomeNet", "password": "wifi-password", "username": "NewAdmin",
                       "account_password": "new-password123", "account_confirm": "new-password123"}
 
-    def request(self, name, **form):
+    def request(self, name, *, setup_code=dev_server.MOCK_SETUP_CODE, **form):
         method = "GET" if name == "state" else "POST"
-        return self.board.handle(method, "/setup/api/" + name, {}, {}, urlencode(form).encode())
+        headers = {"X-KVMLink-Setup-Code": setup_code} if name == "save" and setup_code is not None else {}
+        return self.board.handle(method, "/setup/api/" + name, {}, headers, urlencode(form).encode())
+
+    def test_saving_setup_requires_the_code_in_both_modes(self):
+        for mode in ("full", "claim"):
+            with self.subTest(mode=mode):
+                self.board.scenario["setup"] = mode
+                before = copy.deepcopy((self.board.setup, self.board.keys, self.board.user, self.board.password))
+                for code in (None, "wrong"):
+                    status, data = self.request("save", setup_code=code, **self.valid)
+                    self.assertEqual(403, status)
+                    self.assertEqual("review", data["step"])
+                self.assertEqual(before, (self.board.setup, self.board.keys, self.board.user, self.board.password))
+                self.assertIsNone(self.board.setup_pending_account)
 
     def test_wifi_step_validates_without_saving_credentials_or_accounts(self):
         before = copy.deepcopy((self.board.setup, self.board.keys, self.board.user, self.board.password))

@@ -190,6 +190,8 @@ RESULT_TEXT = {200: "ok", 401: "unauthorised", 403: "forbidden", 404: "unknown a
 FAILED_LOGINS = 5
 LOCK_SECONDS = 60
 
+MOCK_SETUP_CODE = "000000000000000000000000"
+
 SAMPLE_NETWORKS = [
     {"ssid": "HomeNet", "rssi": -48, "open": False},
     {"ssid": "HomeNet 5G-guest", "rssi": -61, "open": False},
@@ -720,8 +722,8 @@ class MockBoard:
                      "steps": "Hold the BOOT button for 10 seconds until the LED turns red, then let go.",
                      "effect": "Removes all accounts, API keys and the Wi-Fi settings."},
                 ],
-                "after": f"The KVM restarts after the LED flashes green. Join the Wi-Fi network called {setup_network} "
-                         "and create a new admin account on the page that opens.",
+                "after": f"The KVM restarts after the LED flashes green. Use the temporary password shown over USB serial "
+                         f"to join {setup_network} and confirm the new admin account.",
             }
 
         if path == "/api/logout" and method == "POST":
@@ -806,7 +808,7 @@ class MockBoard:
             return 204, None
 
         if path.startswith("/setup/api/"):
-            return self.setup_route(method, path[len("/setup/api/"):], form)
+            return self.setup_route(method, path[len("/setup/api/"):], headers, form)
 
         return 404, json_error("not found")
 
@@ -883,7 +885,7 @@ class MockBoard:
 
     # -- setup page ---------------------------------------------------------------------------
 
-    def setup_route(self, method, name, form):
+    def setup_route(self, method, name, headers, form):
         if self.scenario["setup"] == "closed":
             return 404, json_error("setup is closed", "Setup is closed. Restart the KVM to open it again.")
         claim = self.scenario["setup"] == "claim"
@@ -956,6 +958,8 @@ class MockBoard:
                 if error:
                     return 400, dict(json_error(error), step=step)
                 return 200, {"ok": True, "ssid": ssid} if step == "wifi" else {"ok": True, "username": username.lower()}
+            if headers.get("X-KVMLink-Setup-Code", "") != MOCK_SETUP_CODE:
+                return 403, dict(json_error("Enter the mock setup code listed in the README."), step="review")
             if self.setup_network_only and s["phase"] != "wifi_connected":
                 return 409, dict(json_error("Connect to your Wi-Fi network before continuing."), step="wifi")
             error = None if claim else setup_wifi_error(ssid, wifi_password)
@@ -1145,7 +1149,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def proxy(self, url, body):
         host, port = self.board
-        headers = {k: v for k, v in self.headers.items() if k.lower() in ("authorization", "content-type")}
+        headers = {k: v for k, v in self.headers.items()
+                   if k.lower() in ("authorization", "content-type", "x-kvmlink-setup-code")}
         headers["Connection"] = "close"
         target = url.path + ("?" + url.query if url.query else "")
         response = None

@@ -41,10 +41,8 @@ String recoveryHelpJson(const String &setupNetwork) {
 #if BOARD_STATUS_LED_KIND != BOARD_LED_NONE
   after += " after the LED flashes green";
 #endif
-  after += ". Join the Wi-Fi network called " + setupNetwork + " and create a new admin account on the page that opens.";
-#if SETUP_AP_PASSWORD_ENABLED
-  after += " That network is password protected: use the setup password set when the firmware was built.";
-#endif
+  after += ". Read the temporary setup Wi-Fi password over USB serial at 115200 baud. Use it to join " +
+           setupNetwork + " and confirm the new admin account at the end of setup.";
 
   String out = "{";
   appendString(out, "title", "Forgot your password?");

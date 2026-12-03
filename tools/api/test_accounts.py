@@ -18,8 +18,10 @@ class MockAccountsTests(unittest.TestCase):
         self.assertEqual(200, status)
         self.admin = login['token']
 
-    def request(self, method, path, token=None, **form):
+    def request(self, method, path, token=None, *, setup_code=None, **form):
         headers = {'Authorization': 'Bearer ' + token} if token else {}
+        if setup_code is not None:
+            headers['X-KVMLink-Setup-Code'] = setup_code
         return self.board.handle(method, path, {}, headers, urlencode(form).encode())
 
     def mode(self, enabled):
@@ -35,7 +37,8 @@ class MockAccountsTests(unittest.TestCase):
     def test_password_only_setup_creates_the_default_administrator(self):
         self.board.scenario['setup'] = 'claim'
         self.mode(True)
-        self.assertEqual(202, self.request('POST', '/setup/api/save', account_password='new-password',
+        self.assertEqual(202, self.request('POST', '/setup/api/save', setup_code=server.MOCK_SETUP_CODE,
+                                           account_password='new-password',
                                            account_confirm='new-password')[0])
         self.assertEqual((200, {'multipleAccounts': False}), self.request('GET', '/api/account-mode'))
         status, login = self.request('POST', '/api/login', password='new-password')
