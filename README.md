@@ -6,7 +6,7 @@
 
 Control a USB hotkey KVM switch over Wi-Fi with an ESP32-S3.
 
-[Get started](firmware/README.md) · [KVM catalogue](catalog/README.md) · [API guide](api/README.md) · [Contributing](CONTRIBUTING.md)
+[Get started](firmware/README.md) · [Supported hardware](#hardware-and-profiles) · [KVM catalogue](catalog/README.md) · [API guide](api/README.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -31,18 +31,27 @@ The ESP32 plugs into the KVM’s keyboard port and sends the same shortcuts you�
 
 ## Hardware and profiles
 
-| What you need | Details |
-| --- | --- |
-| ESP32-S3 development board | The included build targets the **ESP32-S3-DevKitC-1 N16R8** with 16 MB flash and 8 MB octal PSRAM. |
-| Hotkey-capable KVM switch | Use a KVM with a USB keyboard port that accepts the shortcuts defined in its profile. |
-| USB data cable and 2.4 GHz Wi-Fi | Flash over USB, then connect the ESP32’s native USB port to the KVM’s keyboard port. |
+### Supported development boards
 
-| KVM model | Profile |
-| --- | --- |
-| TESmart DKS202-M24 | [Built-in recovery profile](catalog/brands/tesmart/models/dks202-m24/manifest.json) |
-| TESmart DKS203-M24 | [Downloadable profile](catalog/brands/tesmart/models/dks203-m24/manifest.json) |
+| Photo | Board | KVMLink compatibility | Where to buy |
+| :---: | --- | --- | --- |
+| ![Espressif ESP32-S3-DevKitC-1 board](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/_images/esp32-s3-devkitc-1-v1.1-isometric.png) | **Espressif ESP32-S3-DevKitC-1-N16R8** | 16 MB flash, 8 MB octal PSRAM, 2.4 GHz Wi-Fi. Use USB-to-UART for flashing and native USB for KVM control. [Board guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html) | [Find N16R8 on AliExpress](https://www.aliexpress.com/wholesale?SearchText=ESP32-S3-DevKitC-1-N16R8) |
+
+Choose the **N16R8** variant to match the included firmware build. You’ll also need a USB data cable for each connection and a 2.4 GHz Wi-Fi network.
+
+### Supported KVM switches
+
+| Photo | Model | Display setup | KVMLink profile | Where to buy |
+| :---: | --- | --- | --- | --- |
+| ![Front and rear of the TESmart DKS202-M24](catalog/brands/tesmart/models/dks202-m24/photo.jpg) | **TESmart DKS202-M24** | 2 PCs, 2 monitors · DisplayPort 1.4 | [Built-in recovery profile](catalog/brands/tesmart/models/dks202-m24/manifest.json) | [Buy from TESmart](https://www.tesmart.com/products/dks202-m24) |
+| ![Front and rear of the TESmart DKS203-M24](catalog/brands/tesmart/models/dks203-m24/photo.jpg) | **TESmart DKS203-M24** | 2 PCs, 3 monitors · DisplayPort 1.4 | [Downloadable profile](catalog/brands/tesmart/models/dks203-m24/manifest.json) | [Buy from TESmart](https://www.tesmart.com/products/dks203-m24) |
 
 You can import a custom profile for another hotkey-capable model. See the [catalogue guide](catalog/README.md) for the manifest format and how to test one.
+
+## Planned support
+
+- **Serial command support** for KVM switches with a serial control port. This would let KVMLink send model-specific commands from the same dashboard and API. We’ll document supported models, wiring, and any adapters as support is added.
+- **Additional development boards**, starting with candidates in the ESP32-S2 and ESP32-S3 families that can act as a USB keyboard. Tested boards will be added to the compatibility table with the exact variant and flashing instructions.
 
 ## Get started
 
