@@ -1,4 +1,5 @@
 #include "http/api_server.h"
+#include "http/firmware_api.h"
 
 #include <Arduino.h>
 #include <WebServer.h>
@@ -181,6 +182,7 @@ void apiSetup() {
   if (userCount() == 0) Serial.println("WARNING: no admin account yet, nobody can sign in");
   webUiRegister(server);
   authRegister(server);
+  firmwareApiRegister(server);
   keysRegister(server);
   kvmApiRegister(server);
   provisioningRegister(server);

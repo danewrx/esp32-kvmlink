@@ -16,6 +16,7 @@
   <script src="/assets/js/shared/kvm.js" defer></script>
   <script src="/assets/js/dashboard/app.js" defer></script>
   <script src="/assets/js/dashboard/users.js" defer></script>
+  <script src="/assets/js/dashboard/firmware.js" defer></script>
   <script src="/assets/js/dashboard/dashboard.js" defer></script>
   <script src="/assets/js/dashboard/keys.js" defer></script>
   <script src="/assets/js/dashboard/kvm-panel.js" defer></script>
@@ -219,6 +220,32 @@
               <a id="manage-users" href="#users" hidden>Manage users</a>
               <p id="account-mode-status" role="status"></p>
             </div>
+          </section>
+          <section class="settings-category" aria-labelledby="firmware-updates-title">
+            <h2 id="firmware-updates-title">Firmware updates</h2>
+            <div class="settings-card">
+              <div class="card-heading firmware-heading">
+                <div><h3>Installed firmware</h3><p class="muted firmware-version" id="firmware-version">Checking…</p></div>
+                <div class="user-actions">
+                  <button id="firmware-check" type="button" disabled>Check for updates</button>
+                  <button id="firmware-install" type="button" class="accent-action" hidden>Install update</button>
+                </div>
+              </div>
+              <p id="firmware-status" class="muted" role="status"></p>
+              <progress id="firmware-progress" max="100" value="0" aria-label="Firmware installation progress" hidden></progress>
+              <div class="card-heading firmware-automatic" id="firmware-automatic-row" hidden>
+                <div><h3 id="firmware-automatic-label">Install automatically</h3><p id="firmware-automatic-help" class="muted firmware-version">The board checks periodically and restarts to apply verified updates.</p></div>
+                <button id="firmware-automatic" class="account-switch" type="button" role="switch" aria-checked="false" aria-labelledby="firmware-automatic-label" aria-describedby="firmware-automatic-help"></button>
+              </div>
+            </div>
+            <dialog id="firmware-confirm" class="user-dialog" aria-labelledby="firmware-confirm-title">
+              <h2 id="firmware-confirm-title">Install firmware update</h2>
+              <p id="firmware-confirm-text"></p>
+              <form method="dialog" class="network-dialog-actions">
+                <button value="cancel" autofocus>Cancel</button>
+                <button value="install" class="accent-action">Install and restart</button>
+              </form>
+            </dialog>
           </section>
           <section class="settings-category" aria-labelledby="packages-title">
             <h2 id="packages-title">Packages</h2>

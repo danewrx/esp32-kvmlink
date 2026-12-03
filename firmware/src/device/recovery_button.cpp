@@ -7,6 +7,7 @@
 #include "kvm/profile_store.h"
 #include "auth/user_store.h"
 #include "device/status_led.h"
+#include "net/firmware_update.h"
 
 static HoldTracker tracker;
 static uint8_t shownStage = 0;
@@ -26,6 +27,7 @@ static void finishAndRestart() {
 
 void recoveryResetAccounts() {
   Serial.println("Recovery: resetting accounts and API keys");
+  firmwareUpdateClearAutomatic();
   userStoreReset();
   apiKeyStoreReset();
   finishAndRestart();
@@ -33,6 +35,7 @@ void recoveryResetAccounts() {
 
 void recoveryResetAll() {
   Serial.println("Recovery: resetting accounts, API keys and Wi-Fi settings");
+  firmwareUpdateClearAutomatic();
   userStoreReset();
   apiKeyStoreReset();
   configReset();
