@@ -1,0 +1,114 @@
+name: Firmware release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing stable release tag, for example v1.0.0
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kvmlink-firmware-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      KVMLINK_OTA_REPO: ${{ vars.KVMLINK_OTA_REPO || github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.event.release.tag_name }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify release source and destination
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIRROR_TOKEN: ${{ secrets.KVMLINK_OTA_PUBLISH_TOKEN }}
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          version=$(PYTHONPATH=tools/ota python3 -c 'from package_release import release_version; import sys; print(release_version(sys.argv[1]))' "$RELEASE_TAG")
+          release=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets)
+          if jq -e '.isPrerelease' <<< "$release" >/dev/null; then
+            echo 'OTA only publishes stable releases.' >&2
+            exit 1
+          fi
+          if [[ "$KVMLINK_OTA_REPO" != "$GITHUB_REPOSITORY" ]]; then
+            if jq -e '.isDraft' <<< "$release" >/dev/null; then
+              echo 'Publish the source release before mirroring it.' >&2
+              exit 1
+            fi
+            export GH_TOKEN="${MIRROR_TOKEN:?Set KVMLINK_OTA_PUBLISH_TOKEN for the public mirror}"
+          fi
+          if [[ $(gh repo view "$KVMLINK_OTA_REPO" --json visibility --jq .visibility) != PUBLIC ]]; then
+            echo 'Set KVMLINK_OTA_REPO to a public repository for board downloads.' >&2
+            exit 1
+          fi
+          if [[ "$KVMLINK_OTA_REPO" == "$GITHUB_REPOSITORY" ]] && jq -e '[.assets[].name] | contains(["kvmlink-esp32-s3-devkitc-1.bin", "kvmlink-esp32-s3-devkitc-1-update.json"])' <<< "$release" >/dev/null; then
+            echo 'Firmware assets are already attached.'
+            echo 'attached=true' >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Derive the public verification key
+        if: steps.release.outputs.attached != 'true'
+        env:
+          SIGNING_KEY: ${{ secrets.KVMLINK_OTA_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "${SIGNING_KEY:?Set KVMLINK_OTA_SIGNING_KEY to your P-256 private key}" |
+            openssl pkey -pubout -out "$RUNNER_TEMP/kvmlink-ota-public.pem"
+      - name: Build firmware
+        if: steps.release.outputs.attached != 'true'
+        env:
+          KVMLINK_RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          export KVMLINK_OTA_PUBLIC_KEY_FILE="$RUNNER_TEMP/kvmlink-ota-public.pem"
+          python3 -m pip install platformio==6.2.0
+          pio run -d firmware -e esp32-s3-devkitc-1
+      - name: Sign the update manifest
+        if: steps.release.outputs.attached != 'true'
+        env:
+          SIGNING_KEY: ${{ secrets.KVMLINK_OTA_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          signing_key=$(mktemp)
+          trap 'rm -f "$signing_key"' EXIT
+          printf '%s\n' "${SIGNING_KEY:?Missing OTA signing key}" > "$signing_key"
+          unset SIGNING_KEY
+          python3 tools/ota/package_release.py --tag "$RELEASE_TAG" \
+            --image firmware/.pio/build/esp32-s3-devkitc-1/firmware.bin \
+            --signing-key "$signing_key" --output "$RUNNER_TEMP/kvmlink-release"
+      - name: Publish signed update
+        if: steps.release.outputs.attached != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIRROR_TOKEN: ${{ secrets.KVMLINK_OTA_PUBLISH_TOKEN }}
+          SOURCE_COMMIT: ${{ steps.release.outputs.commit }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/kvmlink-release"
+          if [[ "$KVMLINK_OTA_REPO" == "$GITHUB_REPOSITORY" ]]; then
+            gh release upload "$RELEASE_TAG" kvmlink-esp32-s3-devkitc-1.bin kvmlink-esp32-s3-devkitc-1-update.json --repo "$KVMLINK_OTA_REPO"
+          else
+            export GH_TOKEN="${MIRROR_TOKEN:?Set KVMLINK_OTA_PUBLISH_TOKEN for the public mirror}"
+            gh release create "$RELEASE_TAG" kvmlink-esp32-s3-devkitc-1.bin kvmlink-esp32-s3-devkitc-1-update.json \
+              --repo "$KVMLINK_OTA_REPO" --title "KVMLink $RELEASE_TAG" \
+              --notes "Signed KVMLink firmware for ESP32-S3. Source commit: $SOURCE_COMMIT."
+          fi

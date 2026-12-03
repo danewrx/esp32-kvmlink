@@ -35,6 +35,9 @@
     },
     {
       "name": "Setup"
+    },
+    {
+      "name": "Firmware updates"
     }
   ],
   "security": [
@@ -2901,6 +2904,298 @@
           "The administrator account is protected."
         ]
       }
+    },
+    "/api/firmware": {
+      "get": {
+        "operationId": "firmwareStatus",
+        "tags": [
+          "Firmware updates"
+        ],
+        "summary": "Read firmware update status",
+        "description": "Read the installed version, update availability, progress and automatic update preference.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "x-admin-session": true,
+        "x-requirements": [
+          "An administrator session is required."
+        ],
+        "responses": {
+          "200": {
+            "description": "Current updater status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirmwareStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator session required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/firmware/check": {
+      "post": {
+        "operationId": "firmwareCheck",
+        "tags": [
+          "Firmware updates"
+        ],
+        "summary": "Check for a firmware update",
+        "description": "Check the newest stable release and verify its signed metadata.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "x-admin-session": true,
+        "x-requirements": [
+          "An administrator session is required.",
+          "OTA requires a build configured with a public release source and verification key.",
+          "Requires connected Wi-Fi, synchronised time and working profile storage."
+        ],
+        "responses": {
+          "202": {
+            "description": "Operation accepted. Poll GET /api/firmware for progress.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirmwareStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator session required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The updater is unconfigured, busy, or the operation is not available in its current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/firmware/install": {
+      "post": {
+        "operationId": "firmwareInstall",
+        "tags": [
+          "Firmware updates"
+        ],
+        "summary": "Install a verified firmware update",
+        "description": "Download and verify the selected update, write the spare slot, and reboot the device. Existing sign-in sessions end on reboot.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "x-admin-session": true,
+        "x-requirements": [
+          "An administrator session is required.",
+          "OTA requires a build configured with a public release source and verification key.",
+          "The supplied version must match the available release from the last successful check."
+        ],
+        "responses": {
+          "202": {
+            "description": "Operation accepted. Poll GET /api/firmware for progress.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirmwareStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator session required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The updater is unconfigured, busy, or the operation is not available in its current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "maxLength": 23,
+                    "example": "1.0.1",
+                    "description": "The availableVersion returned by GET /api/firmware after a successful check."
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/firmware/automatic": {
+      "put": {
+        "operationId": "firmwareAutomatic",
+        "tags": [
+          "Firmware updates"
+        ],
+        "summary": "Set automatic firmware updates",
+        "description": "Opt in to periodic checks and installation of newer verified firmware.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "x-admin-session": true,
+        "x-requirements": [
+          "An administrator session is required.",
+          "OTA requires a build configured with a public release source and verification key."
+        ],
+        "responses": {
+          "200": {
+            "description": "Current updater status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirmwareStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator session required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Supply true or false.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The updater is unconfigured, busy, or the operation is not available in its current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "string",
+                    "enum": [
+                      "true",
+                      "false"
+                    ]
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4152,6 +4447,56 @@
         "required": [
           "max",
           "users"
+        ]
+      },
+      "FirmwareStatus": {
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "currentVersion": {
+            "type": "string",
+            "example": "1.0.0"
+          },
+          "automatic": {
+            "type": "boolean",
+            "example": false
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "disabled",
+              "checking",
+              "current",
+              "available",
+              "installing",
+              "restarting",
+              "error"
+            ]
+          },
+          "availableVersion": {
+            "type": "string",
+            "description": "An empty string when no release has been checked and offered."
+          },
+          "progress": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "configured",
+          "currentVersion",
+          "automatic",
+          "state",
+          "availableVersion",
+          "progress",
+          "message"
         ]
       }
     }

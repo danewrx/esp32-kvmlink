@@ -404,3 +404,10 @@ button.account-switch { position: relative; flex: none; width: 3rem; min-height:
 .user-dialog { width: min(32rem, calc(100% - 2rem)); }
 .user-dialog input { box-sizing: border-box; width: 100%; margin: .35rem 0 .8rem; }
 .user-dialog button { margin: 0; width: auto; }
+
+.firmware-version { margin: .35rem 0 0; font-size: var(--text-small); }
+.firmware-heading { flex-wrap: wrap; }
+.firmware-automatic { margin: 1rem 0 0; padding-top: 1rem; border-top: 1px solid var(--line); }
+.firmware-automatic[hidden] { display: none; }
+#firmware-status:empty { display: none; }
+#firmware-progress { width: 100%; accent-color: var(--accent); }

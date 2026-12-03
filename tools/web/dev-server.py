@@ -303,6 +303,9 @@ class MockBoard:
         self.sessions = {}
         self.multiple_accounts = False
         self.operators = {}
+        self.firmware = {"configured": True, "currentVersion": "1.0.0", "automatic": False,
+                         "state": "idle", "availableVersion": "", "progress": 0, "message": ""}
+        self.firmware_started = 0.0
         self.key_tokens = {}
         self.failures = 0
         self.locked_until = 0
@@ -490,6 +493,11 @@ class MockBoard:
 
         def deny():
             return (403, json_error("forbidden")) if user or key else (401, json_error("unauthorised"))
+
+        if path == "/api/firmware" or path.startswith("/api/firmware/"):
+            if not admin:
+                return deny()
+            return self.firmware_route(method, path, form)
 
         if path == "/api/account-mode":
             if method == "PUT":
@@ -808,6 +816,50 @@ class MockBoard:
         if path.startswith("/setup/api/"):
             return self.setup_route(method, path[len("/setup/api/"):], form)
 
+        return 404, json_error("not found")
+
+    def firmware_route(self, method, path, form):
+        status = self.firmware
+        now = time.monotonic()
+        elapsed = now - self.firmware_started
+        latest = "1.0.1"
+        if status["state"] == "checking" and elapsed >= 1:
+            if status["currentVersion"] == latest:
+                status.update(state="current", availableVersion="", message="The board is up to date.")
+            else:
+                status.update(state="available", availableVersion=latest, message="Verified firmware is available.")
+        if status["state"] == "installing":
+            status["progress"] = min(100, int(elapsed * 25))
+            if status["progress"] == 100:
+                status.update(state="restarting", message="Update verified. The board is restarting.")
+                self.firmware_started = now
+        elif status["state"] == "restarting" and elapsed >= 3:
+            status.update(state="current", currentVersion=latest, availableVersion="", message="The board is up to date.")
+        elif status["automatic"] and status["currentVersion"] != latest and status["state"] in ("idle", "available") and elapsed >= 10:
+            status.update(state="installing", availableVersion=latest, progress=0, message="")
+            self.firmware_started = now
+
+        if method == "GET" and path == "/api/firmware":
+            return 200, dict(status)
+        if status["state"] in ("checking", "installing", "restarting"):
+            return 409, json_error("firmware operation unavailable", "Wait for the current operation to finish.")
+        if method == "POST" and path == "/api/firmware/check":
+            status.update(state="checking", availableVersion="", progress=0, message="")
+            self.firmware_started = now
+            return 202, dict(status)
+        if method == "POST" and path == "/api/firmware/install":
+            if not status["availableVersion"] or form.get("version") != status["availableVersion"]:
+                return 409, json_error("firmware operation unavailable", "Select the verified version before installing.")
+            status.update(state="installing", progress=0, message="")
+            self.firmware_started = now
+            return 202, dict(status)
+        if method == "PUT" and path == "/api/firmware/automatic":
+            enabled = form.get("enabled")
+            if enabled not in ("true", "false"):
+                return 400, json_error("invalid preference", "Set enabled to true or false.")
+            status["automatic"] = enabled == "true"
+            self.firmware_started = now
+            return 200, dict(status)
         return 404, json_error("not found")
 
     def manage_users(self, method, path, form, actor):

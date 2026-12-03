@@ -3,6 +3,7 @@ import json
 import re
 import unittest
 from pathlib import Path
+from urllib.parse import urlencode
 
 from jsonschema import Draft202012Validator
 from openapi_spec_validator import validate
@@ -92,7 +93,7 @@ class OpenApiTests(unittest.TestCase):
                     self.assertEqual([], operation["security"], (path, method))
                 elif path.startswith("/api/keys") or path == "/api/scopes" or (path.startswith("/api/kvm") and not (path == "/api/kvm" and method == "get")) or path in ("/api/password", "/api/logout"):
                     self.assertEqual([{"SessionBearer": []}], operation["security"], (path, method))
-                if path.startswith("/api/users") or (path, method) == ("/api/account-mode", "put"):
+                if path.startswith(("/api/users", "/api/firmware")) or (path, method) == ("/api/account-mode", "put"):
                     self.assertEqual([{"SessionBearer": []}], operation["security"], (path, method))
                     self.assertTrue(operation["x-admin-session"])
                 if "requestBody" in operation:
@@ -142,13 +143,35 @@ class DocumentationServingTests(unittest.TestCase):
         board = self.server.MockBoard("admin", "password123")
         board.sessions["docs-test"] = "admin"
         paths = ["/health", "/actions", "/log", "/api/session", "/api/recovery", "/api/keys",
-                 "/api/scopes", "/api/kvm", "/api/kvm/catalog", "/api/kvm/catalog/source"]
+                 "/api/scopes", "/api/kvm", "/api/kvm/catalog", "/api/kvm/catalog/source", "/api/firmware"]
         for path in paths:
             with self.subTest(path=path):
                 status, payload = board.handle("GET", path, {}, {"Authorization": "Bearer docs-test"}, b"")
                 self.assertEqual(200, status)
                 schema = SPEC["paths"][path]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
                 Draft202012Validator({**SPEC, **schema}).validate(payload)
+
+    def test_mock_firmware_update_checks_permissions_and_the_selected_version(self):
+        board = self.server.MockBoard("admin", "password123")
+        board.sessions.update({"admin-token": "admin", "operator-token": "guest"})
+
+        def request(method, suffix="", token="admin-token", **form):
+            headers = {"Authorization": "Bearer " + token} if token else {}
+            return board.handle(method, "/api/firmware" + suffix, {}, headers, urlencode(form).encode())
+
+        self.assertEqual(401, request("POST", "/check", token=None)[0])
+        self.assertEqual(403, request("PUT", "/automatic", token="operator-token", enabled="true")[0])
+        self.assertFalse(request("GET")[1]["automatic"])
+        self.assertEqual(409, request("POST", "/install", version="1.0.1")[0])
+        self.assertEqual(202, request("POST", "/check")[0])
+        board.firmware_started -= 2
+        self.assertEqual("available", request("GET")[1]["state"])
+        self.assertEqual(409, request("POST", "/install", version="1.0.2")[0])
+        self.assertEqual(202, request("POST", "/install", version="1.0.1")[0])
+        board.firmware_started -= 5
+        self.assertEqual("restarting", request("GET")[1]["state"])
+        board.firmware_started -= 4
+        self.assertEqual("1.0.1", request("GET")[1]["currentVersion"])
 
     def test_documentation_assets_are_local_and_available(self):
         page = (ROOT / "firmware/web/docs.html").read_text()

@@ -12,6 +12,7 @@
 #include "core/board.h"
 #include "core/watchdog.h"
 #include "net/wifi_manager.h"
+#include "net/firmware_update.h"
 
 void setup() {
   Serial.begin(115200);
@@ -34,6 +35,7 @@ void setup() {
   apiSetup();
   recoveryButtonSetup();
   watchdogSetup();
+  firmwareUpdateSetup();
 }
 
 void loop() {
@@ -42,4 +44,5 @@ void loop() {
   netServicesLoop();
   apiLoop();
   recoveryButtonLoop();
+  firmwareUpdateLoop();
 }
