@@ -78,6 +78,6 @@ Open [localhost:8080](http://127.0.0.1:8080/) and use the mock password `passwor
 
 ## Community
 
-Report bugs on [GitHub Issues](https://github.com/danewrx/net-kvm-esp32/issues) and ask setup questions on [Discord](https://discord.gg/TJ2YXTp6fP). Include your board, KVM model, firmware version, and steps to reproduce the problem. See [Contributing](CONTRIBUTING.md) to help with firmware, dashboard, profile, or documentation changes.
+Report bugs on [GitHub Issues](https://github.com/danewrx/esp32-kvmlink/issues). Include your board, KVM model, firmware version, and steps to reproduce the problem. See [Contributing](CONTRIBUTING.md) to help with firmware, dashboard, profile, or documentation changes.
 
-KVMLink is maintained by [@danewrx](https://github.com/danewrx) and released under the [MIT License](LICENSE). You can support development through [GitHub Sponsors](https://github.com/sponsors/danewrx) or [Ko-fi](https://ko-fi.com/danewrx).
+KVMLink is released under the [MIT License](LICENSE). You can support development through [GitHub Sponsors](https://github.com/sponsors/danewrx) or [Ko-fi](https://ko-fi.com/danewrx).

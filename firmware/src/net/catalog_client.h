@@ -3,7 +3,7 @@
 #include <Arduino.h>
 
 #ifndef KVM_CATALOG_BASE_URL
-#define KVM_CATALOG_BASE_URL "https://raw.githubusercontent.com/danewrx/net-kvm-esp32/main/catalog/"
+#define KVM_CATALOG_BASE_URL "https://raw.githubusercontent.com/danewrx/esp32-kvmlink/main/catalog/"
 #endif
 
 String catalogBaseUrl();

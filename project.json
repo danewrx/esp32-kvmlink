@@ -7,7 +7,7 @@
   "setupNetworkName": "KVMLink-Setup",
   "github": {
     "owner": "danewrx",
-    "repository": "net-kvm-esp32"
+    "repository": "esp32-kvmlink"
   },
   "maintainer": {
     "username": "danewrx",
