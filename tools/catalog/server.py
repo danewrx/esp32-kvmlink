@@ -2,6 +2,7 @@
 """Serve the local catalogue for firmware download testing."""
 import argparse
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -50,16 +51,21 @@ class CatalogueHandler(BaseHTTPRequestHandler):
         if ".." in relative.parts or any(part.startswith(".") for part in relative.parts):
             self.error(404, "Not found.")
             return
-        asset = (self.server.directory / relative).resolve()
-        if not asset.is_relative_to(self.server.directory) or asset.suffix not in TYPES or not asset.is_file():
-            self.error(404, "Not found.")
-            return
         try:
-            body = asset.read_bytes()
-        except OSError:
+            asset = os.path.realpath(self.server.directory / relative, strict=True)
+            if not asset.startswith(str(self.server.directory).rstrip(os.sep) + os.sep):
+                self.error(404, "Not found.")
+                return
+            content_type = TYPES.get(os.path.splitext(asset)[1])
+            if not content_type or not os.path.isfile(asset):
+                self.error(404, "Not found.")
+                return
+            with open(asset, "rb") as file:
+                body = file.read()
+        except (OSError, ValueError):
             self.error(404, "Not found.")
             return
-        self.send(200, body, TYPES[asset.suffix])
+        self.send(200, body, content_type)
 
     do_GET = do_HEAD = serve
 

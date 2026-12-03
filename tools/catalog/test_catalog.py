@@ -1,10 +1,11 @@
 import copy
 import importlib.util
 import json
+import secrets
 import shutil
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -102,6 +103,47 @@ class CatalogueTests(unittest.TestCase):
 _spec = importlib.util.spec_from_file_location("dev_server", build.ROOT / "tools/web/dev-server.py")
 dev_server = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(dev_server)
+
+
+class MockServerTests(unittest.TestCase):
+    def test_static_assets_stay_within_their_served_directory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            request = Mock(mock=True)
+            for root_name, prefix, extension in (("web", "/assets/", ".css"),
+                                                  ("catalog", "/catalog/", ".json")):
+                with self.subTest(root=root_name):
+                    root = directory / root_name
+                    root.mkdir()
+                    (root / ("valid" + extension)).write_bytes(b"public asset")
+                    sibling = directory / (root_name + "-private")
+                    sibling.mkdir()
+                    private_file = sibling / ("private" + extension)
+                    private_file.write_bytes(b"outside directory")
+                    (root / ("linked" + extension)).symlink_to(private_file)
+                    attribute = "WEB" if root_name == "web" else "CATALOG"
+                    with patch.object(dev_server, attribute, root):
+                        self.assertTrue(dev_server.Handler.static(request, prefix + "valid" + extension))
+                        self.assertEqual((200, b"public asset"), request.send.call_args.args[:2])
+                        request.send.reset_mock()
+                        self.assertFalse(dev_server.Handler.static(request, prefix + "linked" + extension))
+                        request.send.assert_not_called()
+
+    def test_mock_startup_does_not_print_the_password(self):
+        password = secrets.token_urlsafe(16)
+        arguments = ["dev-server.py", "--mock", "--user", "tester", "--password", password]
+        with (
+            patch.object(dev_server.sys, "argv", arguments),
+            patch.object(dev_server.Handler, "mock"),
+            patch.object(dev_server, "watch_for_changes"),
+            patch.object(dev_server, "ThreadingHTTPServer"),
+            patch("builtins.print") as log,
+        ):
+            dev_server.main()
+            self.assertEqual(password, dev_server.Handler.mock.password)
+        startup_messages = "\n".join(call.args[0] for call in log.call_args_list)
+        self.assertIn("Sign in as tester", startup_messages)
+        self.assertNotIn(password, startup_messages)
 
 
 class MockProfileApiTests(unittest.TestCase):
