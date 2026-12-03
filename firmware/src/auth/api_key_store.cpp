@@ -84,9 +84,9 @@ static int findById(const char *id) {
   return -1;
 }
 
-KeyCreate apiKeyCreate(const String &name, const String &owner, uint64_t scopes, uint32_t expiresInDays,
+KeyCreate apiKeyCreate(const KvmProfile &profile, const String &name, const String &owner, uint64_t scopes, uint32_t expiresInDays,
                        String &keyOut, ApiKeyInfo &info) {
-  if (!apiKeyNameValid(name) || scopes == 0 || (scopes & ~scopeAll()) || expiresInDays > MAX_KEY_EXPIRY_DAYS) {
+  if (!apiKeyNameValid(name) || scopes == 0 || (scopes & ~scopeAll(profile)) || expiresInDays > MAX_KEY_EXPIRY_DAYS) {
     return KeyCreate::Invalid;
   }
   time_t now = clockNow();
@@ -100,7 +100,7 @@ KeyCreate apiKeyCreate(const String &name, const String &owner, uint64_t scopes,
 
   KeyRecord rec = {};
   rec.version = KEY_RECORD_VERSION;
-  strlcpy(rec.kvm, kvmProfile().id, sizeof(rec.kvm));
+  strlcpy(rec.kvm, profile.id, sizeof(rec.kvm));
   uint8_t raw[SECRET_BYTES];
   do {
     uint8_t idBytes[ID_HEX / 2];
@@ -149,11 +149,7 @@ bool apiKeyVerify(const String &presented, ApiKeyInfo &info) {
     if (now == 0 || (uint32_t)now >= records[slot].expires) return false;
   }
 
-  if (strcmp(records[slot].kvm, kvmProfile().id) != 0) {
-    Serial.printf("Keys: %s was made for another KVM (%s) and cannot be used with %s\n", records[slot].id,
-                  records[slot].kvm, kvmProfile().id);
-    return false;
-  }
+  if (!kvmProfileById(records[slot].kvm)) return false;
 
   time_t now = clockNow();
   lastUsed[slot] = now ? (uint32_t)now : 0;
@@ -184,11 +180,19 @@ bool apiKeyRevoke(const String &id) {
 
   Preferences prefs;
   if (!prefs.begin(NAMESPACE, false)) return false;
-  prefs.remove(slotKey(slot).c_str());
+  bool removed = prefs.remove(slotKey(slot).c_str());
   prefs.end();
+  if (!removed) return false;
   used[slot] = false;
   lastUsed[slot] = 0;
   memset(&records[slot], 0, sizeof(KeyRecord));
+  return true;
+}
+
+bool apiKeyRevokeForKvm(const char *id) {
+  for (size_t i = 0; i < MAX_API_KEYS; i++) {
+    if (used[i] && !strcmp(records[i].kvm, id) && !apiKeyRevoke(records[i].id)) return false;
+  }
   return true;
 }
 

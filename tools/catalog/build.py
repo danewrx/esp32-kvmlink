@@ -28,6 +28,19 @@ def integer(value, minimum, maximum):
     return type(value) is int and minimum <= value <= maximum
 
 
+def version_parts(value):
+    if integer(value, 1, 1000000):
+        return value, 0, 0
+    require(isinstance(value, str) and re.fullmatch(r"(?:0|[1-9][0-9]{0,6})\.(?:0|[1-9][0-9]{0,6})\.(?:0|[1-9][0-9]{0,6})", value), "Invalid version")
+    parts = tuple(map(int, value.split(".")))
+    require(all(part <= 1000000 for part in parts), "Invalid version")
+    return parts
+
+
+def version_text(value):
+    return ".".join(map(str, version_parts(value)))
+
+
 def usage(value):
     return integer(value, 4, 0x73) or integer(value, 0xe0, 0xe7)
 
@@ -40,14 +53,20 @@ def unique_object(pairs):
     return result
 
 
-def validate(profile):
+def validate(profile, allow_legacy=False):
     require(type(profile) is dict, "Manifest must be an object")
     require(integer(profile.get("schemaVersion"), 1, 1), "Unsupported schema")
-    require(integer(profile.get("profileVersion"), 1, 1000000), "Invalid version")
+    version = profile.get("profileVersion")
+    require(allow_legacy or isinstance(version, str), "Version must use three dotted numbers")
+    version_parts(version)
     require(profile.get("engine") == "usb-hotkeys-v1", "Unsupported engine")
     require(identifier(profile.get("id"), 40), "Invalid profile ID")
     for field, maximum in [("name", 96), ("brand", 48), ("model", 64)]:
         require(text(profile.get(field), maximum), f"Invalid {field}")
+    if "author" in profile:
+        require(text(profile["author"], 96), "Invalid author")
+    if "description" in profile:
+        require(text(profile["description"], 256), "Invalid description")
     hotkeys = profile.get("hotkeys", {})
     require(type(hotkeys) is dict, "Invalid hotkey settings")
     for field, maximum in [("prefixTaps", 8), ("holdMs", 250), ("gapMs", 250)]:
@@ -106,11 +125,14 @@ def build(previous=None, catalog=CATALOG):
             old_path = previous / path.relative_to(catalog)
             if old_path.exists():
                 old_raw = old_path.read_bytes()
-                old = validate(json.loads(old_raw))
+                old = validate(json.loads(old_raw), allow_legacy=True)
                 compatible(old, profile)
-                require(profile["profileVersion"] >= old["profileVersion"], "Version decreased")
-                require(raw == old_raw or profile["profileVersion"] > old["profileVersion"], "Changed manifests require a version bump")
+                current_version, old_version = version_parts(profile["profileVersion"]), version_parts(old["profileVersion"])
+                require(current_version >= old_version, "Version decreased")
+                require(raw == old_raw or current_version > old_version, "Changed manifests require a version bump")
         entry = {k: profile[k] for k in ("id", "name", "brand", "model", "profileVersion", "engine")}
+        entry["author"] = profile.get("author", "Unknown")
+        entry["description"] = profile.get("description", "")
         entry.update(manifest=path.relative_to(catalog).as_posix(), sha256=hashlib.sha256(raw).hexdigest(), bytes=len(raw))
         for key, asset in [("image", path.parent / "photo.jpg"), ("brandLogo", brand_dir / "logo.png")]:
             if asset.exists():

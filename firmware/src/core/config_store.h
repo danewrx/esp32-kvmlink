@@ -13,5 +13,9 @@ bool configSetWifi(const String &ssid, const String &password);
 const String &configKvmProfile();
 bool configSetKvmProfile(const String &id);
 
+const String &configCatalogUrl();
+bool configSetCatalogUrl(const String &url);
+bool configClearCatalogUrl();
+
 // Removes every stored value, so the compile-time defaults apply again.
 void configReset();

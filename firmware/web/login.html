@@ -3,34 +3,37 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KVM sign in</title>
-  <link rel="stylesheet" href="/assets/style.css">
-  <script src="/assets/kvm.js" defer></script>
-  <script src="/assets/login.js" defer></script>
-  <script src="/assets/backdrop.js" defer></script>
+  <title data-project-text="text.loginTitle"></title>
+  <script src="/assets/js/shared/theme.js"></script>
+  <script src="/assets/js/shared/project.js" defer></script>
+  <script src="/assets/js/shared/project-ui.js" defer></script>
+  <link rel="stylesheet" href="/assets/css/shared/base.css">
+  <link rel="stylesheet" href="/assets/css/pages/login.css">
+  <script src="/assets/js/shared/kvm.js" defer></script>
+  <script src="/assets/js/auth/login.js" defer></script>
+  <script src="/assets/js/shared/backdrop.js" defer></script>
 </head>
 <body class="auth">
-  <canvas id="backdrop" aria-hidden="true"></canvas>
-  <main>
+  <noscript><p class="err">This page needs JavaScript.</p></noscript>
+  <div id="backdrop" aria-hidden="true" hidden><span class="ambient-wash"></span><span class="ambient-wash"></span></div>
+  <main hidden>
     <div class="auth-box">
-      <noscript><p class="err">This page needs JavaScript.</p></noscript>
-
       <p id="banner" class="err" role="alert" hidden></p>
 
-      <form id="login" class="card">
+      <form id="login" class="card" aria-busy="true">
         <div class="logo">
-          <h1 class="sr-only">KVM</h1>
-          <pre aria-hidden="true">▄█████▄ ▄██████ ███████       ██  ▄██ ██   ██ ▄██████▄
-██   ██ ██▄▄▄▄    ▐█▌   ▄▄▄▄▄ ██▄██▀  ██   ██ ██ ██ ██
-██   ██ ██▀▀▀▀    ▐█▌   ▀▀▀▀▀ ██▀██▄  ██▄ ▄██ ██ ██ ██
-██   ██ ▀██████   ▐█▌         ██  ▀██  ▀███▀  ██ ██ ██</pre>
+          <h1 class="sr-only" data-project-text="name"></h1>
+          <pre class="ascii-logo" data-project-text="loginLogo" aria-hidden="true"></pre>
         </div>
         <p id="login-error" class="err" role="alert" hidden></p>
-        <label for="username">Username</label>
-        <input id="username" autocomplete="username" autocapitalize="none" autofocus>
+        <div id="login-username" hidden>
+          <label for="username">Username</label>
+          <input id="username" autocomplete="username" autocapitalize="none" spellcheck="false">
+        </div>
         <label for="password">Password</label>
         <input id="password" type="password" autocomplete="current-password">
-        <button type="submit">Sign in</button>
+        <button type="submit" disabled><span class="login-submit-spinner" aria-hidden="true"></span><span data-submit-label>Loading…</span></button>
+        <p id="login-status" class="sr-only" role="status"></p>
         <p class="forgot"><a href="#" id="forgot">Forgot password?</a></p>
       </form>
     </div>

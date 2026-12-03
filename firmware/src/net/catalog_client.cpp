@@ -7,6 +7,7 @@
 #include <memory>
 #include <esp_task_wdt.h>
 #include "core/crypto_util.h"
+#include "core/config_store.h"
 #include "kvm/manifest.h"
 #include "kvm/profile_store.h"
 #include "net/certificates/catalog_ca.h"
@@ -21,8 +22,12 @@ static bool safePath(const char *path) {
   return true;
 }
 
+String catalogBaseUrl() {
+  return configCatalogUrl().length() ? configCatalogUrl() : String(KVM_CATALOG_BASE_URL);
+}
+
 String catalogAssetUrl(const char *relative) {
-  return safePath(relative) ? String(KVM_CATALOG_BASE_URL) + relative : String();
+  return safePath(relative) ? catalogBaseUrl() + relative : String();
 }
 
 class DownloadBuffer : public Stream {
@@ -48,20 +53,15 @@ class DownloadBuffer : public Stream {
 static bool download(const char *path, size_t maximum, String &data, String &message) {
   String url = catalogAssetUrl(path);
   bool secure = url.startsWith("https://");
-  bool supported = secure;
-#if KVM_CATALOG_ALLOW_HTTP
-  supported = supported || url.startsWith("http://");
-#endif
+  bool supported = secure || url.startsWith("http://");
   if (!supported) {
     message = "The catalogue URL is invalid.";
     return false;
   }
   WiFiClientSecure secureClient;
   WiFiClient *client = &secureClient;
-#if KVM_CATALOG_ALLOW_HTTP
   WiFiClient localClient;
   if (!secure) client = &localClient;
-#endif
   if (secure) {
     if (time(nullptr) < 1700000000) {
       message = "The board is waiting for network time before it can verify the catalogue's HTTPS certificate.";
@@ -108,8 +108,9 @@ static bool parseIndex(const String &json, JsonDocument &doc, String &message) {
     const char *id = entry["id"] | "";
     const char *digest = entry["sha256"] | "";
     uint8_t hash[SHA256_LEN];
+    KvmVersion version;
     if (!*id || strlen(id) > KVM_ID_MAX || !safePath(path) || !fromHex(digest, hash, sizeof(hash)) ||
-        !entry["profileVersion"].is<uint32_t>() || !entry["bytes"].is<unsigned>() ||
+        !parseKvmVersion(entry["profileVersion"], version) || !entry["bytes"].is<unsigned>() ||
         entry["bytes"].as<unsigned>() > KVM_MANIFEST_MAX_BYTES) {
       message = "A catalogue entry is invalid.";
       return false;
@@ -145,7 +146,8 @@ bool catalogInstall(const String &id, String &message) {
       message = error;
       return false;
     }
-    if (id != profile->profile().id || profile->version() != entry["profileVersion"].as<uint32_t>()) {
+    KvmVersion version;
+    if (!parseKvmVersion(entry["profileVersion"], version) || id != profile->profile().id || profile->version() != version) {
       message = "The downloaded profile identity does not match the catalogue.";
       return false;
     }

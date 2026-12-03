@@ -7,7 +7,7 @@ by passing requests through to a real board or with fake data:
     tools/web/dev-server.py --mock
     tools/web/dev-server.py --board http://192.168.10.199
 
-It restarts itself when this script or the KVM profiles it reads change.
+It restarts itself when the server or firmware profile code changes. Catalogue edits appear without restarting.
 
 In mock mode, open /__dev to switch scenarios (keyboard unplugged, clock not set, empty or full log,
 setup page states) and sign in with the account printed at startup.
@@ -17,6 +17,7 @@ import argparse
 import importlib.util
 from pathlib import Path
 import http.client
+import hashlib
 import json
 import os
 import re
@@ -26,22 +27,25 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
+from urllib.request import urlopen
 
 ROOT = str(Path(__file__).resolve().parents[2])
 FIRMWARE = Path(ROOT) / "firmware"
 WEB = str(FIRMWARE / "web")
 SRC = str(FIRMWARE / "src")
 CATALOG = Path(ROOT) / "catalog"
+DEFAULT_CATALOG_URL = re.search(r'#define KVM_CATALOG_BASE_URL "([^"]+)"',
+                              (FIRMWARE / "src/net/catalog_client.h").read_text()).group(1)
 _spec = importlib.util.spec_from_file_location("catalog_builder", Path(ROOT) / "tools/catalog/build.py")
 catalog_builder = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(catalog_builder)
 
-PAGES = {"/": "index.html", "/login": "login.html", "/setup": "setup.html"}
+PAGES = {"/": "index.html", "/login": "login.html", "/setup": "setup.html", "/docs": "docs.html"}
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".jpg": "image/jpeg", ".png": "image/png"}
 
 # What the board sends with every page, so a change the real device would block is blocked here too.
 SECURITY_HEADERS = {
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https:; "
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' https: http:; "
                                "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -56,6 +60,35 @@ def json_error(error, message=None):
         if message[-1:] not in ".!?":
             message += "."
     return {"error": error, "message": message}
+
+
+def normalize_catalog_url(value):
+    value = value.strip(" \t\r\n\v\f")
+    error = "Enter a valid HTTP or HTTPS URL for the catalogue directory or index.json."
+    try:
+        parsed = urlparse(value)
+        host = parsed.netloc.split(":")[0]
+        valid = (0 < len(value) <= 512 and value.startswith(("http://", "https://"))
+                 and len(host) <= 253 and all(re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label) for label in host.split("."))
+                 and all(32 < ord(c) < 127 and c not in '\\"<>?#@' for c in value)
+                 and not re.search(r"%(?![A-Fa-f0-9]{2})", value)
+                 and (":" not in parsed.netloc or parsed.netloc.split(":", 1)[1].isdigit() and 1 <= parsed.port <= 65535)
+                 and not any(part in (".", "..") for part in parsed.path.split("/")))
+    except (ValueError, TypeError):
+        valid = False
+    if not valid:
+        raise ValueError(error)
+    if value.endswith("/index.json"):
+        value = value[:-10]
+    if not value.endswith("/"):
+        value += "/"
+    if len(value) > 512:
+        raise ValueError(error)
+    return value
+
+
+def catalog_path_valid(path):
+    return isinstance(path, str) and bool(re.fullmatch(r"[A-Za-z0-9_./-]+", path)) and not path.startswith("/") and ".." not in path
 
 
 # ---------------------------------------------------------------------------------------------
@@ -111,7 +144,11 @@ def manifest_profile(manifest):
     labels = {g["id"]: g["label"] for g in manifest["groups"]}
     actions = [{"id": a["id"], "label": a["label"], "group_id": a["group"],
                 "group": labels[a["group"]], "confirm": a.get("confirm")} for a in manifest["actions"]]
+    index = json.loads(catalog_builder.build())
+    metadata = next((p for p in index["profiles"] if p["id"] == manifest["id"]), {})
     return {**manifest, "manifest": manifest, "actions": actions,
+            "image": "/catalog/" + metadata["image"] if metadata.get("image") else "",
+            "brandLogo": "/catalog/" + metadata["brandLogo"] if metadata.get("brandLogo") else "",
             "groups": build_groups(actions, list(labels.items()))}
 
 
@@ -141,8 +178,11 @@ def load_firmware_profile(path):
 # ---------------------------------------------------------------------------------------------
 
 EXPIRY_PRESETS = (7, 30, 60, 90)
+KEY_STATES = {"ready": "Ready", "expired": "Expired", "missing": "KVM not installed", "clock": "Clock not set"}
 EXPIRY_DEFAULT = 30
 MAX_KEYS = 16
+MAX_USERS = 8
+MAX_PROFILES = 8
 MAX_EXPIRY_DAYS = 3650
 LOG_CAPACITY = 100
 RESULT_TEXT = {200: "ok", 401: "unauthorised", 403: "forbidden", 404: "unknown action", 503: "keyboard not connected"}
@@ -178,6 +218,28 @@ SCENARIO_CHOICES = {
 }
 
 
+def setup_wifi_error(ssid, password):
+    if not 1 <= len(ssid.encode()) <= 32:
+        return "Choose a network, or type its name (up to 32 characters)."
+    if len(password.encode()) > 63:
+        return "The password is too long (up to 63 characters)."
+    if 0 < len(password.encode()) < 8:
+        return "A Wi-Fi password is at least 8 characters."
+    return None
+
+
+def setup_account_error(username, password, confirm):
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,32}", username):
+        return "The username must be 1 to 32 letters, numbers, dots, dashes or underscores."
+    if not 8 <= len(password.encode()) <= 128:
+        return "The account password must be 8 to 128 characters."
+    if password != confirm:
+        return "The two account passwords do not match."
+    if password.lower() == username.lower():
+        return "The account password must not be the same as the username."
+    return None
+
+
 class MockBoard:
     def __init__(self, user, password):
         self.profiles = load_profiles()
@@ -187,6 +249,7 @@ class MockBoard:
         self.scenario = dict(DEFAULT_SCENARIO)
         self.history = {}
         self.installed_ids = {self.profiles[0]["id"]}
+        self.catalog_url = DEFAULT_CATALOG_URL
         self.reset_runtime()
 
     # -- state --------------------------------------------------------------------------------
@@ -202,15 +265,53 @@ class MockBoard:
     def listed_profiles(self):
         return [p for p in self.profiles if p["id"] in self.installed_ids]
 
+    def catalog_download(self, path, maximum):
+        if not catalog_path_valid(path):
+            raise ValueError("A catalogue entry is invalid.")
+        try:
+            if self.catalog_url == DEFAULT_CATALOG_URL:
+                raw = (CATALOG / path).read_bytes()
+            else:
+                with urlopen(self.catalog_url + path, timeout=12) as response:
+                    raw = response.read(maximum + 1)
+        except OSError as error:
+            raise ValueError("The catalogue could not be downloaded. Installed profiles still work offline.") from error
+        if not raw or len(raw) > maximum:
+            raise ValueError("The catalogue download was incomplete or exceeded its size limit.")
+        return raw
+
+    def catalog_index(self):
+        if self.catalog_url == DEFAULT_CATALOG_URL:
+            return json.loads(catalog_builder.build())
+        index = json.loads(self.catalog_download("index.json", 65536), object_pairs_hook=catalog_builder.unique_object)
+        if not isinstance(index, dict) or type(index.get("schemaVersion")) is not int or index["schemaVersion"] != 1 or not isinstance(index.get("profiles"), list) or len(index["profiles"]) > 128:
+            raise ValueError("The catalogue format is not supported by this firmware.")
+        for entry in index["profiles"]:
+            if not isinstance(entry, dict) or not catalog_builder.identifier(entry.get("id"), 40) or not catalog_path_valid(entry.get("manifest")) or not isinstance(entry.get("sha256"), str) or not re.fullmatch(r"[A-Fa-f0-9]{64}", entry["sha256"]) or not catalog_builder.integer(entry.get("bytes"), 1, catalog_builder.MAX_BYTES):
+                raise ValueError("A catalogue entry is invalid.")
+            catalog_builder.version_parts(entry.get("profileVersion"))
+        return index
+
+    def catalog_asset_url(self, path):
+        if not catalog_path_valid(path):
+            return ""
+        return ("/catalog/" if self.catalog_url == DEFAULT_CATALOG_URL else self.catalog_url) + path
+
     def reset_runtime(self):
         self.use_profile(self.profiles[0]["id"])
         self.sessions = {}
+        self.multiple_accounts = False
+        self.operators = {}
+        self.key_tokens = {}
         self.failures = 0
         self.locked_until = 0
         self.seq = 0
         self.log = []
         self.keys = []
         self.setup = {"phase": "idle", "polls": 0, "scan": 2, "ssid": "", "user": "", "reason": ""}
+        self.setup_pending_account = None
+        self.setup_network_only = False
+        self.setup_wifi_credentials = None
         self.seed_log()
         self.seed_keys()
 
@@ -273,8 +374,9 @@ class MockBoard:
 
     # -- keys ---------------------------------------------------------------------------------
 
-    def scope_catalogue(self):
-        return {a["scope"]: a["id"] for g in self.groups for a in g["actions"]}
+    def scope_catalogue(self, profile=None):
+        groups = self.groups if profile is None else profile["groups"]
+        return {a["scope"]: a["id"] for g in groups for a in g["actions"]}
 
     def seed_keys(self):
         self.keys = []
@@ -290,7 +392,7 @@ class MockBoard:
         ]
         for name, scopes, created, expires, used in sets:
             self.keys.append(self.new_key(name, scopes, created, expires, used))
-        other = [p for p in self.profiles if p["id"] != self.profile["id"]]
+        other = [p for p in self.listed_profiles() if p["id"] != self.profile["id"]]
         if other:
             scopes = [a["scope"] for g in other[0]["groups"] for a in g["actions"]]
             self.keys.append(self.new_key("other KVM remote", scopes, now - 5 * day, 0, 0, other[0]["id"]))
@@ -302,15 +404,16 @@ class MockBoard:
         return {"id": secrets.token_hex(4), "name": name, "owner": self.user, "scopes": scopes,
                 "created": created, "expires": expires, "lastUsed": used, "kvm": kvm or self.profile["id"]}
 
-    def access_text(self, scopes):
+    def access_text(self, scopes, profile=None):
+        groups = self.groups if profile is None else profile["groups"]
         have = set(scopes)
-        total = sum(len(g["actions"]) for g in self.groups)
-        held = [sum(1 for a in g["actions"] if a["scope"] in have) for g in self.groups]
+        total = sum(len(g["actions"]) for g in groups)
+        held = [sum(1 for a in g["actions"] if a["scope"] in have) for g in groups]
         parts = []
         if total and sum(held) == total:
             parts.append("All actions")
         else:
-            for g, n in zip(self.groups, held):
+            for g, n in zip(groups, held):
                 if n:
                     parts.append(g["label"] + (" (%d of %d)" % (n, len(g["actions"])) if n < len(g["actions"]) else ""))
         if "log:read" in have:
@@ -319,11 +422,12 @@ class MockBoard:
 
     def key_json(self, k):
         expired = bool(k["expires"] and self.clock_set() and self.now() >= k["expires"])
-        active = k["kvm"] == self.profile["id"]
-        access = self.access_text(k["scopes"]) if active else \
-            "Made for %s, which is not selected" % self.profile_name(k["kvm"])
-        return {"id": k["id"], "name": k["name"], "owner": k["owner"], "scopes": k["scopes"] if active else [],
-                "access": access, "kvm": k["kvm"], "kvmName": self.profile_name(k["kvm"]), "active": active,
+        profile = next((p for p in self.listed_profiles() if p["id"] == k["kvm"]), None)
+        access = self.access_text(k["scopes"], profile) if profile else "Permissions are unavailable until this KVM profile is installed."
+        state = "expired" if expired else "missing" if profile is None else "clock" if k["expires"] and not self.clock_set() else "ready"
+        return {"id": k["id"], "name": k["name"], "owner": k["owner"], "scopes": k["scopes"] if profile else [],
+                "access": access, "kvm": k["kvm"], "kvmName": profile["name"] if profile else k["kvm"], "active": state == "ready",
+                "state": state, "stateLabel": KEY_STATES[state],
                 "created": k["created"], "expires": k["expires"], "lastUsed": k["lastUsed"], "expired": expired}
 
     def expiry_json(self):
@@ -337,8 +441,9 @@ class MockBoard:
         options.append(never)
         return {"default": str(EXPIRY_DEFAULT), "options": options}
 
-    def parse_scopes(self, text):
-        mask, catalogue = set(), self.scope_catalogue()
+    def parse_scopes(self, text, profile=None):
+        groups = self.groups if profile is None else profile["groups"]
+        mask, catalogue = set(), self.scope_catalogue(profile)
         for name in (n.strip() for n in text.split(",")):
             if not name:
                 continue
@@ -346,8 +451,8 @@ class MockBoard:
                 mask.update(catalogue)
             elif name == "log:read":
                 mask.add(name)
-            elif any(g["scope"] == name for g in self.groups):
-                mask.update(a["scope"] for g in self.groups if g["scope"] == name for a in g["actions"])
+            elif any(g["scope"] == name for g in groups):
+                mask.update(a["scope"] for g in groups if g["scope"] == name for a in g["actions"])
             elif name in catalogue:
                 mask.add(name)
             else:
@@ -365,12 +470,45 @@ class MockBoard:
         token = auth[7:] if auth.startswith("Bearer ") else ""
         return self.sessions.get(token)
 
+    def authenticated_key(self, headers):
+        auth = headers.get("Authorization", "")
+        token = auth[7:] if auth.startswith("Bearer ") else ""
+        key_id = self.key_tokens.get(token)
+        key = next((k for k in self.keys if k["id"] == key_id), None)
+        if not key or self.key_json(key)["state"] != "ready":
+            return None
+        key["lastUsed"] = self.now() if self.clock_set() else 0
+        return key
+
     def route(self, method, path, query, headers, body):
         form = {k: v[0] for k, v in parse_qs(body.decode("utf-8", "replace"), keep_blank_values=True).items()}
         user = self.authed(headers)
+        admin = user == self.user
+        key = self.authenticated_key(headers)
+        profile = next(p for p in self.listed_profiles() if p["id"] == key["kvm"]) if key else self.profile
 
         def deny():
-            return 401, json_error("unauthorised")
+            return (403, json_error("forbidden")) if user or key else (401, json_error("unauthorised"))
+
+        if path == "/api/account-mode":
+            if method == "PUT":
+                if not admin:
+                    return deny()
+                enabled = form.get("enabled")
+                if enabled not in ("true", "false"):
+                    return 400, json_error("invalid setting", "Set enabled to true or false.")
+                self.multiple_accounts = enabled == "true"
+                if not self.multiple_accounts:
+                    self.sessions = {token: name for token, name in self.sessions.items() if name == self.user}
+            if method in ("GET", "PUT"):
+                return 200, {"multipleAccounts": self.multiple_accounts}
+
+        if path == "/api/users" or path.startswith("/api/users/"):
+            if not admin:
+                return deny()
+            if not self.multiple_accounts:
+                return 409, json_error("multiple accounts are disabled", "Enable multiple accounts in Settings first.")
+            return self.manage_users(method, path, form, user)
 
         if path == "/health" and method == "GET":
             keyboard = self.scenario["keyboard"] == "connected"
@@ -379,56 +517,88 @@ class MockBoard:
                          "kvm": {"id": self.profile["id"], "name": self.profile["name"]}}
 
         if path.startswith("/api/kvm/"):
-            if not user:
+            if not admin:
                 return deny()
+            if path == "/api/kvm/catalog/source" and method in ("GET", "PUT", "DELETE"):
+                if method == "PUT":
+                    try:
+                        self.catalog_url = normalize_catalog_url(form.get("url", ""))
+                    except ValueError as error:
+                        return 400, json_error("invalid catalogue URL", str(error))
+                elif method == "DELETE":
+                    self.catalog_url = DEFAULT_CATALOG_URL
+                result = {"url": self.catalog_url, "defaultUrl": DEFAULT_CATALOG_URL,
+                          "help": "Use the HTTP or HTTPS URL of the directory containing index.json, or index.json itself.",
+                          "warning": "Only use a catalogue source you trust or host yourself. We recommend leaving the default source unchanged unless you know what you're doing."}
+                if method != "GET":
+                    self.add_log("127.0.0.1", "catalog:source", 200, user, "user")
+                    result["message"] = "Default catalogue source restored." if method == "DELETE" else "Catalogue source saved."
+                return 200, result
             if path == "/api/kvm/catalog" and method == "GET":
-                index = json.loads(catalog_builder.build())
+                try:
+                    index = self.catalog_index()
+                except (ValueError, KeyError, TypeError) as error:
+                    return 502, json_error("catalogue unavailable", str(error))
                 for entry in index["profiles"]:
                     existing = next((p for p in self.listed_profiles() if p["id"] == entry["id"]), None)
                     builtin = entry["id"] == self.profiles[0]["id"]
-                    version = existing["profileVersion"] if existing and not builtin else 0
-                    update = bool(version and entry["profileVersion"] > version)
+                    version = catalog_builder.version_text(existing["profileVersion"]) if existing else None
+                    update = bool(existing and not builtin and catalog_builder.version_parts(entry["profileVersion"]) > catalog_builder.version_parts(version))
                     active = entry["id"] == self.profile["id"]
-                    full = not existing and len(self.installed_ids) >= 8
+                    full = not existing and len(self.installed_ids) >= MAX_PROFILES
+                    can_install = not builtin and (not existing or update) and not active and not full
                     entry.update(installed=bool(existing), builtin=builtin, installedVersion=version,
-                                 canInstall=not builtin and (not existing or update) and not active and not full,
+                                 canInstall=can_install, updateAvailable=update, canUpdate=update and can_install,
+                                 updateSummary="Update available: v" + catalog_builder.version_text(entry["profileVersion"]) if update else "",
                                  installLabel="Built in" if builtin else "Update" if update else "Installed" if existing else "Install",
                                  notice="Select another KVM before updating this profile." if update and active else
                                         "Remove an unused profile to make room." if full and not builtin else "")
                     for key in ("image", "brandLogo"):
                         if key in entry:
-                            entry[key] = "/catalog/" + entry[key]
+                            entry[key] = self.catalog_asset_url(entry[key])
                     entry.pop("manifest", None)
                     entry.pop("sha256", None)
                 return 200, index
             if method == "POST" and path in ("/api/kvm/install", "/api/kvm/import"):
                 try:
                     if path.endswith("/install"):
-                        index = json.loads(catalog_builder.build())
+                        index = self.catalog_index()
                         entry = next(e for e in index["profiles"] if e["id"] == form.get("profile"))
-                        raw = (CATALOG / entry["manifest"]).read_text()
+                        download = self.catalog_download(entry["manifest"], catalog_builder.MAX_BYTES)
+                        if len(download) != entry["bytes"] or hashlib.sha256(download).hexdigest().lower() != entry["sha256"].lower():
+                            raise ValueError("The profile does not match the catalogue checksum. Nothing was installed.")
+                        raw = download.decode("utf-8")
                     else:
                         raw = form.get("manifest", "")
                     if not raw or len(raw.encode()) > catalog_builder.MAX_BYTES:
                         raise ValueError("Manifest size is outside the supported range.")
-                    manifest = catalog_builder.validate(json.loads(raw, object_pairs_hook=catalog_builder.unique_object))
+                    manifest = catalog_builder.validate(json.loads(raw, object_pairs_hook=catalog_builder.unique_object), allow_legacy=True)
+                    if path.endswith("/install") and (manifest["id"] != entry["id"] or catalog_builder.version_parts(manifest["profileVersion"]) != catalog_builder.version_parts(entry["profileVersion"])):
+                        raise ValueError("The downloaded profile identity does not match the catalogue.")
                     profile_id = manifest["id"]
+                    updating = profile_id in self.installed_ids
                     if profile_id == self.profiles[0]["id"]:
                         raise ValueError("The built-in recovery profile cannot be replaced.")
                     if profile_id == self.profile["id"]:
                         raise ValueError("Select another KVM before updating the active profile.")
-                    if profile_id not in self.installed_ids and len(self.installed_ids) >= 8:
+                    if profile_id not in self.installed_ids and len(self.installed_ids) >= MAX_PROFILES:
                         raise ValueError("Profile storage is full. Remove an unused profile first.")
                     if profile_id in self.history:
                         old = self.history[profile_id]
                         catalog_builder.compatible(old, manifest)
-                        if manifest["profileVersion"] < old["profileVersion"] or (manifest != old and manifest["profileVersion"] == old["profileVersion"]):
+                        version = catalog_builder.version_parts(manifest["profileVersion"])
+                        old_version = catalog_builder.version_parts(old["profileVersion"])
+                        if version < old_version or (manifest != old and version == old_version):
                             raise ValueError("Install a newer profile version. Existing versions cannot change contents.")
                     self.history[profile_id] = manifest
-                    self.profiles = [p for p in self.profiles if p["id"] != profile_id] + [manifest_profile(manifest)]
+                    profile = manifest_profile(manifest)
+                    if path.endswith("/install"):
+                        for key in ("image", "brandLogo"):
+                            profile[key] = self.catalog_asset_url(entry.get(key, ""))
+                    self.profiles = [p for p in self.profiles if p["id"] != profile_id] + [profile]
                     self.installed_ids.add(profile_id)
                     self.add_log("127.0.0.1", "kvm:install", 200, user, "user")
-                    return 200, {"ok": True, "message": "Profile installed. Select it when you are ready to use it."}
+                    return 200, {"ok": True, "message": "Profile updated." if updating else "Profile installed. Select it when you are ready to use it."}
                 except (ValueError, KeyError, TypeError, StopIteration) as error:
                     return 400, json_error("profile install failed", str(error) or "This KVM is not in the catalogue.")
             match = re.fullmatch(r"/api/kvm/profiles/([a-z0-9-]+)", path)
@@ -438,12 +608,15 @@ class MockBoard:
                     return 400, json_error("profile removal failed", "Only downloaded profiles can be removed.")
                 if profile_id == self.profile["id"]:
                     return 400, json_error("profile removal failed", "Select another KVM before removing this profile.")
+                revoked = {k["id"] for k in self.keys if k["kvm"] == profile_id}
+                self.keys = [k for k in self.keys if k["id"] not in revoked]
+                self.key_tokens = {token: key_id for token, key_id in self.key_tokens.items() if key_id not in revoked}
                 self.installed_ids.remove(profile_id)
                 self.add_log("127.0.0.1", "kvm:remove", 200, user, "user")
-                return 200, {"ok": True, "message": "Profile removed."}
+                return 200, {"ok": True, "message": "Profile removed and its API keys revoked."}
 
         if path == "/api/kvm" and method in ("GET", "PUT"):
-            if not user:
+            if (method == "PUT" and not admin) or (method == "GET" and not user and not key):
                 return deny()
             if method == "PUT":
                 wanted = form.get("profile", "").strip()
@@ -452,20 +625,29 @@ class MockBoard:
                 if wanted != self.profile["id"]:
                     self.use_profile(wanted)
                     self.add_log("127.0.0.1", "kvm:select", 200, user, "user")
-            return 200, {"active": {"id": self.profile["id"], "name": self.profile["name"]},
+            payload = {"active": {"id": self.profile["id"], "name": self.profile["name"]},
                          "storageReady": True, "maxManifestBytes": catalog_builder.MAX_BYTES,
+                         "profileSlots": {"used": len(self.listed_profiles()), "max": MAX_PROFILES,
+                                          "message": f"{len(self.listed_profiles())} of {MAX_PROFILES} profile slots in use",
+                                          "help": "Includes the built-in recovery profile."},
                          "profiles": [{"id": p["id"], "name": p["name"], "brand": p["brand"], "model": p["model"],
-                                       "version": 0 if p == self.profiles[0] else p["profileVersion"],
+                                       "image": p.get("image", ""), "brandLogo": p.get("brandLogo", ""),
+                                       "author": p.get("author", "Unknown"),
+                                       "description": p.get("description", ""),
+                                       "version": catalog_builder.version_text(p["profileVersion"]),
                                        "builtin": p == self.profiles[0],
+                                       "removeConfirm": "Uninstall " + p["name"] + "? All API keys created for this KVM will be permanently revoked. Reinstalling it will require new keys.",
                                        "canRemove": p != self.profiles[0] and p["id"] != self.profile["id"]} for p in self.listed_profiles()]}
+            payload["active"] = next(p for p in payload["profiles"] if p["id"] == self.profile["id"])
+            return 200, payload
 
         if path == "/actions" and method == "GET":
             out = []
-            for a in self.actions:
+            for a in profile["actions"]:
                 item = {"id": a["id"], "label": a["label"], "group": a["group"]}
                 if a["confirm"]:
                     item["confirm"] = a["confirm"]
-                last = next((e for e in self.log if e["action"] == a["id"] and e["status"] == 200), None) if user else None
+                last = next((e for e in self.log if e["action"] == a["id"] and e["status"] == 200), None) if user or key else None
                 if last:
                     item["last"] = {"epoch": last["last"] if self.clock_set() else 0, "uptime": last["uptime"]}
                 out.append(item)
@@ -474,22 +656,28 @@ class MockBoard:
         m = re.fullmatch(r"/action/([^/]+)", path)
         if m and method == "POST":
             time.sleep(0.25)
-            action = next((a for a in self.actions if a["id"] == m.group(1)), None)
-            if not user:
+            action = next((a for a in profile["actions"] if a["id"] == m.group(1)), None)
+            if not user and not key:
                 self.add_log("127.0.0.1", "", 401)
                 return deny()
+            actor, kind = (key["name"], "key") if key else (user, "user")
             if not action:
-                self.add_log("127.0.0.1", m.group(1)[:31], 404, user, "user")
+                self.add_log("127.0.0.1", m.group(1)[:31], 404, actor, kind)
                 return 404, json_error("unknown action " + m.group(1), "Unknown action")
+            if key and "actions:" + action["id"] not in key["scopes"]:
+                self.add_log("127.0.0.1", action["id"], 403, actor, kind)
+                return 403, json_error("forbidden", "Your account is not allowed to do that")
             if self.scenario["keyboard"] != "connected":
-                self.add_log("127.0.0.1", action["id"], 503, user, "user")
+                self.add_log("127.0.0.1", action["id"], 503, actor, kind)
                 return 503, json_error("keyboard not connected", "Keyboard not connected")
-            self.add_log("127.0.0.1", action["id"], 200, user, "user", took=262)
+            self.add_log("127.0.0.1", action["id"], 200, actor, kind, took=262)
             return 200, {"ok": True, "action": action["id"], "message": "Sent: " + action["label"]}
 
         if path == "/log" and method == "GET":
-            if not user:
+            if not admin and not key:
                 return deny()
+            if key and "log:read" not in key["scopes"]:
+                return 403, json_error("forbidden")
             limit = max(1, min(LOG_CAPACITY, int((query.get("limit") or ["50"])[0] or 50)))
             return 200, {"total": len(self.log), "entries": self.log[:limit]}
 
@@ -499,21 +687,26 @@ class MockBoard:
                 wait = int(self.locked_until - now) + 1
                 return 429, dict(json_error("too many attempts", "Too many attempts. Try again in %d seconds." % wait),
                                  retryAfter=wait)
-            username, password = form.get("username", "").strip(), form.get("password", "")
+            username, password = form.get("username", "").strip().lower(), form.get("password", "")
+            if not self.multiple_accounts and not username:
+                username = self.user
             if not username or not password:
-                return 400, json_error("username and password are required")
-            if username.lower() != self.user or password != self.password:
+                return 400, json_error("username and password are required" if self.multiple_accounts else "password is required")
+            is_admin = username == self.user
+            expected = self.password if is_admin else self.operators.get(username) if self.multiple_accounts else None
+            if password != expected:
                 self.failures += 1
                 if self.failures >= FAILED_LOGINS:
                     self.failures, self.locked_until = 0, now + LOCK_SECONDS
                 return 401, json_error("invalid username or password")
             self.failures = 0
             token = secrets.token_hex(32)
-            self.sessions[token] = self.user
-            self.add_log("127.0.0.1", "login", 200, self.user, "user", took=480)
-            return 200, {"token": token, "user": self.user, "role": "admin", "expiresIn": 1800}
+            self.sessions[token] = username
+            self.add_log("127.0.0.1", "login", 200, username, "user", took=480)
+            return 200, {"token": token, "user": username, "role": "admin" if is_admin else "operator", "expiresIn": 1800}
 
         if path == "/api/recovery" and method == "GET":
+            setup_network = json.loads((Path(ROOT) / "project.json").read_text())["setupNetworkName"] + "-C0E8"
             return 200, {
                 "title": "Forgot your password?",
                 "intro": "Passwords cannot be recovered, but you can reset the accounts from the KVM itself. "
@@ -526,7 +719,7 @@ class MockBoard:
                      "steps": "Hold the BOOT button for 10 seconds until the LED turns red, then let go.",
                      "effect": "Removes all accounts, API keys and the Wi-Fi settings."},
                 ],
-                "after": "The KVM restarts after the LED flashes green. Join the Wi-Fi network called KVM-Setup-C0E8 "
+                "after": f"The KVM restarts after the LED flashes green. Join the Wi-Fi network called {setup_network} "
                          "and create a new admin account on the page that opens.",
             }
 
@@ -538,10 +731,13 @@ class MockBoard:
             return 204, None
 
         if path == "/api/session" and method == "GET":
+            if key:
+                return 200, {"type": "key", "user": key["name"], "role": "user", "admin": False,
+                             "keyId": key["id"], "scopes": key["scopes"]}
             if not user:
                 return deny()
-            return 200, {"type": "session", "user": user, "role": "admin", "admin": True,
-                         "scopes": list(self.scope_catalogue()) + ["log:read"]}
+            return 200, {"type": "session", "user": user, "role": "admin" if admin else "operator", "admin": admin,
+                         "multipleAccounts": self.multiple_accounts, "scopes": list(self.scope_catalogue()) + (["log:read"] if admin else [])}
 
         if path == "/api/password" and method == "POST":
             if not user:
@@ -551,47 +747,60 @@ class MockBoard:
                 return 400, json_error("current and new password are required")
             if confirm is not None and confirm != new:
                 return 400, json_error("the two new passwords do not match")
-            if current != self.password:
+            if current != (self.password if admin else self.operators.get(user)):
                 return 400, json_error("the current password is incorrect")
-            if not 8 <= len(new) <= 128:
+            if not 8 <= len(new.encode()) <= 128:
                 return 400, json_error("the new password must be 8 to 128 characters")
             if new == current:
                 return 400, json_error("the new password must be different from the current one")
-            if new.lower() == self.user:
+            if new.lower() == user:
                 return 400, json_error("the new password must not be the same as the username")
-            self.password = new
+            if admin:
+                self.password = new
+            else:
+                self.operators[user] = new
+            keep = headers.get("Authorization", "")[7:]
+            self.sessions = {token: name for token, name in self.sessions.items() if token == keep or name != user}
             self.add_log("127.0.0.1", "password", 200, user, "user")
             return 200, {"ok": True}
 
         if path == "/api/scopes" and method == "GET":
-            if not user:
+            if not admin:
                 return deny()
-            return 200, {"groups": self.groups, "all": "actions", "allLabel": "All actions", "log": "log:read",
+            profile_id = query.get("kvm", [self.profile["id"]])[0]
+            profile = next((p for p in self.listed_profiles() if p["id"] == profile_id), None)
+            if profile is None:
+                return 404, json_error("no such KVM")
+            return 200, {"kvm": profile["id"], "profiles": [{"id": p["id"], "name": p["name"]} for p in self.listed_profiles()],
+                         "profileHelp": "The key uses this KVM's actions and permissions, regardless of the dashboard selection.",
+                         "groups": profile["groups"], "all": "actions", "allLabel": "All actions", "log": "log:read",
                          "logLabel": "Read the action log"}
 
         if path == "/api/keys" and method == "GET":
-            if not user:
+            if not admin:
                 return deny()
             body_ = {"max": MAX_KEYS, "clockSet": self.clock_set(), "expiry": self.expiry_json(),
-                     "keys": [self.key_json(k) for k in self.keys]}
+                     "keys": [self.key_json(k) for k in self.keys],
+                     "states": [{"id": state, "label": label} for state, label in KEY_STATES.items()]}
             if not self.clock_set():
                 body_["notice"] = ("The board's clock is not set yet, so keys with an expiry cannot be created "
                                    "or used until it is.")
             return 200, body_
 
         if path == "/api/keys" and method == "POST":
-            if not user:
+            if not admin:
                 return deny()
             return self.create_key(user, form)
 
         m = re.fullmatch(r"/api/keys/([0-9a-f]+)", path)
         if m and method == "DELETE":
-            if not user:
+            if not admin:
                 return deny()
             before = len(self.keys)
             self.keys = [k for k in self.keys if k["id"] != m.group(1)]
             if len(self.keys) == before:
                 return 404, json_error("no such key")
+            self.key_tokens = {token: key_id for token, key_id in self.key_tokens.items() if key_id != m.group(1)}
             self.add_log("127.0.0.1", "key:revoke", 200, user, "user")
             return 204, None
 
@@ -600,11 +809,56 @@ class MockBoard:
 
         return 404, json_error("not found")
 
+    def manage_users(self, method, path, form, actor):
+        if path == "/api/users" and method == "GET":
+            users = [{"username": self.user, "role": "admin"}]
+            users.extend({"username": name, "role": "operator"} for name in self.operators)
+            return 200, {"max": MAX_USERS, "users": users}
+
+        creating = path == "/api/users" and method == "POST"
+        match = re.fullmatch(r"/api/users/([^/]+)", path)
+        if not creating and (not match or method not in ("PUT", "DELETE")):
+            return 404, json_error("not found")
+        original = match.group(1).lower() if match else ""
+        if not creating:
+            if original == self.user:
+                return 403, json_error("the administrator account is protected")
+            if original not in self.operators:
+                return 404, json_error("no such user")
+        if method != "DELETE":
+            username = form.get("username", original).strip().lower()
+            password = form.get("password", "")
+            if not re.fullmatch(r"[a-z0-9._-]{1,32}", username):
+                return 400, json_error("invalid username", "Use 1 to 32 letters, numbers, dots, dashes or underscores.")
+            if (creating or password) and (not 8 <= len(password.encode()) <= 128 or password.lower() == username):
+                return 400, json_error("invalid password", "Use 8 to 128 UTF-8 bytes and a password different from the username.")
+            if username != original and (username == self.user or username in self.operators):
+                return 409, json_error("that username is already in use")
+            if creating and len(self.operators) + 1 >= MAX_USERS:
+                return 409, json_error("the account limit has been reached")
+            if username == original and not password:
+                return 200, {"ok": True}
+            self.operators[username] = password or self.operators[original]
+            if original and original != username:
+                del self.operators[original]
+        else:
+            del self.operators[original]
+        if original:
+            self.sessions = {token: name for token, name in self.sessions.items() if name != original}
+        status = 201 if creating else 200
+        action = "user:create" if creating else "user:delete" if method == "DELETE" else "user:update"
+        self.add_log("127.0.0.1", action, status, actor, "user")
+        return status, {"ok": True}
+
     def create_key(self, user, form):
+        profile_id = form.get("kvm", self.profile["id"])
+        profile = next((p for p in self.listed_profiles() if p["id"] == profile_id), None)
+        if profile is None:
+            return 404, json_error("no such KVM")
         name = form.get("name", "").strip()
         if not 1 <= len(name) <= 32 or len(name.encode()) > 64 or any(ord(c) < 32 or ord(c) == 127 for c in name):
             return 400, json_error("the name must be 1 to 32 characters")
-        scopes, bad = self.parse_scopes(form.get("scopes", ""))
+        scopes, bad = self.parse_scopes(form.get("scopes", ""), profile)
         if scopes is None:
             return 400, json_error("unknown scope: " + bad)
         if not scopes:
@@ -619,10 +873,12 @@ class MockBoard:
         if len(self.keys) >= MAX_KEYS:
             return 409, json_error("the key limit has been reached; revoke a key first")
         now = self.now() if self.clock_set() else 0
-        key = self.new_key(name, sorted(scopes), now, now + days * 86400 if days else 0, 0)
+        key = self.new_key(name, sorted(scopes), now, now + days * 86400 if days else 0, 0, profile["id"])
         self.keys.append(key)
+        token = "kvm_%s_%s" % (key["id"], secrets.token_hex(32))
+        self.key_tokens[token] = key["id"]
         self.add_log("127.0.0.1", "key:create", 201, user, "user")
-        return 201, {"key": "kvm_%s_%s" % (key["id"], secrets.token_hex(32)), "info": self.key_json(key)}
+        return 201, {"key": token, "info": self.key_json(key)}
 
     # -- setup page ---------------------------------------------------------------------------
 
@@ -640,16 +896,26 @@ class MockBoard:
                 s["polls"] -= 1
                 if s["polls"] <= 0:
                     failed = self.scenario["setup_outcome"] == "failed"
-                    s["phase"] = "failed" if failed else "connected"
+                    s["phase"] = "failed" if failed else "wifi_connected" if self.setup_network_only else "connected"
                     s["reason"] = "the password was not accepted." if failed else ""
+                    if not failed and not self.setup_network_only:
+                        self.finish_setup_account()
+                    if failed:
+                        self.setup_wifi_credentials = None
+                    self.setup_pending_account = None
             networks = [] if claim or scanning or self.scenario["setup_networks"] == "none" else SAMPLE_NETWORKS
             connected = s["phase"] == "connected"
             return 200, {"mode": "claim" if claim else "full", "state": s["phase"], "scanning": scanning,
                          "networks": networks, "ssid": s["ssid"], "user": s["user"],
+                         "wifiConnected": s["phase"] in ("wifi_connected", "connected"),
                          "username": s["user"] or "admin", "url": "http://192.168.10.99/" if connected else "",
-                         "reason": s["reason"]}
+                         "reason": s["reason"],
+                         "wifiHelp": "Choose the Wi-Fi network your KVM should join. Only 2.4 GHz networks are supported.",
+                         "wifiPasswordHelp": "Leave the password empty if this network does not require one."}
 
         if name == "scan" and method == "POST":
+            if s["phase"] in ("connecting", "connected"):
+                return 409, json_error("Setup is already in progress.")
             s["scan"] = 2
             return 202, {}
 
@@ -658,34 +924,68 @@ class MockBoard:
                 s["phase"] = "idle"
             return 204, None
 
-        if name == "save" and method == "POST":
+        if name == "connect" and method == "POST":
+            if claim or s["phase"] in ("connecting", "connected"):
+                return 409, dict(json_error("A network connection cannot be started right now."), step="wifi")
+            ssid = form.get("ssid_manual") or form.get("ssid", "")
+            password = form.get("password", "")
+            error = setup_wifi_error(ssid, password)
+            if error:
+                return 400, dict(json_error(error), step="wifi")
+            self.setup_network_only = True
+            self.setup_wifi_credentials = (ssid, password)
+            self.setup_pending_account = None
+            s.update(ssid=ssid, reason="", phase="connecting", polls=3)
+            return 202, {}
+
+        if name in ("validate", "save") and method == "POST":
             if s["phase"] in ("connecting", "connected"):
                 return 409, json_error("Setup is already in progress.")
             ssid = form.get("ssid_manual") or form.get("ssid", "")
-            wifi_password, username = form.get("password", ""), form.get("username", "").strip()
+            wifi_password, username = form.get("password", ""), form.get("username", "").strip() or "admin"
             password, confirm = form.get("account_password", ""), form.get("account_confirm", "")
-            error = None
-            if not claim and not (1 <= len(ssid) <= 32):
-                error = "Choose a network, or type its name (up to 32 characters)."
-            elif not claim and len(wifi_password) > 63:
-                error = "The password is too long (up to 63 characters)."
-            elif not claim and 0 < len(wifi_password) < 8:
-                error = "A Wi-Fi password is at least 8 characters."
-            elif not re.fullmatch(r"[A-Za-z0-9._-]{1,32}", username):
-                error = "The username must be 1 to 32 letters, numbers, dots, dashes or underscores."
-            elif not 8 <= len(password) <= 128:
-                error = "The account password must be 8 to 128 characters."
-            elif password != confirm:
-                error = "The two account passwords do not match."
-            elif password.lower() == username.lower():
-                error = "The account password must not be the same as the username."
+            step = form.get("step")
+            if name == "validate":
+                if step == "wifi" and not claim:
+                    error = setup_wifi_error(ssid, wifi_password)
+                elif step == "account":
+                    error = setup_account_error(username, password, confirm)
+                else:
+                    return 400, json_error("Unknown setup step.")
+                if error:
+                    return 400, dict(json_error(error), step=step)
+                return 200, {"ok": True, "ssid": ssid} if step == "wifi" else {"ok": True, "username": username.lower()}
+            if self.setup_network_only and s["phase"] != "wifi_connected":
+                return 409, dict(json_error("Connect to your Wi-Fi network before continuing."), step="wifi")
+            error = None if claim else setup_wifi_error(ssid, wifi_password)
             if error:
-                return 400, json_error(error)
+                return 400, dict(json_error(error), step="wifi")
+            error = setup_account_error(username, password, confirm)
+            if error:
+                return 400, dict(json_error(error), step="account")
+            if s["phase"] == "wifi_connected" and (not self.setup_wifi_credentials or self.setup_wifi_credentials[0] != ssid):
+                return 409, dict(json_error("Connect to your Wi-Fi network before continuing."), step="wifi")
+            ready = s["phase"] == "wifi_connected"
             s.update(ssid=ssid, user=username.lower(), reason="", polls=3,
-                     phase="connected" if claim else "connecting")
+                     phase="connected" if claim or ready else "connecting")
+            self.setup_network_only = False
+            self.setup_pending_account = (username.lower(), password)
+            if claim or ready:
+                self.finish_setup_account()
+                self.setup_pending_account = None
+                self.setup_wifi_credentials = None
             return 202, {}
 
         return 404, json_error("not found")
+
+    def finish_setup_account(self):
+        if self.setup_pending_account:
+            self.user, self.password = self.setup_pending_account
+            self.multiple_accounts = False
+            self.operators.clear()
+            self.sessions.clear()
+            self.keys.clear()
+            self.key_tokens.clear()
 
 
 DEV_PAGE = """<!doctype html>
@@ -746,6 +1046,17 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def static(self, path):
+        if path in ("/docs/", "/swagger"):
+            self.send(302, b"", None, {**SECURITY_HEADERS, "Location": "/docs"})
+            return True
+        if path == "/openapi.json":
+            self.send(200, (Path(ROOT) / "api/openapi.json").read_bytes(),
+                      "application/json; charset=utf-8", SECURITY_HEADERS)
+            return True
+        if path == "/project.json":
+            self.send(200, (Path(ROOT) / "project.json").read_bytes(),
+                      "application/json; charset=utf-8", SECURITY_HEADERS)
+            return True
         if self.mock and path.startswith("/catalog/"):
             asset = (CATALOG / path[len("/catalog/"):]).resolve()
             if not asset.is_relative_to(CATALOG.resolve()) or not asset.is_file() or asset.suffix not in (".jpg", ".png", ".json"):
@@ -754,8 +1065,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, asset.read_bytes(), content_type, SECURITY_HEADERS)
             return True
         name = PAGES.get(path)
-        if not name and path.startswith("/assets/") and path.endswith((".css", ".js")):
-            name = os.path.basename(path)
+        if not name and path.startswith("/assets/") and path.endswith((".css", ".js", ".jpg", ".png")):
+            name = path.removeprefix("/assets/")
+            if ".." in name.split("/"):
+                return False
         if not name or os.path.splitext(name)[1] not in TYPES or not os.path.isfile(os.path.join(WEB, name)):
             return False
         with open(os.path.join(WEB, name), "rb") as f:
@@ -777,7 +1090,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, page.encode(), "text/html; charset=utf-8", {"Cache-Control": "no-store"})
             if url.path == "/__dev/state":
                 return self.dev_state(body)
-            status, payload = self.mock.handle(self.command, url.path, parse_qs(url.query), self.headers, body)
+            status, payload = self.mock.handle(self.command, url.path, parse_qs(url.query, keep_blank_values=True), self.headers, body)
             extra = {"Cache-Control": "no-store"}
             if status == 429:
                 extra["Retry-After"] = str(payload["retryAfter"])
@@ -837,21 +1150,20 @@ class Handler(BaseHTTPRequestHandler):
     do_GET = do_POST = do_PUT = do_DELETE = do_HEAD = handle_request
 
 
-def watch_for_changes():
-    """Restart when this script, or the KVM profiles the mock is built from, change on disk."""
+def watch_stamp():
     profiles = os.path.join(SRC, "kvm", "profiles")
-    files = [os.path.abspath(__file__), os.path.join(SRC, "kvm", "profiles.cpp")] + [
+    files = [os.path.abspath(__file__), os.path.join(SRC, "kvm", "profiles.cpp"), str(Path(ROOT) / "tools/catalog/build.py")] + [
         os.path.join(profiles, f) for f in sorted(os.listdir(profiles))]
+    return [(f, os.stat(f).st_mtime_ns) for f in files if os.path.isfile(f)]
 
-    def stamp():
-        watched = files + [str(p) for p in CATALOG.rglob("*") if p.is_file()] + [str(Path(ROOT) / "tools/catalog/build.py")]
-        return [(f, os.stat(f).st_mtime) for f in watched if os.path.exists(f)]
 
+def watch_for_changes():
+    """Catalogue requests read files directly; only code changes need a restart."""
     def loop():
-        seen = stamp()
+        seen = watch_stamp()
         while True:
             time.sleep(1)
-            if stamp() != seen:
+            if watch_stamp() != seen:
                 print("\nChanged on disk, restarting...", flush=True)
                 os.execv(sys.executable, [sys.executable] + sys.argv)
 

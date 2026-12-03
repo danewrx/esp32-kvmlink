@@ -18,8 +18,8 @@ This enables two hooks: `commit-msg` (commit format) and `pre-commit` (branch na
 ```
 
 - Lowercase letters, digits and single hyphens only, with exactly one `/`.
-- Types are the same as the commit types below: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
-- Good: `feat/usb-reenumeration`, `fix/wifi-reconnect`, `docs/api-table`
+- Types are the same as the commit types below: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
+- Good: `feat/usb-reenumeration`, `fix/wifi-reconnect`, `docs/api-table`, `style/dashboard`
 - Bad: `feature/usb` (use `feat/`), `Feat/USB`, `usb_fix`, `my-branch`, `feat/usb/extra`
 - `main` is the only exception. Do not commit directly to it; open a pull request.
 
@@ -40,6 +40,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
 | `feat` | A new capability (a new endpoint, action or behaviour) |
 | `fix` | A bug fix |
 | `docs` | Documentation only |
+| `style` | How the web pages look: layout, colours, icons and CSS, with no change in behaviour. Use a `style/` branch for it. |
 | `refactor` | Code change that neither fixes a bug nor adds a feature |
 | `perf` | A performance improvement |
 | `test` | Adding or fixing tests |

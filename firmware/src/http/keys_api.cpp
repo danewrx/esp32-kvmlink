@@ -21,8 +21,8 @@ static void sendError(int status, const char *message) {
   sendJson(status, jsonError(message));
 }
 
-static bool requireSession(Principal &who) {
-  int denied = authoriseSession(*web, &who);
+static bool requireAdmin(Principal &who) {
+  int denied = authoriseAdmin(*web, &who);
   if (!denied) return true;
   sendError(denied, denied == 401 ? "unauthorised" : "forbidden");
   return false;
@@ -31,18 +31,32 @@ static bool requireSession(Principal &who) {
 static const unsigned EXPIRY_PRESET_DAYS[] = {7, 30, 60, 90};
 static const unsigned EXPIRY_DEFAULT_DAYS = 30;
 
-static String describeAccess(uint64_t mask) {
+enum class KeyState : uint8_t { Ready, Expired, Missing, Clock };
+
+static const struct {
+  const char *id;
+  const char *label;
+} KEY_STATES[] = {
+  {"ready", "Ready"}, {"expired", "Expired"},
+  {"missing", "KVM not installed"}, {"clock", "Clock not set"},
+};
+
+static String describeAccess(const KvmProfile &profile, uint64_t mask) {
   String out;
-  if ((mask & scopeActionsAll()) == scopeActionsAll()) {
+  if ((mask & scopeActionsAll(profile)) == scopeActionsAll(profile)) {
     out = "All actions";
   } else {
-    for (size_t g = 0; g < scopeGroupCount(); g++) {
-      const ScopeGroup &group = scopeGroup(g);
-      uint64_t part = mask & group.mask;
+    for (size_t g = 0; g < profile.groupCount; g++) {
+      const KvmGroup &group = profile.groups[g];
+      uint64_t groupMask = 0;
+      for (size_t i = 0; i < profile.actionCount; i++) {
+        if (!strcmp(profile.actions[i].group, group.id)) groupMask |= profile.actions[i].scope;
+      }
+      uint64_t part = mask & groupMask;
       if (!part) continue;
       if (out.length()) out += ", ";
       out += group.label;
-      if (part != group.mask) out += " (" + String(__builtin_popcountll(part)) + " of " + String(__builtin_popcountll(group.mask)) + ")";
+      if (part != groupMask) out += " (" + String(__builtin_popcountll(part)) + " of " + String(__builtin_popcountll(groupMask)) + ")";
     }
   }
   if (mask & SCOPE_LOG_READ) {
@@ -68,16 +82,20 @@ static void appendExpiryJson(String &out, bool clockSet) {
   out += "]}";
 }
 
-static bool madeForThisKvm(const ApiKeyInfo &k) {
-  return strcmp(k.kvm, kvmProfile().id) == 0;
-}
-
 static String kvmNameOf(const char *id) {
   const KvmProfile *profile = kvmProfileById(id);
   return profile ? String(profile->name) : String(id);
 }
 
 static void appendKeyJson(String &out, const ApiKeyInfo &k) {
+  const KvmProfile *profile = kvmProfileById(k.kvm);
+  time_t now = clockNow();
+  bool expired = k.expires && now && (uint32_t)now >= k.expires;
+  KeyState state = KeyState::Ready;
+  if (expired) state = KeyState::Expired;
+  else if (!profile) state = KeyState::Missing;
+  else if (k.expires && !now) state = KeyState::Clock;
+  const auto &stateInfo = KEY_STATES[static_cast<size_t>(state)];
   out += "{\"id\":\"";
   out += k.id;
   out += "\",\"name\":\"";
@@ -85,29 +103,28 @@ static void appendKeyJson(String &out, const ApiKeyInfo &k) {
   out += "\",\"owner\":\"";
   appendJsonEscaped(out, k.owner);
   out += "\",\"scopes\":[";
-  if (madeForThisKvm(k)) appendScopeNamesJson(out, k.scopes);  // the bits mean other actions on another KVM
+  if (profile) appendScopeNamesJson(*profile, out, k.scopes);
   out += "],\"access\":\"";
-  if (madeForThisKvm(k)) appendJsonEscaped(out, describeAccess(k.scopes).c_str());
-  else appendJsonEscaped(out, ("Made for " + kvmNameOf(k.kvm) + ", which is not selected").c_str());
+  if (profile) appendJsonEscaped(out, describeAccess(*profile, k.scopes).c_str());
+  else appendJsonEscaped(out, "Permissions are unavailable until this KVM profile is installed.");
   out += "\",\"kvm\":\"";
   appendJsonEscaped(out, k.kvm);
   out += "\",\"kvmName\":\"";
   appendJsonEscaped(out, kvmNameOf(k.kvm).c_str());
   out += "\",\"active\":";
-  out += madeForThisKvm(k) ? "true" : "false";
+  out += state == KeyState::Ready ? "true" : "false";
   out += ",\"created\":" + String((unsigned long)k.created);
   out += ",\"expires\":" + String((unsigned long)k.expires);
   out += ",\"lastUsed\":" + String((unsigned long)k.lastUsed);
-  time_t now = clockNow();
-  bool expired = k.expires && now && (uint32_t)now >= k.expires;
   out += ",\"expired\":";
   out += expired ? "true" : "false";
+  out += ",\"state\":\"" + String(stateInfo.id) + "\",\"stateLabel\":\"" + stateInfo.label + "\"";
   out += "}";
 }
 
 static void handleList() {
   Principal who;
-  if (!requireSession(who)) return;
+  if (!requireAdmin(who)) return;
 
   String body = "{\"max\":" + String((unsigned)MAX_API_KEYS) + ",\"clockSet\":";
   bool clockSet = clockNow() != 0;
@@ -115,6 +132,12 @@ static void handleList() {
   if (!clockSet) body += ",\"notice\":\"The board's clock is not set yet, so keys with an expiry cannot be created or used until it is.\"";
   body += ",\"expiry\":";
   appendExpiryJson(body, clockSet);
+  body += ",\"states\":[";
+  for (size_t i = 0; i < sizeof(KEY_STATES) / sizeof(KEY_STATES[0]); i++) {
+    if (i) body += ',';
+    body += "{\"id\":\"" + String(KEY_STATES[i].id) + "\",\"label\":\"" + KEY_STATES[i].label + "\"}";
+  }
+  body += ']';
   body += ",\"keys\":[";
   ApiKeyInfo k;
   for (size_t i = 0; apiKeyAt(i, k); i++) {
@@ -133,10 +156,21 @@ static bool allDigits(const String &s) {
   return true;
 }
 
+static const KvmProfile *requestedProfile() {
+  if (!web->hasArg("kvm")) return &kvmProfile();
+  String id = web->arg("kvm");
+  const KvmProfile *profile = kvmProfileById(id.c_str());
+  if (!profile) sendError(404, "no such KVM");
+  return profile;
+}
+
 static void handleCreate() {
   const uint32_t startMs = millis();
   Principal who;
-  if (!requireSession(who)) return;
+  if (!requireAdmin(who)) return;
+
+  const KvmProfile *profile = requestedProfile();
+  if (!profile) return;
 
   String name = web->arg("name");
   name.trim();
@@ -147,7 +181,7 @@ static void handleCreate() {
 
   uint64_t scopes = 0;
   String bad;
-  if (!scopesFromNames(web->arg("scopes"), scopes, bad)) {
+  if (!scopesFromNames(*profile, web->arg("scopes"), scopes, bad)) {
     if (bad.length()) {
       String message = "unknown scope: " + bad;
       sendError(400, message.c_str());
@@ -169,7 +203,7 @@ static void handleCreate() {
 
   String key;
   ApiKeyInfo info;
-  switch (apiKeyCreate(name, who.user, scopes, days, key, info)) {
+  switch (apiKeyCreate(*profile, name, who.user, scopes, days, key, info)) {
     case KeyCreate::Ok:
       break;
     case KeyCreate::Full:
@@ -199,7 +233,7 @@ static void handleCreate() {
 static void handleRevoke() {
   const uint32_t startMs = millis();
   Principal who;
-  if (!requireSession(who)) return;
+  if (!requireAdmin(who)) return;
 
   String id = web->pathArg(0);
   if (!apiKeyRevoke(id)) {
@@ -214,26 +248,38 @@ static void handleRevoke() {
 
 static void handleScopes() {
   Principal who;
-  if (!requireSession(who)) return;
+  if (!requireAdmin(who)) return;
 
-  String body = "{\"groups\":[";
-  for (size_t g = 0; g < scopeGroupCount(); g++) {
-    const ScopeGroup &group = scopeGroup(g);
+  const KvmProfile *profile = requestedProfile();
+  if (!profile) return;
+  String body = "{\"kvm\":\"";
+  appendJsonEscaped(body, profile->id);
+  body += "\",\"profileHelp\":\"The key uses this KVM's actions and permissions, regardless of the dashboard selection.\",\"profiles\":[";
+  for (size_t i = 0; i < kvmProfileCount(); i++) {
+    if (i) body += ',';
+    body += "{\"id\":\"";
+    appendJsonEscaped(body, kvmProfileAt(i).id);
+    body += "\",\"name\":\"";
+    appendJsonEscaped(body, kvmProfileAt(i).name);
+    body += "\"}";
+  }
+  body += "],\"groups\":[";
+  for (size_t g = 0; g < profile->groupCount; g++) {
+    const KvmGroup &group = profile->groups[g];
     if (g) body += ',';
     body += "{\"scope\":\"";
-    appendJsonEscaped(body, group.name);
+    appendJsonEscaped(body, (String("actions:") + group.id).c_str());
     body += "\",\"label\":\"";
     appendJsonEscaped(body, group.label);
     body += "\",\"actions\":[";
     bool first = true;
-    for (size_t i = 0; i < actionCount(); i++) {
-      const Action &a = actionAt(i);
-      uint64_t bit = a.scope;
-      if (!(group.mask & bit)) continue;
+    for (size_t i = 0; i < profile->actionCount; i++) {
+      const Action &a = profile->actions[i];
+      if (strcmp(group.id, a.group)) continue;
       if (!first) body += ',';
       first = false;
       body += "{\"scope\":\"";
-      appendJsonEscaped(body, scopeName(bit));
+      appendJsonEscaped(body, (String("actions:") + a.id).c_str());
       body += "\",\"id\":\"";
       appendJsonEscaped(body, a.id);
       body += "\",\"label\":\"";

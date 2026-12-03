@@ -12,7 +12,10 @@ const Action &actionAt(size_t index) {
 }
 
 const Action *findAction(const char *id) {
-  const KvmProfile &profile = kvmProfile();
+  return findAction(kvmProfile(), id);
+}
+
+const Action *findAction(const KvmProfile &profile, const char *id) {
   for (size_t i = 0; i < profile.actionCount; i++) {
     if (strcmp(profile.actions[i].id, id) == 0) return &profile.actions[i];
   }

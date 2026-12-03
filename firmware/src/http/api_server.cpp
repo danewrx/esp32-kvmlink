@@ -47,17 +47,18 @@ static void handleHealth() {
 }
 
 static void handleActions() {
-  bool authenticated = authenticate(server, false).authenticated;
+  Principal who = authenticate(server, false);
+  const KvmProfile *profile = who.profile();
   String body = "[";
-  for (size_t i = 0; i < actionCount(); i++) {
-    const Action &a = actionAt(i);
+  for (size_t i = 0; profile && i < profile->actionCount; i++) {
+    const Action &a = profile->actions[i];
     if (i) body += ',';
     body += "{\"id\":\"";
     appendJsonEscaped(body, a.id);
     body += "\",\"label\":\"";
     appendJsonEscaped(body, a.label);
     body += "\",\"group\":\"";
-    appendJsonEscaped(body, actionGroupLabel(a));
+    appendJsonEscaped(body, kvmGroupLabel(*profile, a.group));
     body += "\"";
     if (a.confirm) {
       body += ",\"confirm\":\"";
@@ -65,7 +66,7 @@ static void handleActions() {
       body += "\"";
     }
     LogEntry last;
-    if (authenticated && logLastSuccess(a.id, last)) {
+    if (who.authenticated && logLastSuccess(a.id, last)) {
       body += ",\"last\":{\"epoch\":" + String((unsigned long)last.lastEpoch);
       body += ",\"uptime\":" + String((unsigned long)(last.uptimeMs / 1000)) + "}";
     }
@@ -175,8 +176,8 @@ static void handleNotFound() {
 }
 
 void apiSetup() {
-  static const char *collected[] = {"Authorization"};
-  server.collectHeaders(collected, 1);
+  static const char *collected[] = {"Authorization", "Accept-Encoding", "If-None-Match"};
+  server.collectHeaders(collected, sizeof(collected) / sizeof(collected[0]));
   if (userCount() == 0) Serial.println("WARNING: no admin account yet, nobody can sign in");
   webUiRegister(server);
   authRegister(server);

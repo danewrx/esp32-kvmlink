@@ -14,3 +14,6 @@ bool passwordValid(const String &password);
 
 // 1 to 32 UTF-8 characters (at most 64 bytes), no control characters, no malformed sequences
 bool apiKeyNameValid(const String &name);
+
+static const size_t CATALOG_URL_MAX = 512;
+bool catalogUrlNormalize(String &url);

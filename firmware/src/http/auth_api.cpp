@@ -8,6 +8,7 @@
 #include "auth/user_store.h"
 #include "device/recovery_help.h"
 #include "net/provisioning.h"
+#include <uri/UriBraces.h>
 
 static WebServer *web = nullptr;
 
@@ -29,6 +30,8 @@ static uint32_t clientIp() {
   return (uint32_t)web->client().remoteIP();
 }
 
+static const char *roleName(Role role) { return role == Role::Admin ? "admin" : "operator"; }
+
 static void handleLogin() {
   const uint32_t startMs = millis();
   String client = web->client().remoteIP().toString();
@@ -41,14 +44,17 @@ static void handleLogin() {
 
   String username = web->arg("username");
   username.trim();
+  const bool multiple = multiAccountEnabled();
+  const String defaultAdmin = multiple ? String() : defaultAdminName();
+  if (!multiple && username.isEmpty()) username = defaultAdmin;
   String password = web->arg("password");
   if (username.isEmpty() || username.length() > 64 || password.isEmpty() || password.length() > 256) {
-    sendJson(400, jsonError("username and password are required"));
+    sendJson(400, jsonError(multiple ? "username and password are required" : "password is required"));
     return;
   }
 
   Role role;
-  if (!userVerify(username, password, &role)) {
+  if (!userVerify(username, password, &role) || (!multiple && !username.equalsIgnoreCase(defaultAdmin))) {
     loginFailed(clientIp());
     Serial.printf("API %s: failed sign-in\n", client.c_str());
     String tried = username;
@@ -64,7 +70,7 @@ static void handleLogin() {
   String token = sessionCreate(username, role);
   Serial.printf("API %s: %s signed in\n", client.c_str(), username.c_str());
   logAdd(client.c_str(), "login", 200, millis() - startMs, username.c_str(), LogWho::User);
-  sendJson(200, "{\"token\":\"" + token + "\",\"user\":\"" + username + "\",\"role\":\"admin\",\"expiresIn\":" +
+  sendJson(200, "{\"token\":\"" + token + "\",\"user\":\"" + username + "\",\"role\":\"" + roleName(role) + "\",\"expiresIn\":" +
                     String((unsigned long)(SESSION_IDLE_MS / 1000)) + "}");
 }
 
@@ -145,22 +151,162 @@ static void handleSession() {
   }
 
   String scopes;
-  appendScopeNamesJson(scopes, who.scopes);
+  const KvmProfile *profile = who.profile();
+  if (profile) appendScopeNamesJson(*profile, scopes, who.scopes);
   String body = "{\"type\":\"";
   body += who.viaKey ? "key" : "session";
   body += "\",\"user\":\"";
   appendJsonEscaped(body, who.user.c_str());
   body += "\",\"role\":\"";
-  body += who.admin ? "admin" : "user";
+  body += who.viaKey ? "user" : roleName(who.admin ? Role::Admin : Role::Operator);
   body += "\",\"admin\":";
   body += who.admin ? "true" : "false";
   if (who.viaKey) body += ",\"keyId\":\"" + who.keyId + "\"";
+  else body += multiAccountEnabled() ? ",\"multipleAccounts\":true" : ",\"multipleAccounts\":false";
   body += ",\"scopes\":[" + scopes + "]}";
   sendJson(200, body);
 }
 
 static void handleRecovery() {
   sendJson(200, recoveryHelpJson(provisioningNetworkName()));
+}
+
+static bool requireAdmin(Principal &who) {
+  int denied = authoriseAdmin(*web, &who);
+  if (!denied) return true;
+  sendJson(denied, jsonError(denied == 401 ? "unauthorised" : "forbidden"));
+  return false;
+}
+
+static void handleAccountMode() {
+  sendJson(200, multiAccountEnabled() ? "{\"multipleAccounts\":true}" : "{\"multipleAccounts\":false}");
+}
+
+static void handleSetAccountMode() {
+  Principal who;
+  if (!requireAdmin(who)) return;
+  String enabled = web->arg("enabled");
+  if (enabled != "true" && enabled != "false") {
+    sendJson(400, jsonError("invalid setting", "Set enabled to true or false."));
+    return;
+  }
+  const bool multiple = enabled == "true";
+  if (multiple != multiAccountEnabled()) {
+    if (!setMultiAccountEnabled(multiple)) {
+      sendJson(500, jsonError("the account setting could not be saved"));
+      return;
+    }
+    if (!multiple) {
+      String name;
+      Role role;
+      for (size_t i = 0; userNameAt(i, name, &role); i++) {
+        if (role == Role::Operator) sessionDestroyUser(name);
+      }
+    }
+    logAdd(web->client().remoteIP().toString().c_str(), multiple ? "users:enable" : "users:disable", 200, 0, who.user.c_str(), LogWho::User);
+  }
+  handleAccountMode();
+}
+
+static bool requireUsers(Principal &who) {
+  if (!requireAdmin(who)) return false;
+  if (multiAccountEnabled()) return true;
+  sendJson(409, jsonError("multiple accounts are disabled", "Enable multiple accounts in Settings first."));
+  return false;
+}
+
+static void sendUsers() {
+  String body = "{\"max\":" + String((unsigned)MAX_USERS) + ",\"users\":[";
+  String name;
+  Role role;
+  for (size_t i = 0; userNameAt(i, name, &role); i++) {
+    if (i) body += ',';
+    body += "{\"username\":\"";
+    appendJsonEscaped(body, name.c_str());
+    body += "\",\"role\":\"" + String(roleName(role)) + "\"}";
+  }
+  sendJson(200, body + "]}");
+}
+
+static void handleUsers() {
+  Principal who;
+  if (requireUsers(who)) sendUsers();
+}
+
+static bool validateUserFields(String &name, const String &password, bool passwordRequired) {
+  name.trim();
+  name.toLowerCase();
+  if (!userNameValid(name)) {
+    sendJson(400, jsonError("invalid username", "Use 1 to 32 letters, numbers, dots, dashes or underscores."));
+    return false;
+  }
+  if ((passwordRequired || !password.isEmpty()) && (!passwordValid(password) || password.equalsIgnoreCase(name))) {
+    sendJson(400, jsonError("invalid password", "Use 8 to 128 UTF-8 bytes and a password different from the username."));
+    return false;
+  }
+  return true;
+}
+
+static void handleCreateUser() {
+  Principal who;
+  if (!requireUsers(who)) return;
+  String name = web->arg("username");
+  String password = web->arg("password");
+  if (!validateUserFields(name, password, true)) return;
+  Role role;
+  const bool taken = userRole(name, role);
+  if (taken || userCount() >= MAX_USERS) {
+    sendJson(409, jsonError("cannot add user", taken ? "That username is already in use." : "The account limit has been reached."));
+    return;
+  }
+  if (!userCreate(name, password, Role::Operator)) {
+    sendJson(500, jsonError("the account could not be saved"));
+    return;
+  }
+  logAdd(web->client().remoteIP().toString().c_str(), "user:create", 201, 0, who.user.c_str(), LogWho::User);
+  sendJson(201, "{\"ok\":true}");
+}
+
+static void handleChangeUser() {
+  Principal who;
+  if (!requireUsers(who)) return;
+  String original = web->pathArg(0);
+  original.toLowerCase();
+  Role role;
+  if (!userRole(original, role)) {
+    sendJson(404, jsonError("no such user"));
+    return;
+  }
+  if (role != Role::Operator) {
+    sendJson(403, jsonError("the administrator account is protected"));
+    return;
+  }
+
+  const bool removing = web->method() == HTTP_DELETE;
+  bool saved;
+  if (removing) {
+    saved = userDelete(original);
+  } else {
+    String name = web->hasArg("username") ? web->arg("username") : original;
+    String password = web->arg("password");
+    if (!validateUserFields(name, password, false)) return;
+    if (name != original && userRole(name, role)) {
+      sendJson(409, jsonError("that username is already in use"));
+      return;
+    }
+    if (name == original && password.isEmpty()) {
+      sendJson(200, "{\"ok\":true}");
+      return;
+    }
+    saved = userUpdate(original, name, password);
+  }
+  if (!saved) {
+    sendJson(500, jsonError("the account change could not be saved"));
+    return;
+  }
+  sessionDestroyUser(original);
+  logAdd(web->client().remoteIP().toString().c_str(), removing ? "user:delete" : "user:update", 200, 0, who.user.c_str(), LogWho::User);
+  sendJson(200, "{\"ok\":true}");
 }
 
 void authRegister(WebServer &server) {
@@ -170,4 +316,10 @@ void authRegister(WebServer &server) {
   server.on("/api/session", HTTP_GET, handleSession);
   server.on("/api/password", HTTP_POST, handlePassword);
   server.on("/api/recovery", HTTP_GET, handleRecovery);
+  server.on("/api/account-mode", HTTP_GET, handleAccountMode);
+  server.on("/api/account-mode", HTTP_PUT, handleSetAccountMode);
+  server.on("/api/users", HTTP_GET, handleUsers);
+  server.on("/api/users", HTTP_POST, handleCreateUser);
+  server.on(UriBraces("/api/users/{}"), HTTP_PUT, handleChangeUser);
+  server.on(UriBraces("/api/users/{}"), HTTP_DELETE, handleChangeUser);
 }

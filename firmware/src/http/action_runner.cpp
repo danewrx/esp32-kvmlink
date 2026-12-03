@@ -5,7 +5,8 @@
 
 int runRequestedAction(const String &id, const String &client, uint32_t startMs, const Principal &who,
                        const Action *&action) {
-  action = findAction(id.c_str());
+  const KvmProfile *profile = who.profile();
+  action = profile ? findAction(*profile, id.c_str()) : nullptr;
   if (!action) {
     Serial.printf("API %s: unknown action '%s'\n", client.c_str(), id.c_str());
     logAdd(client.c_str(), id.c_str(), 404, millis() - startMs, who.user.c_str(), who.viaKey ? LogWho::Key : LogWho::User);
@@ -18,7 +19,7 @@ int runRequestedAction(const String &id, const String &client, uint32_t startMs,
     return 403;
   }
 
-  if (!kvmRun(*action)) {
+  if (!kvmRun(*profile, *action)) {
     Serial.printf("API %s: %s failed, keyboard not connected\n", client.c_str(), action->id);
     logAdd(client.c_str(), action->id, 503, millis() - startMs, who.user.c_str(), who.viaKey ? LogWho::Key : LogWho::User);
     return 503;

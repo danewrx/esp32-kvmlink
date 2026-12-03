@@ -1,5 +1,6 @@
 #include "auth/auth.h"
 
+#include <WebServer.h>
 #include "auth/api_key_store.h"
 #include "auth/session_store.h"
 
@@ -20,16 +21,18 @@ Principal authenticate(WebServer &server, bool refresh) {
     who.user = key.name;
     who.viaKey = true;
     who.keyId = key.id;
+    who.kvm = key.kvm;
     return who;
   }
 
   String user;
   Role role;
   if (!sessionLookup(token, user, role, refresh)) return who;
+  if (role != Role::Admin && (role != Role::Operator || !multiAccountEnabled())) return who;
 
   who.authenticated = true;
   who.admin = role == Role::Admin;
-  who.scopes = scopeAll();
+  who.scopes = who.admin ? scopeAll() : scopeActionsAll();
   who.user = user;
   who.token = token;
   return who;
@@ -47,4 +50,12 @@ int authoriseSession(WebServer &server, Principal *out) {
   if (out) *out = who;
   if (!who.authenticated) return 401;
   return who.viaKey ? 403 : 0;
+}
+
+int authoriseAdmin(WebServer &server, Principal *out) {
+  Principal who;
+  int denied = authoriseSession(server, &who);
+  if (out) *out = who;
+  if (denied) return denied;
+  return who.admin ? 0 : 403;
 }

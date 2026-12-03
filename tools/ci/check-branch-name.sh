@@ -2,7 +2,7 @@
 set -euo pipefail
 
 branch="${1-}"
-types='feat|fix|docs|refactor|perf|test|build|ci|chore|revert'
+types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
 pattern="^(${types})/[a-z0-9]+(-[a-z0-9]+)*$"
 
 [[ "$branch" == "main" ]] && exit 0

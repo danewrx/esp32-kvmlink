@@ -12,3 +12,4 @@ bool kvmReady();
 
 // Runs the action. Returns false without doing anything if the KVM cannot be controlled right now.
 bool kvmRun(const Action &action);
+bool kvmRun(const KvmProfile &profile, const Action &action);

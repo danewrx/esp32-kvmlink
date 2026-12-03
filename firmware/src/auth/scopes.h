@@ -10,6 +10,8 @@ static const uint64_t SCOPE_LOG_READ = 1ull << 18;
 // Every action of the KVM in use, and those plus reading the log
 uint64_t scopeActionsAll();
 uint64_t scopeAll();
+uint64_t scopeActionsAll(const KvmProfile &profile);
+uint64_t scopeAll(const KvmProfile &profile);
 
 // A group of actions, named "actions:<group id>"
 struct ScopeGroup {
@@ -26,6 +28,8 @@ const char *scopeName(uint64_t bit);
 
 // Appends names of every scope in `mask` as a JSON array body
 void appendScopeNamesJson(String &out, uint64_t mask);
+void appendScopeNamesJson(const KvmProfile &profile, String &out, uint64_t mask);
 
 // Parses a comma-separated list of scope names
 bool scopesFromNames(const String &list, uint64_t &mask, String &bad);
+bool scopesFromNames(const KvmProfile &profile, const String &list, uint64_t &mask, String &bad);

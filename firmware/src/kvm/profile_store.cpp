@@ -76,7 +76,7 @@ void kvmStoreLoad() {
 }
 
 bool kvmStoreReady() { return ready; }
-uint32_t kvmStoredVersion(const char *id) {
+KvmVersion kvmStoredVersion(const char *id) {
   int slot = slotFor(id);
   return slot < 0 ? 0 : installed[slot]->version();
 }
@@ -155,13 +155,12 @@ bool kvmStoreInstall(const char *json, size_t size, String &message) {
   }
   if (slot < 0) LittleFS.remove(pathFor(id, true));
   installed[target] = std::move(manifest);
-  message = "Profile installed. Select it when you are ready to use it.";
+  message = slot >= 0 ? "Profile updated." : "Profile installed. Select it when you are ready to use it.";
   return true;
 }
 
-bool kvmStoreRemove(const char *id, String &message) {
-  int slot = slotFor(id);
-  if (slot < 0) {
+bool kvmStoreCanRemove(const char *id, String &message) {
+  if (slotFor(id) < 0) {
     message = "Only downloaded profiles can be removed.";
     return false;
   }
@@ -169,7 +168,13 @@ bool kvmStoreRemove(const char *id, String &message) {
     message = "Select another KVM before removing this profile.";
     return false;
   }
-  // Retain permission history so uninstalling and reinstalling cannot reassign existing API keys.
+  return true;
+}
+
+bool kvmStoreRemove(const char *id, String &message) {
+  if (!kvmStoreCanRemove(id, message)) return false;
+  int slot = slotFor(id);
+  // Retain permission history to enforce compatibility when reinstalling a profile.
   if (!LittleFS.rename(pathFor(id), pathFor(id, true))) {
     message = "The profile could not be removed.";
     return false;

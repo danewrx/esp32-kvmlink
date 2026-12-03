@@ -29,6 +29,9 @@ void test_catalogue_matches_fallback() {
   TEST_ASSERT_EQUAL_STRING(fallback.name, profile.name);
   TEST_ASSERT_EQUAL_STRING(fallback.brand, profile.brand);
   TEST_ASSERT_EQUAL_STRING(fallback.model, profile.model);
+  TEST_ASSERT_EQUAL_STRING(fallback.author, profile.author);
+  TEST_ASSERT_EQUAL_STRING(fallback.description, profile.description);
+  TEST_ASSERT_EQUAL_STRING(fallback.version, profile.version);
   TEST_ASSERT_EQUAL(fallback.actionCount, profile.actionCount);
   TEST_ASSERT_EQUAL(fallback.groupCount, profile.groupCount);
   TEST_ASSERT_EQUAL(fallback.hotkeys.prefixTaps, profile.hotkeys.prefixTaps);
@@ -55,6 +58,81 @@ void test_schema_engine_and_bounds() {
   doc["hotkeys"]["holdMs"] = 50; doc["actions"][0]["keys"].as<JsonArray>().add(1); TEST_ASSERT_FALSE(parse(doc, error));
 }
 
+void test_dotted_versions_and_legacy_versions() {
+  JsonDocument doc; deserializeJson(doc, fixture);
+  const char *error = nullptr;
+  KvmManifest manifest;
+  doc["profileVersion"] = "1.10.2";
+  std::string json; serializeJson(doc, json);
+  TEST_ASSERT_TRUE(manifest.parse(json.c_str(), json.size(), error));
+  TEST_ASSERT_EQUAL_STRING("1.10.2", manifest.profile().version);
+  KvmVersion newer = manifest.version();
+  doc["profileVersion"] = "1.9.99";
+  json.clear(); serializeJson(doc, json);
+  TEST_ASSERT_TRUE(manifest.parse(json.c_str(), json.size(), error));
+  TEST_ASSERT_TRUE(newer > manifest.version());
+  doc["profileVersion"] = 3;
+  json.clear(); serializeJson(doc, json);
+  TEST_ASSERT_TRUE(manifest.parse(json.c_str(), json.size(), error));
+  TEST_ASSERT_EQUAL_STRING("3.0.0", manifest.profile().version);
+  KvmVersion legacy = manifest.version();
+  doc["profileVersion"] = "3.0.0";
+  json.clear(); serializeJson(doc, json);
+  TEST_ASSERT_TRUE(manifest.parse(json.c_str(), json.size(), error));
+  TEST_ASSERT_TRUE(legacy == manifest.version());
+  for (const char *version : {"0.0.0", "1.0.10", "2.0.0", "1000000.1000000.1000000"}) {
+    doc["profileVersion"] = version;
+    json.clear(); serializeJson(doc, json);
+    TEST_ASSERT_TRUE(manifest.parse(json.c_str(), json.size(), error));
+    TEST_ASSERT_EQUAL_STRING(version, manifest.profile().version);
+  }
+  for (const char *version : {"1.0", "1.0.0.0", "01.0.0", "v1.0.0", "1.0.0-beta", "1.1000001.0", "1.-1.0", "1..0", "9999999999999999.0.0"}) {
+    doc["profileVersion"] = version;
+    TEST_ASSERT_FALSE(parse(doc, error));
+  }
+  doc["profileVersion"] = 0; TEST_ASSERT_FALSE(parse(doc, error));
+  doc["profileVersion"] = true; TEST_ASSERT_FALSE(parse(doc, error));
+  doc["profileVersion"] = 1.5; TEST_ASSERT_FALSE(parse(doc, error));
+  doc["profileVersion"] = nullptr; TEST_ASSERT_FALSE(parse(doc, error));
+  doc["profileVersion"] = std::string("1.0.0\0suffix", 12); TEST_ASSERT_FALSE(parse(doc, error));
+}
+
+void test_optional_author_and_invalid_metadata() {
+  JsonDocument doc; deserializeJson(doc, fixture);
+  doc.remove("author");
+  std::string json; serializeJson(doc, json);
+  KvmManifest manifest; const char *error = nullptr;
+  TEST_ASSERT_TRUE(manifest.parse(json.c_str(), json.size(), error));
+  TEST_ASSERT_EQUAL_STRING("Unknown", manifest.profile().author);
+  doc["author"] = ""; TEST_ASSERT_FALSE(parse(doc, error));
+  doc["author"] = nullptr; TEST_ASSERT_FALSE(parse(doc, error));
+  doc["author"] = 42; TEST_ASSERT_FALSE(parse(doc, error));
+  doc["author"] = "line\nbreak"; TEST_ASSERT_FALSE(parse(doc, error));
+  doc["author"] = std::string(97, 'a'); TEST_ASSERT_FALSE(parse(doc, error));
+  doc["author"] = "A contributor";
+  json.clear(); serializeJson(doc, json);
+  TEST_ASSERT_TRUE(manifest.parse(json.c_str(), json.size(), error));
+  TEST_ASSERT_EQUAL_STRING("A contributor", manifest.profile().author);
+}
+
+void test_optional_description_and_invalid_metadata() {
+  JsonDocument doc; deserializeJson(doc, fixture);
+  doc.remove("description");
+  std::string json; serializeJson(doc, json);
+  KvmManifest manifest; const char *error = nullptr;
+  TEST_ASSERT_TRUE(manifest.parse(json.c_str(), json.size(), error));
+  TEST_ASSERT_EQUAL_STRING("", manifest.profile().description);
+  doc["description"] = ""; TEST_ASSERT_FALSE(parse(doc, error));
+  doc["description"] = nullptr; TEST_ASSERT_FALSE(parse(doc, error));
+  doc["description"] = 42; TEST_ASSERT_FALSE(parse(doc, error));
+  doc["description"] = "line\nbreak"; TEST_ASSERT_FALSE(parse(doc, error));
+  doc["description"] = std::string(257, 'a'); TEST_ASSERT_FALSE(parse(doc, error));
+  doc["description"] = std::string(256, 'a');
+  json.clear(); serializeJson(doc, json);
+  TEST_ASSERT_TRUE(manifest.parse(json.c_str(), json.size(), error));
+  TEST_ASSERT_EQUAL_STRING(std::string(256, 'a').c_str(), manifest.profile().description);
+}
+
 void test_reserved_duplicate_and_high_permissions() {
   JsonDocument doc; deserializeJson(doc, fixture); const char *error = nullptr;
   doc["actions"][0]["scopeBit"] = 18; TEST_ASSERT_FALSE(parse(doc, error));
@@ -79,7 +157,7 @@ void test_update_preserves_permissions() {
   std::string json; serializeJson(doc, json);
   TEST_ASSERT_TRUE(updated.parse(json.c_str(), json.size(), error));
   TEST_ASSERT_FALSE(updated.compatibleWith(original.profile(), error));
-  doc["actions"][0]["scopeBit"] = 0; doc["profileVersion"] = 2;
+  doc["actions"][0]["scopeBit"] = 0; doc["profileVersion"] = "3.0.2";
   json.clear(); serializeJson(doc, json);
   TEST_ASSERT_TRUE(updated.parse(json.c_str(), json.size(), error));
   TEST_ASSERT_TRUE(updated.compatibleWith(original.profile(), error));
@@ -116,7 +194,9 @@ void test_every_catalogue_profile_loads_with_the_firmware_parser() {
     KvmManifest manifest; const char *error = nullptr;
     TEST_ASSERT_TRUE_MESSAGE(manifest.parse(json.c_str(), json.size(), error), path.c_str());
     TEST_ASSERT_EQUAL_STRING(entry["id"].as<const char *>(), manifest.profile().id);
-    TEST_ASSERT_EQUAL_UINT32(entry["profileVersion"].as<uint32_t>(), manifest.version());
+    TEST_ASSERT_EQUAL_STRING(entry["author"].as<const char *>(), manifest.profile().author);
+    TEST_ASSERT_EQUAL_STRING(entry["description"].as<const char *>(), manifest.profile().description);
+    TEST_ASSERT_EQUAL_STRING(entry["profileVersion"].as<const char *>(), manifest.profile().version);
   }
 }
 
@@ -124,6 +204,9 @@ int main() {
   UNITY_BEGIN();
   RUN_TEST(test_catalogue_matches_fallback);
   RUN_TEST(test_schema_engine_and_bounds);
+  RUN_TEST(test_dotted_versions_and_legacy_versions);
+  RUN_TEST(test_optional_author_and_invalid_metadata);
+  RUN_TEST(test_optional_description_and_invalid_metadata);
   RUN_TEST(test_reserved_duplicate_and_high_permissions);
   RUN_TEST(test_ids_groups_and_strings);
   RUN_TEST(test_update_preserves_permissions);

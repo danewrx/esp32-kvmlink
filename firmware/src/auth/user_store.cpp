@@ -12,6 +12,7 @@ static_assert(RECORD_HASH_LEN == SHA256_LEN, "stored hashes are SHA-256 sized");
 
 static UserRecord users[MAX_USERS];
 static bool used[MAX_USERS];
+static bool multipleAccounts = false;
 
 static String lower(const String &s) {
   String out = s;
@@ -27,22 +28,25 @@ static bool saveSlot(size_t index);
 
 void userStoreLoad() {
   memset(used, 0, sizeof(used));
+  multipleAccounts = false;
   bool upgraded[MAX_USERS] = {};
   Preferences prefs;
   if (!prefs.begin(NAMESPACE, true)) return;
+  multipleAccounts = prefs.getBool("multi_account", false);
   for (size_t i = 0; i < MAX_USERS; i++) {
     String key = slotKey(i);
     if (!prefs.isKey(key.c_str())) continue;
     size_t length = prefs.getBytesLength(key.c_str());
     if (length == sizeof(UserRecord)) {
       prefs.getBytes(key.c_str(), &users[i], sizeof(UserRecord));
-      used[i] = users[i].version == USER_RECORD_VERSION;
+      used[i] = (users[i].version == USER_RECORD_VERSION && users[i].role == (uint8_t)Role::Admin) ||
+                (users[i].version == OPERATOR_RECORD_VERSION && users[i].role == (uint8_t)Role::Operator);
       if (!used[i]) Serial.printf("Users: slot %u has record version %u, which this firmware cannot read\n", (unsigned)i, users[i].version);
     } else if (length == sizeof(UserRecordV0)) {
       UserRecordV0 old;
       prefs.getBytes(key.c_str(), &old, sizeof(old));
       users[i] = migrateUserRecord(old);
-      used[i] = upgraded[i] = true;
+      used[i] = upgraded[i] = users[i].role == (uint8_t)Role::Admin;
     } else {
       Serial.printf("Users: slot %u has an unreadable record (%u bytes)\n", (unsigned)i, (unsigned)length);
     }
@@ -87,7 +91,7 @@ bool userCreate(const String &name, const String &password, Role role) {
   if (slot < 0) return false;
 
   UserRecord rec = {};
-  rec.version = USER_RECORD_VERSION;
+  rec.version = role == Role::Operator ? OPERATOR_RECORD_VERSION : USER_RECORD_VERSION;
   strlcpy(rec.name, key.c_str(), sizeof(rec.name));
   rec.role = (uint8_t)role;
   if (!hashPassword(password, rec)) return false;
@@ -108,7 +112,9 @@ bool userVerify(const String &name, const String &password, Role *role) {
   if (!pbkdf2Sha256(password.c_str(), password.length(), salt, SALT_LEN, iterations, computed, SHA256_LEN)) return false;
 
   if (slot < 0 || !constantTimeEqual(computed, users[slot].hash, SHA256_LEN)) return false;
-  if (role) *role = (Role)users[slot].role;
+  Role storedRole = (Role)users[slot].role;
+  if (storedRole != Role::Admin && storedRole != Role::Operator) return false;
+  if (role) *role = storedRole;
   return true;
 }
 
@@ -133,11 +139,55 @@ bool userDelete(const String &name) {
 
   Preferences prefs;
   if (!prefs.begin(NAMESPACE, false)) return false;
-  prefs.remove(slotKey(slot).c_str());
+  bool removed = prefs.remove(slotKey(slot).c_str());
   prefs.end();
+  if (!removed) return false;
   used[slot] = false;
   memset(&users[slot], 0, sizeof(UserRecord));
   return true;
+}
+
+bool userUpdate(const String &name, const String &newName, const String &newPassword) {
+  int slot = findUser(lower(name));
+  if (slot < 0 || !userNameValid(newName)) return false;
+  String key = lower(newName);
+  int other = findUser(key);
+  if (other >= 0 && other != slot) return false;
+
+  UserRecord rec = users[slot];
+  strlcpy(rec.name, key.c_str(), sizeof(rec.name));
+  if (!newPassword.isEmpty() && (!passwordValid(newPassword) || !hashPassword(newPassword, rec))) return false;
+
+  UserRecord previous = users[slot];
+  users[slot] = rec;
+  if (saveSlot(slot)) return true;
+  users[slot] = previous;
+  return false;
+}
+
+bool userRole(const String &name, Role &role) {
+  int slot = findUser(lower(name));
+  if (slot < 0) return false;
+  role = (Role)users[slot].role;
+  return true;
+}
+
+String defaultAdminName() {
+  for (size_t i = 0; i < MAX_USERS; i++) {
+    if (used[i] && users[i].role == (uint8_t)Role::Admin) return users[i].name;
+  }
+  return "";
+}
+
+bool multiAccountEnabled() { return multipleAccounts; }
+
+bool setMultiAccountEnabled(bool enabled) {
+  Preferences prefs;
+  if (!prefs.begin(NAMESPACE, false)) return false;
+  bool saved = prefs.putBool("multi_account", enabled) == 1;
+  prefs.end();
+  if (saved) multipleAccounts = enabled;
+  return saved;
 }
 
 size_t userCount() {
@@ -146,11 +196,12 @@ size_t userCount() {
   return n;
 }
 
-bool userNameAt(size_t index, String &name) {
+bool userNameAt(size_t index, String &name, Role *role) {
   for (size_t i = 0, seen = 0; i < MAX_USERS; i++) {
     if (!used[i]) continue;
     if (seen++ == index) {
       name = users[i].name;
+      if (role) *role = (Role)users[i].role;
       return true;
     }
   }
@@ -164,4 +215,5 @@ void userStoreReset() {
     prefs.end();
   }
   memset(used, 0, sizeof(used));
+  multipleAccounts = false;
 }

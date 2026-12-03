@@ -2,159 +2,626 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KVM</title>
-  <link rel="stylesheet" href="/assets/style.css">
-  <script src="/assets/kvm.js" defer></script>
-  <script src="/assets/app.js" defer></script>
-  <script src="/assets/dashboard.js" defer></script>
-  <script src="/assets/keys.js" defer></script>
-  <script src="/assets/kvm-panel.js" defer></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title data-project-text="shortName"></title>
+  <script src="/assets/js/shared/theme.js"></script>
+  <script src="/assets/js/vendor/qrcode.min.js" defer></script>
+  <script src="/assets/js/shared/project.js" defer></script>
+  <script src="/assets/js/shared/project-ui.js" defer></script>
+  <link rel="stylesheet" href="/assets/css/shared/base.css">
+  <link rel="stylesheet" href="/assets/css/pages/dashboard.css">
+  <link rel="stylesheet" href="/assets/css/pages/login.css">
+  <link rel="stylesheet" href="/assets/css/pages/setup.css">
+  <link rel="stylesheet" href="/assets/css/shared/controls.css">
+  <script src="/assets/js/shared/kvm.js" defer></script>
+  <script src="/assets/js/dashboard/app.js" defer></script>
+  <script src="/assets/js/dashboard/users.js" defer></script>
+  <script src="/assets/js/dashboard/dashboard.js" defer></script>
+  <script src="/assets/js/dashboard/keys.js" defer></script>
+  <script src="/assets/js/dashboard/kvm-panel.js" defer></script>
 </head>
-<body class="pending">
-  <main>
-    <h1>KVM</h1>
-    <noscript><p class="err">This page needs JavaScript.</p></noscript>
+<body class="app pending">
+  <div id="startup-loading" class="startup-loading" role="status" aria-live="polite">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <span class="sr-only">Loading dashboard…</span>
+  </div>
+  <div id="page-loading" class="page-loading" role="status" hidden><span class="loading-rail" aria-hidden="true"></span><span class="sr-only">Loading…</span></div>
+  <div class="shell">
+    <nav class="sidebar" aria-label="Main">
+      <div class="nav-group">
+        <a class="brand" href="#home" data-project-label="name"><pre class="nav-logo ascii-logo" data-project-text="loginLogo" aria-hidden="true"></pre></a>
+        <ul>
+          <li><a class="nav-item" href="#home" data-view="home"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span><span>Home</span></a></li>
+          <li><a class="nav-item" href="#log" data-view="log"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg></span><span>Log</span></a></li>
+          <li hidden><a class="nav-item" href="#users" data-view="users"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v2"/></svg></span><span>Users</span></a></li>
+        </ul>
+      </div>
+      <ul>
+          <li><a class="nav-item" href="#store" data-view="store" aria-label="KVM catalogue"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16v12H4z"/><path d="m3 9 2-6h14l2 6"/><path d="M9 21v-7h6v7"/></svg></span><span><span class="nav-label-prefix">KVM </span>Catalogue</span></a></li>
+          <li><a class="nav-item" href="#settings" data-view="settings" aria-label="Settings"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></span><span>Settings</span></a></li>
+          <li><a class="nav-item" href="#account" data-view="account"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></span><span>Account</span></a></li>
+          <li><a class="nav-item" href="#about" data-view="about"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg></span><span>About</span></a></li>
+          <li><button class="nav-item" id="signout" type="button"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span><span>Sign out</span></button></li>
+      </ul>
+      <button class="nav-item nav-more" id="nav-more" type="button" popovertarget="nav-overflow" aria-expanded="false" aria-controls="nav-overflow" aria-label="More navigation options" hidden><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span><span>More</span></button>
+      <div id="nav-overflow" popover aria-label="More navigation">
+        <h2>More</h2>
+        <ul></ul>
+      </div>
+    </nav>
 
-    <p id="banner" class="err" role="alert" hidden></p>
+    <div class="content">
+      <header class="topbar">
+        <h1 id="view-title"></h1>
+        <div class="kvm-picker">
+          <button class="pill" id="kvm-toggle" type="button" aria-expanded="false" aria-controls="kvm-picker-panel" aria-haspopup="dialog">
+            <span id="pill-kvm" data-f="kvm">KVM</span>
+            <svg class="icon kvm-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div id="kvm-picker-panel" role="dialog" aria-label="Select KVM" hidden>
+            <p class="muted">Choose which KVM this board controls. Each KVM has its own actions and API keys.</p>
+            <p id="kvm-result" role="status"></p>
+            <div id="kvm-options" class="kvm-grid"></div>
+          </div>
+        </div>
+        <div class="pills">
+          <span class="pill" id="pill-keyboard"><span class="dot"></span><span data-f="keyboard"></span></span>
+        </div>
+      </header>
 
-    <section id="status"></section>
+      <main>
+        <noscript><p class="err">This page needs JavaScript.</p></noscript>
+        <p id="banner" class="err" role="alert" hidden></p>
 
-    <p id="whoami">Signed in as <strong id="whoami-name"></strong> <button id="signout" type="button">Sign out</button></p>
+        <section class="view home" id="view-home" data-title="Home">
+          <div class="home-main">
+            <div id="actions" data-keyboard="on"></div>
+            <p id="result" role="status"></p>
+          </div>
+          <aside class="home-stats" aria-labelledby="stats-title">
+            <h2 id="stats-title">Stats</h2>
+            <div id="status"></div>
+            <figure class="wifi-graph">
+              <figcaption class="wifi-graph-heading"><span class="wifi-graph-title"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0M12 20h.01"/></svg>Wi-Fi signal</span><span id="wifi-signal-value" class="wifi-signal-value">—</span></figcaption>
+              <svg class="wifi-chart" viewBox="0 0 240 120" role="img" aria-labelledby="wifi-chart-title" aria-describedby="wifi-chart-description">
+                <title id="wifi-chart-title">Wi-Fi signal history</title>
+                <desc id="wifi-chart-description">Signal strength in dBm over the last ten minutes. Higher values mean a stronger signal. History is collected while this dashboard is open.</desc>
+                <path class="wifi-chart-grid" d="M30 8h206M30 58h206M30 108h206"/>
+                <text class="wifi-chart-axis" id="wifi-axis-high" x="0" y="12">-30</text>
+                <text class="wifi-chart-axis" id="wifi-axis-mid" x="0" y="62">-65</text>
+                <text class="wifi-chart-axis" id="wifi-axis-low" x="0" y="112">-100</text>
+                <path id="wifi-chart-area" class="wifi-chart-area"/>
+                <path id="wifi-chart-line" class="wifi-chart-line" vector-effect="non-scaling-stroke"/>
+                <circle id="wifi-chart-point" class="wifi-chart-point" r="3" visibility="hidden" vector-effect="non-scaling-stroke"/>
+              </svg>
+              <div class="wifi-chart-times" aria-hidden="true"><span>10 min ago</span><span>Now</span></div>
+              <p id="wifi-chart-empty" class="wifi-chart-note muted">Waiting for a signal reading…</p>
+            </figure>
+            <a class="home-api-link" href="/docs"><span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16"/></svg>API documentation</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+          </aside>
+        </section>
 
-    <details id="account">
-      <summary>Account</summary>
-      <form id="password-form">
-        <h2>Change password</h2>
-        <p id="password-message" role="status"></p>
-        <label for="current-password">Current password</label>
-        <input id="current-password" type="password" autocomplete="current-password">
-        <label for="new-password">New password</label>
-        <input id="new-password" type="password" autocomplete="new-password">
-        <label for="confirm-password">Confirm new password</label>
-        <input id="confirm-password" type="password" autocomplete="new-password">
-        <button type="submit">Change password</button>
-        <p class="muted">Your other signed-in sessions will be signed out.</p>
-      </form>
-    </details>
+        <section class="view" id="view-log" data-title="Log" hidden>
+          <form id="log-filters" class="log-tools" role="search" aria-label="Search activity log">
+            <label class="log-search-field" for="log-search"><span class="sr-only">Search log</span>
+              <span class="log-search-box">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                <input type="search" id="log-search" placeholder="Action, user or IP address" autocomplete="off" aria-controls="log">
+              </span>
+            </label>
+            <label for="log-result-filter"><span class="sr-only">Result</span>
+              <select id="log-result-filter" aria-controls="log">
+                <option value="">All results</option>
+                <option value="success">Successful</option>
+                <option value="failed">Failed</option>
+              </select>
+            </label>
+            <label for="log-identity-filter"><span class="sr-only">Identity type</span>
+              <select id="log-identity-filter" aria-controls="log">
+                <option value="">All identities</option>
+                <option value="user">Users</option>
+                <option value="key">API keys</option>
+                <option value="attempt">Sign-in attempts</option>
+                <option value="none">Unattributed</option>
+              </select>
+            </label>
+            <div class="log-controls">
+              <button type="button" id="log-pause" aria-pressed="false"><span data-running>Pause updates</span><span data-paused hidden>Resume updates</span></button>
+              <button type="button" id="log-refresh"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg><span>Refresh</span></button>
+            </div>
+          </form>
+          <div class="log-summary">
+            <p class="muted" role="status" aria-atomic="true"><span id="log-visible-count">0</span> of <span id="log-total-count">0</span> entries</p>
+            <span class="log-live" id="log-live"><span class="log-live-dot" aria-hidden="true"></span><span data-running>Live</span><span data-paused hidden>Paused</span></span>
+            <button type="button" id="log-clear-filters" hidden>Clear filters</button>
+          </div>
+          <p id="log-message" class="err" role="status" hidden></p>
+          <p id="log-empty" class="log-empty muted" hidden>No activity yet.</p>
+          <p id="log-no-matches" class="log-empty muted" hidden>No entries match your search or filters.</p>
+          <div id="log"></div>
+        </section>
 
-    <details id="kvm-panel" hidden>
-      <summary>KVM</summary>
-      <p class="muted">Choose which KVM this board controls. Each KVM has its own actions and its own API keys.</p>
-      <p id="kvm-result" role="status"></p>
-      <form id="kvm-form">
-        <label for="kvm-select">KVM</label>
-        <select id="kvm-select"></select>
-        <button type="submit">Use this KVM</button>
-      </form>
-      <div id="installed-profiles"></div>
-      <form id="profile-import-form">
-        <label for="profile-file">Import a KVM manifest</label>
-        <input type="file" id="profile-file" accept=".json,application/json">
-        <button type="submit">Import profile</button>
-      </form>
-      <details id="catalog-panel">
-        <summary>Browse KVM catalogue</summary>
-        <button type="button" id="catalog-refresh">Refresh catalogue</button>
-        <div id="catalog-list" class="catalog-grid"></div>
-      </details>
-    </details>
+        <section class="view" id="view-store" data-title="KVM catalogue" aria-labelledby="view-title" hidden>
+          <p id="catalog-result" role="status"></p>
+          <form id="catalog-filters" class="catalog-tools" role="search" aria-label="Search catalogue">
+            <label class="catalog-search-field" for="catalog-search"><span class="sr-only">Search</span>
+              <span class="catalog-search-box">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                <input type="search" id="catalog-search" placeholder="Model, brand or @author" autocomplete="off" aria-controls="catalog-list">
+              </span>
+            </label>
+            <label for="catalog-brand-filter"><span class="sr-only">Brand</span>
+              <select id="catalog-brand-filter" aria-controls="catalog-list">
+                <option value="">All brands</option>
+              </select>
+            </label>
+            <label for="catalog-status-filter"><span class="sr-only">Status</span>
+              <select id="catalog-status-filter" aria-controls="catalog-list">
+                <option value="">All packages</option>
+                <option value="installed">Installed</option>
+                <option value="uninstalled">Not installed</option>
+                <option value="updates">Updates available</option>
+                <option value="builtin">Built in</option>
+              </select>
+            </label>
+            <button type="button" id="catalog-refresh"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg><span>Refresh</span></button>
+          </form>
+          <div id="catalog-filter-summary" class="catalog-results" hidden>
+            <p class="muted" role="status" aria-atomic="true"><span id="catalog-visible-count">0</span> of <span id="catalog-total-count">0</span> packages</p>
+            <button type="button" id="catalog-clear-filters" hidden>Clear filters</button>
+          </div>
+          <p id="catalog-empty" class="catalog-empty muted" hidden>No catalogue packages match your search or filters.</p>
+          <div id="catalog-list" class="catalog-grid"></div>
+          <div id="catalog-profile-usage" class="slots-footer" hidden></div>
+        </section>
 
-    <details id="keys-panel">
-      <summary>API keys</summary>
-      <p class="muted">Keys let scripts and other tools run actions without your password. Each key only gets the scopes you choose.</p>
-      <div id="keys-result" role="status"></div>
-      <div id="keys-list"></div>
-      <form id="key-form">
-        <h3>New key</h3>
-        <label for="key-name">Name</label>
-        <input id="key-name" name="name" autocomplete="off" placeholder="for example: rofi menu">
-        <label for="key-expiry">Expiration</label>
-        <select id="key-expiry" name="expiry"></select>
-        <input id="key-custom-days" name="custom_days" inputmode="numeric" hidden>
-        <p id="key-expiry-warning" class="warn" hidden></p>
-        <fieldset class="scopes">
-          <legend>Scopes</legend>
-          <label><input type="checkbox" id="scope-all"> <strong id="scope-all-label"></strong> <code id="scope-all-name"></code></label>
-          <div id="scope-groups"></div>
-          <label><input type="checkbox" id="scope-log" name="scope"> <strong id="scope-log-label"></strong> <code id="scope-log-name"></code></label>
-        </fieldset>
-        <button type="submit">Generate key</button>
-      </form>
-    </details>
+        <section class="view" id="view-settings" data-title="Settings" hidden>
+          <section class="settings-category" aria-labelledby="appearance-title">
+            <h2 id="appearance-title">Appearance</h2>
+            <div class="settings-card">
+            <fieldset class="setting" aria-describedby="theme-help">
+              <legend>Theme</legend>
+              <div class="segments">
+                <label><input type="radio" name="theme" value="auto"><span>Auto</span></label>
+                <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+                <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+              </div>
+              <p class="muted" id="theme-help">Auto theme switches between light and dark depending on your device’s display mode.</p>
+            </fieldset>
+            </div>
+            <div class="settings-card">
+            <fieldset class="setting" aria-describedby="accent-help">
+              <legend>Accent colour</legend>
+              <div class="accent-options">
+                <label class="swatch" data-colour="red" title="Pastel red"><input type="radio" name="accent" value="red"><span><span class="sr-only">Pastel red</span></span></label>
+                <label class="swatch" data-colour="blue" title="Blue"><input type="radio" name="accent" value="blue"><span><span class="sr-only">Blue</span></span></label>
+                <label class="swatch" data-colour="purple" title="Purple"><input type="radio" name="accent" value="purple"><span><span class="sr-only">Purple</span></span></label>
+                <label class="swatch" data-colour="pink" title="Pink"><input type="radio" name="accent" value="pink"><span><span class="sr-only">Pink</span></span></label>
+                <label class="swatch" data-colour="orange" title="Orange"><input type="radio" name="accent" value="orange"><span><span class="sr-only">Orange</span></span></label>
+                <label class="swatch" data-colour="green" title="Green"><input type="radio" name="accent" value="green"><span><span class="sr-only">Green</span></span></label>
+                <label class="swatch" data-colour="teal" title="Teal"><input type="radio" name="accent" value="teal"><span><span class="sr-only">Teal</span></span></label>
+                <div class="custom-swatch">
+                  <label class="swatch" title="Custom colour"><input type="radio" name="accent" value="custom"><span><span class="sr-only">Custom colour</span><svg class="icon picker-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5M14 5l5 5M15 6 4 17v3h3L18 9"/><path d="m14 5 3-3a2.1 2.1 0 0 1 3 3l-3 3"/></svg></span></label>
+                  <input type="color" id="custom-accent" value="#f0a0a5" aria-label="Choose custom accent colour" title="Choose custom accent colour">
+                </div>
+              </div>
+              <p class="muted" id="accent-help">Used across the site. Appearance preferences are saved in this browser.</p>
+            </fieldset>
+            </div>
+          </section>
+          <section class="settings-category" aria-labelledby="access-title">
+            <h2 id="access-title">Access</h2>
+            <div class="settings-card">
+              <div class="card-heading">
+                <div><h3 id="multiple-accounts-label">Multiple accounts</h3><p id="multiple-accounts-help" class="muted">Allow multiple accounts to sign-in</p></div>
+                <button id="multiple-accounts" class="account-switch" type="button" role="switch" aria-checked="false" aria-labelledby="multiple-accounts-label" aria-describedby="multiple-accounts-help"></button>
+              </div>
+              <a id="manage-users" href="#users" hidden>Manage users</a>
+              <p id="account-mode-status" role="status"></p>
+            </div>
+          </section>
+          <section class="settings-category" aria-labelledby="packages-title">
+            <h2 id="packages-title">Packages</h2>
+            <section class="settings-card" id="profile-management" aria-labelledby="management-title">
+              <div class="card-heading">
+                <h3 id="management-title">Installed packages</h3>
+                <button type="button" id="packages-refresh">Check for updates</button>
+              </div>
+              <p id="packages-result" role="status"></p>
+              <p id="packages-updates-result" role="status"></p>
+              <ul id="installed-packages" class="package-list"></ul>
+              <div id="packages-profile-usage" class="slots-footer" hidden></div>
+            </section>
+            <section class="settings-card" aria-labelledby="import-title">
+              <div class="import-heading">
+                <span class="import-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-7m-3 3 3-3 3 3"/></svg></span>
+                <h3 id="import-title">Import a manifest</h3>
+              </div>
+              <p id="import-result" role="status"></p>
+              <form id="profile-import-form">
+                <label for="profile-file">KVM manifest</label>
+                <input type="file" id="profile-file" accept=".json,application/json">
+                <button type="submit"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5"/></svg><span>Import profile</span></button>
+              </form>
+            </section>
+          </section>
+          <section class="settings-category" aria-labelledby="endpoints-title">
+            <h2 id="endpoints-title">Endpoints</h2>
+            <section class="settings-card" aria-labelledby="catalog-source-title">
+              <h3 id="catalog-source-title">Catalogue source</h3>
+              <div id="catalog-source-callout" class="source-warning" role="note" hidden>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18.5A2 2 0 0 0 3.5 21h17a2 2 0 0 0 1.7-2.5L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/></svg>
+                <p id="catalog-source-warning"></p>
+              </div>
+              <p id="catalog-source-help" class="muted"></p>
+              <p id="catalog-source-result" role="status"></p>
+              <form id="catalog-source-form">
+                <label for="catalog-source-url">Catalogue URL</label>
+                <input type="text" id="catalog-source-url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="catalog-source-warning catalog-source-help" data-unavailable="true" disabled>
+                <div class="source-actions">
+                  <button type="button" id="catalog-source-reset" data-unavailable="true" disabled>Restore default</button>
+                  <button type="submit" data-unavailable="true" disabled>Save source</button>
+                </div>
+              </form>
+            </section>
+          </section>
+        </section>
 
-    <section>
-      <h2>Actions</h2>
-      <div id="actions" data-keyboard="on"></div>
-      <p id="result" role="status"></p>
-    </section>
+        <section class="view about-page" id="view-about" data-title="About" aria-labelledby="view-title" hidden>
+          <div class="about-intro">
+            <div class="about-wordmark">
+              <h2 class="sr-only" data-project-text="name"></h2>
+              <pre class="ascii-logo about-ascii" data-project-text="loginLogo" aria-hidden="true"></pre>
+            </div>
+            <p class="muted" data-project-text="tagline"></p>
+          </div>
+          <div class="about-tabs" role="tablist" data-project-label="text.aboutLabel">
+            <button type="button" id="about-tab-overview" role="tab" aria-selected="true" aria-controls="about-panel-overview">About</button>
+            <button type="button" id="about-tab-changelog" role="tab" aria-selected="false" aria-controls="about-panel-changelog" tabindex="-1">Changelog</button>
+            <button type="button" id="about-tab-support" role="tab" aria-selected="false" aria-controls="about-panel-support" tabindex="-1">Support/Contribute</button>
+            <button type="button" id="about-tab-donate" role="tab" aria-selected="false" aria-controls="about-panel-donate" tabindex="-1">Donate</button>
+          </div>
+          <div class="about-overview" id="about-panel-overview" role="tabpanel" aria-labelledby="about-tab-overview" tabindex="0">
+            <div class="about-panel about-description">
+              <h3 data-project-text="text.aboutTitle"></h3>
+              <p data-project-text="text.overviewIntro"></p>
+              <p data-project-text="text.howItWorks"></p>
+              <p data-project-text="text.profiles"></p>
+              <p data-project-text="text.dashboard"></p>
+              <div class="about-links"><a href="/docs"><span>API documentation<span class="muted">Browse endpoints and try requests against your device</span></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a></div>
+            </div>
+            <section class="about-panel about-owner" aria-labelledby="contributors-title">
+              <h3 id="contributors-title">Contributors</h3>
+              <a data-project-href="urls.maintainer" target="_blank" rel="noopener noreferrer"><img class="about-avatar" data-project-src="urls.maintainerAvatar" alt="" width="64" height="64" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="about-owner-details"><span data-project-text="maintainer.handle"></span><span class="muted" data-project-text="maintainer.role"></span></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
+              <ul id="about-contributors" class="about-contributors" aria-label="GitHub contributors"></ul>
+              <div class="contributors-notice" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><p id="contributors-status" class="muted"></p></div>
+              <a class="contributors-fallback" data-project-href="urls.contributors" target="_blank" rel="noopener noreferrer">View contributors on GitHub</a>
+            </section>
+          </div>
+          <div class="about-panel" id="about-panel-changelog" role="tabpanel" aria-labelledby="about-tab-changelog" tabindex="0" hidden>
+            <h3>Changelog</h3>
+            <div id="about-releases"></div>
+            <div class="contributors-notice release-notice" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><p id="releases-status" class="muted"></p></div>
+            <div class="about-links"><a data-project-href="urls.releases" target="_blank" rel="noopener noreferrer">View releases on GitHub<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a></div>
+          </div>
+          <div class="about-support" id="about-panel-support" role="tabpanel" aria-labelledby="about-tab-support" tabindex="0" hidden>
+            <ul class="support-list">
+              <li>
+              <a class="support-card support-github" data-project-href="urls.repository" target="_blank" rel="noopener noreferrer">
+                <span class="support-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4 1-4-2-6-2m12 5v-4a3.5 3.5 0 0 0-1-2.7c3.3-.4 6.8-1.6 6.8-7.3a5.7 5.7 0 0 0-1.5-4 5.3 5.3 0 0 0-.1-4S18 0 15 1.5a13.5 13.5 0 0 0-6 0C6 0 4.8 1 4.8 1a5.3 5.3 0 0 0-.1 4 5.7 5.7 0 0 0-1.5 4c0 5.7 3.5 6.9 6.8 7.3A3.5 3.5 0 0 0 9 19v3" transform="translate(0 1) scale(1 .9)"/></svg></span>
+                <span class="support-card-title">GitHub<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></span>
+                <span class="support-card-description muted" data-project-text="text.githubDescription"></span>
+              </a>
+              </li>
+              <li>
+                <a class="support-card support-discord" data-project-href="urls.discord" target="_blank" rel="noopener noreferrer">
+                  <span class="support-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 5 6c-2 3-3 7-3 11l5 2 1-2m8-12 3 1c2 3 3 7 3 11l-5 2-1-2M8 6a16 16 0 0 1 8 0M7 16a13 13 0 0 0 10 0"/><circle cx="8" cy="12" r="1"/><circle cx="16" cy="12" r="1"/></svg></span>
+                  <span class="support-card-title">Discord<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></span>
+                  <span class="support-card-description muted" data-project-text="text.discordDescription"></span>
+                </a>
+              </li>
+            </ul>
+            <p class="support-note muted" data-project-text="text.supportNote"></p>
+          </div>
+          <div class="donate-page" id="about-panel-donate" role="tabpanel" aria-labelledby="about-tab-donate" tabindex="0" hidden>
+            <div class="donate-grid">
+              <section class="about-panel donate-options" aria-labelledby="donate-options-title">
+                <h3 id="donate-options-title">Support development</h3>
+                <p class="muted" data-project-text="text.donationIntro"></p>
+                <div class="donate-platforms">
+                  <a class="donate-platform donate-sponsors" data-project-href="urls.sponsors" target="_blank" rel="noopener noreferrer"><svg fill="#EA4AAA" class="donate-service-logo" aria-hidden="true" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M17.625 1.499c-2.32 0-4.354 1.203-5.625 3.03-1.271-1.827-3.305-3.03-5.625-3.03C3.129 1.499 0 4.253 0 8.249c0 4.275 3.068 7.847 5.828 10.227a33.14 33.14 0 0 0 5.616 3.876l.028.017.008.003-.001.003c.163.085.342.126.521.125.179.001.358-.041.521-.125l-.001-.003.008-.003.028-.017a33.14 33.14 0 0 0 5.616-3.876C20.932 16.096 24 12.524 24 8.249c0-3.996-3.129-6.75-6.375-6.75zm-.919 15.275a30.766 30.766 0 0 1-4.703 3.316l-.004-.002-.004.002a30.955 30.955 0 0 1-4.703-3.316c-2.677-2.307-5.047-5.298-5.047-8.523 0-2.754 2.121-4.5 4.125-4.5 2.06 0 3.914 1.479 4.544 3.684.143.495.596.797 1.086.796.49.001.943-.302 1.085-.796.63-2.205 2.484-3.684 4.544-3.684 2.004 0 4.125 1.746 4.125 4.5 0 3.225-2.37 6.216-5.048 8.523z"/></svg><span>GitHub Sponsors<small class="muted">Support the project on GitHub</small></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
+                  <a class="donate-platform donate-kofi" data-project-href="urls.kofi" target="_blank" rel="noopener noreferrer"><svg fill="#FF6433" class="donate-service-logo" aria-hidden="true" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M11.351 2.715c-2.7 0-4.986.025-6.83.26C2.078 3.285 0 5.154 0 8.61c0 3.506.182 6.13 1.585 8.493 1.584 2.701 4.233 4.182 7.662 4.182h.83c4.209 0 6.494-2.234 7.637-4a9.5 9.5 0 0 0 1.091-2.338C21.792 14.688 24 12.22 24 9.208v-.415c0-3.247-2.13-5.507-5.792-5.87-1.558-.156-2.65-.208-6.857-.208m0 1.947c4.208 0 5.09.052 6.571.182 2.624.311 4.13 1.584 4.13 4v.39c0 2.156-1.792 3.844-3.87 3.844h-.935l-.156.649c-.208 1.013-.597 1.818-1.039 2.546-.909 1.428-2.545 3.064-5.922 3.064h-.805c-2.571 0-4.831-.883-6.078-3.195-1.09-2-1.298-4.155-1.298-7.506 0-2.181.857-3.402 3.012-3.714 1.533-.233 3.559-.26 6.39-.26m6.547 2.287c-.416 0-.65.234-.65.546v2.935c0 .311.234.545.65.545 1.324 0 2.051-.754 2.051-2s-.727-2.026-2.052-2.026m-10.39.182c-1.818 0-3.013 1.48-3.013 3.142 0 1.533.858 2.857 1.949 3.897.727.701 1.87 1.429 2.649 1.896a1.47 1.47 0 0 0 1.507 0c.78-.467 1.922-1.195 2.623-1.896 1.117-1.039 1.974-2.364 1.974-3.897 0-1.662-1.247-3.142-3.039-3.142-1.065 0-1.792.545-2.338 1.298-.493-.753-1.246-1.298-2.312-1.298"/></svg><span>Ko-fi<small class="muted">Buy the maintainer a coffee</small></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
+                </div>
+              </section>
+              <section class="about-panel donate-share" aria-labelledby="donate-share-title">
+                <h3 id="donate-share-title">Share the project</h3>
+                <p class="muted" data-project-text="text.shareIntro"></p>
+                <div class="donate-share-content">
+                  <a class="project-qr-link" data-project-href="urls.repository" target="_blank" rel="noopener noreferrer" data-project-label="text.openProject"><svg class="project-qr" role="img" aria-labelledby="project-qr-title"><title id="project-qr-title" data-project-text="text.qrTitle"></title></svg></a>
+                <div class="donate-share-actions">
+                  <button id="copy-project-link" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>Copy link</button>
+                  <a data-project-href="urls.repository" target="_blank" rel="noopener noreferrer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg>Star on GitHub</a>
+                </div>
+                </div>
+                <p class="project-qr-caption muted" data-project-text="text.qrCaption"></p>
+                <p id="project-share-status" class="muted" role="status"></p>
+              </section>
+            </div>
+            <div class="donate-note muted"><p data-project-text="text.donationPurpose"></p><p data-project-text="text.donationThanks"></p></div>
+          </div>
+        </section>
 
-    <section>
-      <h2>Log</h2>
-      <div id="log"></div>
-    </section>
-  </main>
+        <section class="view" id="view-users" data-title="Users" hidden>
+          <section class="account-card" aria-labelledby="users-title">
+            <div class="card-heading"><h2 id="users-title">Users</h2><button id="add-user" type="button" class="accent-action" disabled>Add user</button></div>
+            <p id="user-capacity" class="muted"></p>
+            <p id="users-status" role="status"></p>
+            <ul id="user-list" class="user-list"></ul>
+          </section>
+          <dialog id="user-dialog" class="user-dialog" aria-labelledby="user-dialog-title">
+            <div class="card-heading"><h2 id="user-dialog-title"></h2><button id="close-user-dialog" type="button">Close</button></div>
+            <form id="user-form">
+              <label for="managed-username">Username</label>
+              <input id="managed-username" name="username" type="text" maxlength="32" autocapitalize="none" spellcheck="false" required>
+              <label for="managed-password">Password</label>
+              <input id="managed-password" name="password" type="password" autocomplete="new-password" aria-describedby="managed-password-help">
+              <small id="managed-password-help" class="muted"></small>
+              <p id="user-form-status" role="status"></p>
+              <div class="network-dialog-actions"><button type="submit" class="accent-action">Save user</button></div>
+            </form>
+          </dialog>
+          <dialog id="remove-user-dialog" class="user-dialog" aria-labelledby="remove-user-title">
+            <h2 id="remove-user-title">Delete user</h2>
+            <p id="remove-user-description"></p>
+            <p id="remove-user-status" role="status"></p>
+            <div class="network-dialog-actions"><button id="cancel-remove-user" type="button">Cancel</button><button id="confirm-remove-user" type="button" class="err">Delete user</button></div>
+          </dialog>
+        </section>
 
-  <template id="tpl-installed-profile">
-    <div class="installed-profile"><span data-f="name"></span><button type="button">Remove</button></div>
+        <section class="view" id="view-account" data-title="Account" hidden>
+          <section class="account-card">
+            <div class="card-heading">
+              <h2>Account</h2>
+              <button type="button" id="change-password" class="accent-action">Change password</button>
+            </div>
+            <p class="muted">Signed in as <strong id="whoami-name"></strong> <span id="whoami-role"></span></p>
+            <p id="password-success" class="ok" role="status" aria-live="polite"></p>
+          </section>
+          <dialog id="password-dialog" aria-labelledby="password-dialog-title">
+            <div class="card-heading">
+              <div class="network-dialog-heading"><span class="network-dialog-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></span><h2 id="password-dialog-title">Change password</h2></div>
+              <button type="button" id="close-password-dialog" aria-label="Close change password dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+            </div>
+          <form id="password-form" class="panel">
+            <p id="password-message" role="status"></p>
+            <label for="current-password">Current password</label>
+            <div class="setup-password"><input id="current-password" type="password" autocomplete="current-password"><button type="button" data-password="current-password" aria-controls="current-password" aria-label="Show password" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="password-eye-slash" d="m3 3 18 18"/></svg></button></div>
+            <label for="new-password">New password</label>
+            <div class="setup-password"><input id="new-password" type="password" autocomplete="new-password"><button type="button" data-password="new-password" aria-controls="new-password" aria-label="Show password" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="password-eye-slash" d="m3 3 18 18"/></svg></button></div>
+            <label for="confirm-password">Confirm new password</label>
+            <div class="setup-password"><input id="confirm-password" type="password" autocomplete="new-password"><button type="button" data-password="confirm-password" aria-controls="confirm-password" aria-label="Show password" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="password-eye-slash" d="m3 3 18 18"/></svg></button></div>
+            <p class="password-session-note muted">Your other signed-in sessions will be signed out.</p>
+            <div class="network-dialog-actions"><button type="submit">Change password</button></div>
+          </form>
+          </dialog>
+
+          <section class="account-card keys-section" aria-labelledby="keys-title" data-admin-only hidden>
+          <div class="card-heading">
+            <h2 id="keys-title">API keys</h2>
+            <div class="keys-heading-actions">
+              <button type="button" id="keys-refresh" aria-label="Refresh API keys" title="Refresh API keys"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg></button>
+              <button type="button" id="add-key" class="accent-action" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add key</span></button>
+            </div>
+          </div>
+          <p class="keys-description muted">Keys let scripts and other tools run actions without your password. Each key only gets the scopes you choose. <a href="/docs">API documentation</a></p>
+          <div id="keys-result" role="status"></div>
+          <div id="keys-overview" class="slots-overview" hidden>
+            <p class="muted"><span id="keys-used">0</span> of <span id="keys-capacity">0</span> keys in use</p>
+            <progress id="keys-usage" class="slots-progress" aria-label="API key slots used" value="0" max="1"></progress>
+          </div>
+          <form id="keys-filters" class="keys-tools" role="search" aria-label="Search API keys">
+            <label class="keys-search-field" for="keys-search"><span class="sr-only">Search keys</span>
+              <span class="keys-search-box"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" id="keys-search" placeholder="Name, KVM or access" autocomplete="off" aria-controls="keys-list"></span>
+            </label>
+            <label for="keys-kvm-filter"><span class="sr-only">KVM</span><select id="keys-kvm-filter" aria-controls="keys-list"><option value="">All KVMs</option></select></label>
+            <label for="keys-state-filter"><span class="sr-only">Status</span><select id="keys-state-filter" aria-controls="keys-list"><option value="">All statuses</option></select></label>
+          </form>
+          <div id="keys-filter-summary" class="keys-filter-summary" hidden>
+            <p class="muted" role="status" aria-atomic="true"><span id="keys-matched-count">0</span> matching keys</p>
+            <button type="button" id="keys-clear-filters">Clear filters</button>
+          </div>
+          <p id="keys-list-error" class="err" role="status" hidden></p>
+          <div id="keys-list"></div>
+          </section>
+          <dialog id="key-dialog" aria-labelledby="key-dialog-title">
+            <div class="card-heading">
+              <h2 id="key-dialog-title">New API key</h2>
+              <button type="button" id="close-key-dialog" aria-label="Close new API key dialog">Close</button>
+            </div>
+          <form id="key-form" class="panel">
+            <div id="key-form-result" role="alert"></div>
+            <label for="key-name">Name</label>
+            <input id="key-name" name="name" autocomplete="off" placeholder="For example: rofi menu">
+            <label for="key-kvm">KVM</label>
+            <select id="key-kvm" name="kvm" aria-describedby="key-kvm-help"></select>
+            <p id="key-kvm-help" class="muted"></p>
+            <label for="key-expiry">Expiration</label>
+            <select id="key-expiry" name="expiry"></select>
+            <input id="key-custom-days" name="custom_days" inputmode="numeric" hidden>
+            <p id="key-expiry-warning" class="warn" hidden></p>
+            <fieldset class="scopes">
+              <legend>Scopes</legend>
+              <label><input type="checkbox" id="scope-all"> <strong id="scope-all-label"></strong> <code id="scope-all-name"></code></label>
+              <div id="scope-groups"></div>
+              <label><input type="checkbox" id="scope-log" name="scope"> <strong id="scope-log-label"></strong> <code id="scope-log-name"></code></label>
+            </fieldset>
+            <button type="submit">Generate key</button>
+          </form>
+          </dialog>
+          <dialog id="new-key-dialog" aria-labelledby="new-key-dialog-title" aria-describedby="new-key-notice">
+            <div class="card-heading">
+              <div class="new-key-heading">
+                <span class="new-key-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><circle cx="8" cy="8" r="5"/><path d="m12 12 9 9m-5-5 3-3m-6 0 3-3"/></svg></span>
+                <h2 id="new-key-dialog-title">API key created</h2>
+              </div>
+              <button type="button" id="close-new-key-dialog" aria-label="Close new API key"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+            </div>
+            <div id="new-key-result"></div>
+            <div class="new-key-footer"><button type="button" id="done-new-key">Done</button></div>
+          </dialog>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <template id="tpl-profile-usage">
+    <div class="slots-overview">
+      <p class="muted" data-f="message"></p>
+      <progress class="slots-progress" aria-label="KVM profile slots used" value="0" max="1"></progress>
+      <p class="slots-help muted" data-f="help"></p>
+    </div>
+  </template>
+
+  <template id="tpl-kvm-option">
+    <button class="catalog-card kvm-option" type="button">
+      <span class="catalog-cover">
+        <img class="catalog-photo" alt="" width="400" height="220" loading="lazy" decoding="async" hidden referrerpolicy="no-referrer">
+        <span class="catalog-status kvm-selected" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
+        <span class="catalog-logo" aria-hidden="true">
+          <img class="catalog-brand-logo" alt="" width="64" height="64" loading="lazy" decoding="async" hidden referrerpolicy="no-referrer">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 21h8m-4-5v5"/></svg>
+        </span>
+      </span>
+      <span class="catalog-body">
+        <strong class="catalog-model" data-f="model"></strong>
+        <span class="catalog-brand muted" data-f="brand"></span>
+      </span>
+    </button>
+  </template>
+
+  <template id="tpl-about-release">
+    <article class="about-release"><h4></h4><time class="muted"></time><p class="muted"></p></article>
+  </template>
+
+  <template id="tpl-contributor">
+    <li><a target="_blank" rel="noopener noreferrer"><img class="about-avatar" alt="" width="48" height="48" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="about-owner-details"></span></a></li>
   </template>
 
   <template id="tpl-catalog-profile">
     <article class="catalog-card">
-      <img alt="" width="240" height="160" hidden referrerpolicy="no-referrer">
-      <p class="muted" data-f="brand"></p>
-      <h3 data-f="model"></h3>
-      <p>Version <span data-f="profileVersion"></span></p>
-      <p class="muted" data-f="notice" hidden></p>
-      <button type="button" data-f="installLabel"></button>
+      <div class="catalog-cover">
+        <img class="catalog-photo" alt="" width="400" height="220" loading="lazy" decoding="async" hidden referrerpolicy="no-referrer">
+        <span class="catalog-status" data-f="installLabel" hidden></span>
+        <span class="catalog-logo" aria-hidden="true">
+          <img class="catalog-brand-logo" alt="" width="64" height="64" loading="lazy" decoding="async" hidden referrerpolicy="no-referrer">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 21h8m-4-5v5"/></svg>
+        </span>
+      </div>
+      <div class="catalog-body">
+        <h3 class="catalog-model" data-f="model"></h3>
+        <p class="catalog-brand muted" data-f="brand"></p>
+        <p class="catalog-description muted" data-f="description" hidden></p>
+      </div>
+      <div class="catalog-footer">
+        <p class="catalog-meta"><span class="muted">@<span data-f="author"></span></span><small>v<span data-f="profileVersion"></span></small></p>
+        <p class="catalog-update" data-f="updateSummary" hidden></p>
+        <p class="catalog-notice muted" data-f="notice" hidden></p>
+        <div class="buttons catalog-actions">
+          <button type="button" class="accent-action" data-action="install"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/></svg><span data-f="installLabel"></span></button>
+          <button type="button" class="danger" data-action="uninstall" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg><span>Uninstall</span></button>
+        </div>
+      </div>
     </article>
+  </template>
+
+  <template id="tpl-installed-package">
+    <li class="package-row">
+      <div class="package-details">
+        <strong data-f="model"></strong>
+        <p class="muted"><span data-f="brand"></span> <small>v<span data-f="version"></span></small></p>
+        <p class="package-update-summary" data-f="updateSummary" hidden></p>
+        <p class="package-update-notice muted" data-f="updateNotice" hidden></p>
+        <div class="package-badges">
+          <span data-builtin hidden>Built in</span>
+          <span data-active hidden>In use</span>
+        </div>
+      </div>
+      <div class="package-actions">
+        <button type="button" class="package-update accent-action" data-action="update" data-f="installLabel" hidden></button>
+        <button type="button" class="danger" data-action="uninstall">Uninstall</button>
+      </div>
+    </li>
   </template>
 
   <template id="tpl-status">
     <dl class="status">
-      <div><dt>Keyboard</dt><dd data-f="keyboard"></dd></div>
-      <div><dt>Address</dt><dd data-f="ip"></dd></div>
-      <div><dt>Signal</dt><dd data-f="signal"></dd></div>
-      <div><dt>Uptime</dt><dd data-f="uptime"></dd></div>
-      <div><dt>KVM</dt><dd data-f="kvm"></dd></div>
-      <div><dt>Version</dt><dd data-f="version"></dd></div>
+      <div><dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 15h10"/></svg>Keyboard</dt><dd><span class="status-connection" data-f="keyboard"></span></dd></div>
+      <div><dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a18 18 0 0 1 0 18 18 18 0 0 1 0-18Z"/></svg>Address</dt><dd data-f="ip"></dd></div>
+      <div><dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Uptime</dt><dd data-f="uptime"></dd></div>
+      <div><dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>KVM</dt><dd data-f="kvm"></dd></div>
+      <div><dt><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/></svg>Version</dt><dd><span class="status-version" data-f="version"></span></dd></div>
     </dl>
   </template>
 
   <template id="tpl-action-group">
-    <section class="group"><h3 data-f="name"></h3><div class="buttons"></div></section>
+    <section class="group">
+      <div class="action-group-heading"><h3 data-f="name"></h3><span class="action-count" data-f="count"></span></div>
+      <div class="action-grid"></div>
+    </section>
   </template>
 
   <template id="tpl-action">
-    <button type="button"><span data-f="label"></span><small data-f="last" hidden></small></button>
+    <button type="button" class="action-button">
+      <span class="action-button-body"><span class="action-label" data-f="label"></span><small data-f="last" hidden></small></span>
+      <svg class="icon action-send-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+    </button>
   </template>
 
   <template id="tpl-log">
-    <table>
-      <thead><tr><th>Time</th><th>Client</th><th>Who</th><th>Action</th><th>Result</th><th>Took</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </template>
-
-  <template id="tpl-log-row">
-    <tr><td data-f="time"></td><td data-f="client"></td><td data-f="who"></td><td data-f="action"></td><td data-f="result"></td><td data-f="took"></td></tr>
-  </template>
-
-  <template id="tpl-keys">
-    <div>
-      <p class="muted" data-f="usage"></p>
-      <p class="err" data-f="notice" hidden></p>
-      <p class="muted" data-f="empty" hidden>No API keys yet.</p>
-      <table hidden>
-        <thead><tr><th>Name</th><th>Access</th><th>Created</th><th>Expires</th><th>Last used</th><th></th></tr></thead>
+    <div class="table-wrap log-surface" tabindex="0" role="region" aria-label="Activity log entries">
+      <table class="log-table">
+        <caption class="sr-only">Activity log, newest entries first</caption>
+        <thead><tr><th scope="col">Time</th><th scope="col">Source</th><th scope="col">Action</th><th scope="col">Result</th><th scope="col">Duration</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
   </template>
 
+  <template id="tpl-log-row">
+    <tr>
+      <td><time class="log-time" data-f="time"></time><span class="log-secondary" data-f="date"></span></td>
+      <td><span class="log-who" data-f="who"></span><span class="log-secondary" data-f="client"></span></td>
+      <td><code class="log-action" data-f="action"></code></td>
+      <td><span class="log-result-line"><span class="log-result-code" data-f="status"></span><span class="log-repeat" hidden><span class="sr-only">Occurrences: </span>×<span data-f="count"></span></span></span><span class="log-secondary" data-f="result"></span></td>
+      <td class="log-duration" data-f="took"></td>
+    </tr>
+  </template>
+
+  <template id="tpl-keys">
+    <div>
+      <p class="err" data-f="notice" hidden></p>
+      <p class="keys-empty muted" data-empty hidden>No API keys yet.</p>
+      <p class="keys-empty muted" data-no-matches hidden>No keys match your search or filters.</p>
+      <div class="table-wrap keys-table-wrap" tabindex="0" role="region" aria-label="API keys">
+        <table class="keys-table">
+          <thead><tr><th scope="col">Key</th><th scope="col">KVM</th><th scope="col">Access</th><th scope="col">Created</th><th scope="col">Expires</th><th scope="col">Last used</th><th scope="col">Status</th></tr></thead>
+          <tbody class="key-entries"></tbody>
+        </table>
+      </div>
+    </div>
+  </template>
+
   <template id="tpl-key-row">
-    <tr><td data-f="name"></td><td data-f="access"></td><td data-f="created"></td><td data-f="expires"></td><td data-f="lastUsed"></td>
-      <td><button type="button" class="danger">Revoke</button></td></tr>
+    <tr class="key-table-row">
+      <td class="key-identity"><strong data-f="name"></strong></td>
+      <td class="key-kvm muted"><span class="key-mobile-label" aria-hidden="true">KVM</span><span data-f="kvmName"></span></td>
+      <td class="key-access"><span class="key-mobile-label" aria-hidden="true">Access</span><span class="key-access-text" data-f="access"></span></td>
+      <td class="key-date"><span class="key-mobile-label" aria-hidden="true">Created</span><span data-f="created"></span></td>
+      <td class="key-date"><span class="key-mobile-label" aria-hidden="true">Expires</span><span data-f="expires"></span></td>
+      <td class="key-date"><span class="key-mobile-label" aria-hidden="true">Last used</span><span><span data-f="lastUsed"></span><span class="key-date-secondary" data-f="lastUsedDate" hidden></span></span></td>
+      <td><div class="key-actions"><span class="key-state" data-f="stateLabel"></span><button type="button" class="danger"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg><span>Revoke</span></button></div></td>
+    </tr>
   </template>
 
   <template id="tpl-scope-group">
@@ -168,10 +635,22 @@
   </template>
 
   <template id="tpl-new-key">
-    <div class="new-key" role="status">
-      <p><strong>Copy your new key now. It will not be shown again.</strong></p>
-      <div class="key-row"><input id="new-key-value" type="text" readonly aria-label="New API key"><button type="button" data-copy="new-key-value">Copy</button></div>
-      <p class="muted">Key "<span data-f="name"></span>". Send it as <code>Authorization: Bearer &lt;key&gt;</code>.</p>
+    <div class="new-key">
+      <div class="new-key-notice" id="new-key-notice">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg>
+        <p><strong>Copy your new key now.</strong><span>It will not be shown again.</span></p>
+      </div>
+      <dl class="new-key-details">
+        <div><dt>Name</dt><dd data-f="name"></dd></div>
+        <div><dt>KVM</dt><dd data-f="kvmName"></dd></div>
+      </dl>
+      <label class="new-key-label" for="new-key-value">API key</label>
+      <div class="new-key-copy">
+        <input id="new-key-value" type="text" readonly autocomplete="off" spellcheck="false" aria-describedby="new-key-notice">
+        <button type="button" class="accent-action" data-copy="new-key-value"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg><span data-copy-label>Copy key</span></button>
+      </div>
+      <p class="new-key-copy-status muted" role="status"></p>
+      <p class="new-key-usage muted">Send as <code>Authorization: Bearer &lt;key&gt;</code></p>
     </div>
   </template>
 </body>
