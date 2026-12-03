@@ -28,3 +28,4 @@ int authorise(WebServer &server, uint64_t scope, Principal *who = nullptr, bool 
 // For account and key management, which an API key can never do: 0 for a signed-in session,
 // 401 for no valid credential, 403 for an API key.
 int authoriseSession(WebServer &server, Principal *who = nullptr);
+int authoriseAdmin(WebServer &server, Principal *who = nullptr);

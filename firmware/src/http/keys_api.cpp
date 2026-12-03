@@ -21,8 +21,8 @@ static void sendError(int status, const char *message) {
   sendJson(status, jsonError(message));
 }
 
-static bool requireSession(Principal &who) {
-  int denied = authoriseSession(*web, &who);
+static bool requireAdmin(Principal &who) {
+  int denied = authoriseAdmin(*web, &who);
   if (!denied) return true;
   sendError(denied, denied == 401 ? "unauthorised" : "forbidden");
   return false;
@@ -124,7 +124,7 @@ static void appendKeyJson(String &out, const ApiKeyInfo &k) {
 
 static void handleList() {
   Principal who;
-  if (!requireSession(who)) return;
+  if (!requireAdmin(who)) return;
 
   String body = "{\"max\":" + String((unsigned)MAX_API_KEYS) + ",\"clockSet\":";
   bool clockSet = clockNow() != 0;
@@ -167,7 +167,7 @@ static const KvmProfile *requestedProfile() {
 static void handleCreate() {
   const uint32_t startMs = millis();
   Principal who;
-  if (!requireSession(who)) return;
+  if (!requireAdmin(who)) return;
 
   const KvmProfile *profile = requestedProfile();
   if (!profile) return;
@@ -233,7 +233,7 @@ static void handleCreate() {
 static void handleRevoke() {
   const uint32_t startMs = millis();
   Principal who;
-  if (!requireSession(who)) return;
+  if (!requireAdmin(who)) return;
 
   String id = web->pathArg(0);
   if (!apiKeyRevoke(id)) {
@@ -248,7 +248,7 @@ static void handleRevoke() {
 
 static void handleScopes() {
   Principal who;
-  if (!requireSession(who)) return;
+  if (!requireAdmin(who)) return;
 
   const KvmProfile *profile = requestedProfile();
   if (!profile) return;

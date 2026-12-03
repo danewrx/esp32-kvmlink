@@ -26,8 +26,10 @@
           <pre class="ascii-logo" data-project-text="loginLogo" aria-hidden="true"></pre>
         </div>
         <p id="login-error" class="err" role="alert" hidden></p>
-        <label for="username">Username</label>
-        <input id="username" autocomplete="username" autocapitalize="none" autofocus>
+        <div id="login-username" hidden>
+          <label for="username">Username</label>
+          <input id="username" autocomplete="username" autocapitalize="none" spellcheck="false">
+        </div>
         <label for="password">Password</label>
         <input id="password" type="password" autocomplete="current-password">
         <button type="submit" disabled><span class="login-submit-spinner" aria-hidden="true"></span><span data-submit-label>Loading…</span></button>

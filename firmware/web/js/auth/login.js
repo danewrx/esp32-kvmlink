@@ -1,21 +1,16 @@
 (() => {
   const kvm = window.kvm;
-  document.addEventListener('DOMContentLoaded', async () => {
-    try { await window.projectReady; } catch (error) { /* The shared loader displays the error. */ }
-    document.querySelector('main').hidden = false;
-    document.getElementById('backdrop').hidden = false;
-    document.getElementById('username').focus({ preventScroll: true });
-  }, { once: true });
-
   const form = document.getElementById('login');
   const error = document.getElementById('login-error');
   const username = document.getElementById('username');
   const password = document.getElementById('password');
+  let multipleAccounts;
+  const signInField = () => multipleAccounts ? username : password;
 
   const fail = (text) => {
     error.textContent = text;
     error.hidden = false;
-    username.focus();
+    signInField().focus();
   };
 
   // Back from the dashboard after signing in lands here from the page cache
@@ -25,10 +20,6 @@
   if (kvm.signedIn()) {
     kvm.toDashboard();
     return;
-  }
-
-  if (new URLSearchParams(location.search).get('reason') === 'expired') {
-    fail('Your session has ended. Sign in again.');
   }
 
   const dialog = document.getElementById('recovery');
@@ -76,10 +67,45 @@
     status.textContent = value ? 'Signing in…' : '';
   };
 
+  const loadAccountMode = async () => {
+    setSubmitting(true);
+    submitLabel.textContent = 'Loading…';
+    const result = await kvm.api('/api/account-mode', { anonymous: true, timeoutMs: 5000 });
+    if (typeof result?.data?.multipleAccounts !== 'boolean') {
+      setSubmitting(false);
+      submitLabel.textContent = 'Try again';
+      fail('The sign-in form could not be loaded.');
+      return;
+    }
+    multipleAccounts = result.data.multipleAccounts;
+    document.getElementById('login-username').hidden = !multipleAccounts;
+    error.hidden = true;
+    if (new URLSearchParams(location.search).get('reason') === 'expired') {
+      fail('Your session has ended. Sign in again.');
+    }
+    setSubmitting(false);
+    signInField().focus({ preventScroll: true });
+  };
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    await Promise.allSettled([window.projectReady, loadAccountMode()]);
+    document.querySelector('main').hidden = false;
+    document.getElementById('backdrop').hidden = false;
+    signInField().focus({ preventScroll: true });
+  }, { once: true });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && !kvm.signedIn() && !submitting) loadAccountMode();
+  });
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (submitting) return;
-    const body = new URLSearchParams({ username: username.value, password: password.value });
+    if (multipleAccounts === undefined) {
+      await loadAccountMode();
+      return;
+    }
+    const body = new URLSearchParams({ password: password.value });
+    if (multipleAccounts) body.set('username', username.value);
     password.value = '';
     error.hidden = true;
     setSubmitting(true);

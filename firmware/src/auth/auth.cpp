@@ -28,10 +28,11 @@ Principal authenticate(WebServer &server, bool refresh) {
   String user;
   Role role;
   if (!sessionLookup(token, user, role, refresh)) return who;
+  if (role != Role::Admin && (role != Role::Operator || !multiAccountEnabled())) return who;
 
   who.authenticated = true;
   who.admin = role == Role::Admin;
-  who.scopes = scopeAll();
+  who.scopes = who.admin ? scopeAll() : scopeActionsAll();
   who.user = user;
   who.token = token;
   return who;
@@ -49,4 +50,12 @@ int authoriseSession(WebServer &server, Principal *out) {
   if (out) *out = who;
   if (!who.authenticated) return 401;
   return who.viaKey ? 403 : 0;
+}
+
+int authoriseAdmin(WebServer &server, Principal *out) {
+  Principal who;
+  int denied = authoriseSession(server, &who);
+  if (out) *out = who;
+  if (denied) return denied;
+  return who.admin ? 0 : 403;
 }

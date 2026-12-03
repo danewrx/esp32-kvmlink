@@ -181,6 +181,7 @@ EXPIRY_PRESETS = (7, 30, 60, 90)
 KEY_STATES = {"ready": "Ready", "expired": "Expired", "missing": "KVM not installed", "clock": "Clock not set"}
 EXPIRY_DEFAULT = 30
 MAX_KEYS = 16
+MAX_USERS = 8
 MAX_PROFILES = 8
 MAX_EXPIRY_DAYS = 3650
 LOG_CAPACITY = 100
@@ -299,6 +300,8 @@ class MockBoard:
     def reset_runtime(self):
         self.use_profile(self.profiles[0]["id"])
         self.sessions = {}
+        self.multiple_accounts = False
+        self.operators = {}
         self.key_tokens = {}
         self.failures = 0
         self.locked_until = 0
@@ -480,11 +483,32 @@ class MockBoard:
     def route(self, method, path, query, headers, body):
         form = {k: v[0] for k, v in parse_qs(body.decode("utf-8", "replace"), keep_blank_values=True).items()}
         user = self.authed(headers)
+        admin = user == self.user
         key = self.authenticated_key(headers)
         profile = next(p for p in self.listed_profiles() if p["id"] == key["kvm"]) if key else self.profile
 
         def deny():
-            return (403, json_error("forbidden")) if key else (401, json_error("unauthorised"))
+            return (403, json_error("forbidden")) if user or key else (401, json_error("unauthorised"))
+
+        if path == "/api/account-mode":
+            if method == "PUT":
+                if not admin:
+                    return deny()
+                enabled = form.get("enabled")
+                if enabled not in ("true", "false"):
+                    return 400, json_error("invalid setting", "Set enabled to true or false.")
+                self.multiple_accounts = enabled == "true"
+                if not self.multiple_accounts:
+                    self.sessions = {token: name for token, name in self.sessions.items() if name == self.user}
+            if method in ("GET", "PUT"):
+                return 200, {"multipleAccounts": self.multiple_accounts}
+
+        if path == "/api/users" or path.startswith("/api/users/"):
+            if not admin:
+                return deny()
+            if not self.multiple_accounts:
+                return 409, json_error("multiple accounts are disabled", "Enable multiple accounts in Settings first.")
+            return self.manage_users(method, path, form, user)
 
         if path == "/health" and method == "GET":
             keyboard = self.scenario["keyboard"] == "connected"
@@ -493,7 +517,7 @@ class MockBoard:
                          "kvm": {"id": self.profile["id"], "name": self.profile["name"]}}
 
         if path.startswith("/api/kvm/"):
-            if not user:
+            if not admin:
                 return deny()
             if path == "/api/kvm/catalog/source" and method in ("GET", "PUT", "DELETE"):
                 if method == "PUT":
@@ -592,7 +616,7 @@ class MockBoard:
                 return 200, {"ok": True, "message": "Profile removed and its API keys revoked."}
 
         if path == "/api/kvm" and method in ("GET", "PUT"):
-            if not user:
+            if (method == "PUT" and not admin) or (method == "GET" and not user and not key):
                 return deny()
             if method == "PUT":
                 wanted = form.get("profile", "").strip()
@@ -650,7 +674,7 @@ class MockBoard:
             return 200, {"ok": True, "action": action["id"], "message": "Sent: " + action["label"]}
 
         if path == "/log" and method == "GET":
-            if not user and not key:
+            if not admin and not key:
                 return deny()
             if key and "log:read" not in key["scopes"]:
                 return 403, json_error("forbidden")
@@ -663,19 +687,23 @@ class MockBoard:
                 wait = int(self.locked_until - now) + 1
                 return 429, dict(json_error("too many attempts", "Too many attempts. Try again in %d seconds." % wait),
                                  retryAfter=wait)
-            username, password = form.get("username", "").strip(), form.get("password", "")
+            username, password = form.get("username", "").strip().lower(), form.get("password", "")
+            if not self.multiple_accounts and not username:
+                username = self.user
             if not username or not password:
-                return 400, json_error("username and password are required")
-            if username.lower() != self.user or password != self.password:
+                return 400, json_error("username and password are required" if self.multiple_accounts else "password is required")
+            is_admin = username == self.user
+            expected = self.password if is_admin else self.operators.get(username) if self.multiple_accounts else None
+            if password != expected:
                 self.failures += 1
                 if self.failures >= FAILED_LOGINS:
                     self.failures, self.locked_until = 0, now + LOCK_SECONDS
                 return 401, json_error("invalid username or password")
             self.failures = 0
             token = secrets.token_hex(32)
-            self.sessions[token] = self.user
-            self.add_log("127.0.0.1", "login", 200, self.user, "user", took=480)
-            return 200, {"token": token, "user": self.user, "role": "admin", "expiresIn": 1800}
+            self.sessions[token] = username
+            self.add_log("127.0.0.1", "login", 200, username, "user", took=480)
+            return 200, {"token": token, "user": username, "role": "admin" if is_admin else "operator", "expiresIn": 1800}
 
         if path == "/api/recovery" and method == "GET":
             setup_network = json.loads((Path(ROOT) / "project.json").read_text())["setupNetworkName"] + "-C0E8"
@@ -708,8 +736,8 @@ class MockBoard:
                              "keyId": key["id"], "scopes": key["scopes"]}
             if not user:
                 return deny()
-            return 200, {"type": "session", "user": user, "role": "admin", "admin": True,
-                         "scopes": list(self.scope_catalogue()) + ["log:read"]}
+            return 200, {"type": "session", "user": user, "role": "admin" if admin else "operator", "admin": admin,
+                         "multipleAccounts": self.multiple_accounts, "scopes": list(self.scope_catalogue()) + (["log:read"] if admin else [])}
 
         if path == "/api/password" and method == "POST":
             if not user:
@@ -719,20 +747,25 @@ class MockBoard:
                 return 400, json_error("current and new password are required")
             if confirm is not None and confirm != new:
                 return 400, json_error("the two new passwords do not match")
-            if current != self.password:
+            if current != (self.password if admin else self.operators.get(user)):
                 return 400, json_error("the current password is incorrect")
-            if not 8 <= len(new) <= 128:
+            if not 8 <= len(new.encode()) <= 128:
                 return 400, json_error("the new password must be 8 to 128 characters")
             if new == current:
                 return 400, json_error("the new password must be different from the current one")
-            if new.lower() == self.user:
+            if new.lower() == user:
                 return 400, json_error("the new password must not be the same as the username")
-            self.password = new
+            if admin:
+                self.password = new
+            else:
+                self.operators[user] = new
+            keep = headers.get("Authorization", "")[7:]
+            self.sessions = {token: name for token, name in self.sessions.items() if token == keep or name != user}
             self.add_log("127.0.0.1", "password", 200, user, "user")
             return 200, {"ok": True}
 
         if path == "/api/scopes" and method == "GET":
-            if not user:
+            if not admin:
                 return deny()
             profile_id = query.get("kvm", [self.profile["id"]])[0]
             profile = next((p for p in self.listed_profiles() if p["id"] == profile_id), None)
@@ -744,7 +777,7 @@ class MockBoard:
                          "logLabel": "Read the action log"}
 
         if path == "/api/keys" and method == "GET":
-            if not user:
+            if not admin:
                 return deny()
             body_ = {"max": MAX_KEYS, "clockSet": self.clock_set(), "expiry": self.expiry_json(),
                      "keys": [self.key_json(k) for k in self.keys],
@@ -755,13 +788,13 @@ class MockBoard:
             return 200, body_
 
         if path == "/api/keys" and method == "POST":
-            if not user:
+            if not admin:
                 return deny()
             return self.create_key(user, form)
 
         m = re.fullmatch(r"/api/keys/([0-9a-f]+)", path)
         if m and method == "DELETE":
-            if not user:
+            if not admin:
                 return deny()
             before = len(self.keys)
             self.keys = [k for k in self.keys if k["id"] != m.group(1)]
@@ -775,6 +808,47 @@ class MockBoard:
             return self.setup_route(method, path[len("/setup/api/"):], form)
 
         return 404, json_error("not found")
+
+    def manage_users(self, method, path, form, actor):
+        if path == "/api/users" and method == "GET":
+            users = [{"username": self.user, "role": "admin"}]
+            users.extend({"username": name, "role": "operator"} for name in self.operators)
+            return 200, {"max": MAX_USERS, "users": users}
+
+        creating = path == "/api/users" and method == "POST"
+        match = re.fullmatch(r"/api/users/([^/]+)", path)
+        if not creating and (not match or method not in ("PUT", "DELETE")):
+            return 404, json_error("not found")
+        original = match.group(1).lower() if match else ""
+        if not creating:
+            if original == self.user:
+                return 403, json_error("the administrator account is protected")
+            if original not in self.operators:
+                return 404, json_error("no such user")
+        if method != "DELETE":
+            username = form.get("username", original).strip().lower()
+            password = form.get("password", "")
+            if not re.fullmatch(r"[a-z0-9._-]{1,32}", username):
+                return 400, json_error("invalid username", "Use 1 to 32 letters, numbers, dots, dashes or underscores.")
+            if (creating or password) and (not 8 <= len(password.encode()) <= 128 or password.lower() == username):
+                return 400, json_error("invalid password", "Use 8 to 128 UTF-8 bytes and a password different from the username.")
+            if username != original and (username == self.user or username in self.operators):
+                return 409, json_error("that username is already in use")
+            if creating and len(self.operators) + 1 >= MAX_USERS:
+                return 409, json_error("the account limit has been reached")
+            if username == original and not password:
+                return 200, {"ok": True}
+            self.operators[username] = password or self.operators[original]
+            if original and original != username:
+                del self.operators[original]
+        else:
+            del self.operators[original]
+        if original:
+            self.sessions = {token: name for token, name in self.sessions.items() if name != original}
+        status = 201 if creating else 200
+        action = "user:create" if creating else "user:delete" if method == "DELETE" else "user:update"
+        self.add_log("127.0.0.1", action, status, actor, "user")
+        return status, {"ok": True}
 
     def create_key(self, user, form):
         profile_id = form.get("kvm", self.profile["id"])
@@ -868,7 +942,7 @@ class MockBoard:
             if s["phase"] in ("connecting", "connected"):
                 return 409, json_error("Setup is already in progress.")
             ssid = form.get("ssid_manual") or form.get("ssid", "")
-            wifi_password, username = form.get("password", ""), form.get("username", "").strip()
+            wifi_password, username = form.get("password", ""), form.get("username", "").strip() or "admin"
             password, confirm = form.get("account_password", ""), form.get("account_confirm", "")
             step = form.get("step")
             if name == "validate":
@@ -907,6 +981,8 @@ class MockBoard:
     def finish_setup_account(self):
         if self.setup_pending_account:
             self.user, self.password = self.setup_pending_account
+            self.multiple_accounts = False
+            self.operators.clear()
             self.sessions.clear()
             self.keys.clear()
             self.key_tokens.clear()

@@ -9,6 +9,8 @@
 // and extend the migrate functions. Records saved by older firmware are upgraded when they are loaded.
 
 static const uint8_t USER_RECORD_VERSION = 1;
+// Older firmware only understands administrators. Store operators with a version it skips.
+static const uint8_t OPERATOR_RECORD_VERSION = 2;
 static const uint8_t KEY_RECORD_VERSION = 2;
 
 // Keys saved before they were tied to a KVM were all made for this one.

@@ -377,7 +377,7 @@
   });
 
   document.addEventListener('kvm:view', (e) => {
-    if (e.detail === 'account') refreshList();
+    if (e.detail === 'account' && window.kvm.admin) refreshList();
     else {
       if (dialog.open) dialog.close();
       if (newKeyDialog.open) newKeyDialog.close();

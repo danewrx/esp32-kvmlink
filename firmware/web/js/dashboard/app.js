@@ -15,6 +15,24 @@
   });
   if (!guard()) return;
 
+  const session = await kvm.api('/api/session');
+  if (!session?.ok) {
+    if (session?.status !== 401) {
+      const startup = document.getElementById('startup-loading');
+      const message = document.createElement('p');
+      message.textContent = 'The session could not be checked.';
+      const retry = document.createElement('button');
+      retry.textContent = 'Retry';
+      retry.addEventListener('click', () => location.reload());
+      startup.replaceChildren(message, retry);
+    }
+    return;
+  }
+  kvm.admin = session.data.admin === true;
+  kvm.multipleAccounts = session.data.multipleAccounts === true;
+  document.querySelectorAll('[data-admin-only]').forEach((element) => { element.hidden = !kvm.admin; });
+  document.getElementById('kvm-toggle').disabled = !kvm.admin;
+
   const passwordForm = document.getElementById('password-form');
   const passwordMessage = document.getElementById('password-message');
   const passwordDialog = document.getElementById('password-dialog');
@@ -48,10 +66,16 @@
     if (event.detail !== 'account' && passwordDialog.open) passwordDialog.close();
   });
 
-  document.getElementById('whoami-name').textContent = kvm.user();
+  document.getElementById('whoami-name').textContent = session.data.user;
+  document.getElementById('whoami-role').textContent = kvm.admin ? '(Administrator)' : '(Operator)';
 
   // Scripts for a view listen for kvm:view.
-  const VIEWS = ['home', 'log', 'store', 'settings', 'account', 'about'];
+  const VIEWS = ['home', 'log', 'store', 'settings', 'users', 'account', 'about'];
+  const canView = (view) => {
+    if (view === 'users') return kvm.admin && kvm.multipleAccounts;
+    if (['log', 'store', 'settings'].includes(view)) return kvm.admin;
+    return VIEWS.includes(view);
+  };
   const sections = VIEWS.map((name) => document.getElementById('view-' + name));
   const links = document.querySelectorAll('.nav-item[data-view]');
   const title = document.getElementById('view-title');
@@ -68,12 +92,15 @@
   };
   const arrangeNavigation = () => {
     const slots = Math.max(3, Math.floor((navigation.clientWidth - 12) / 76));
-    const visible = mobileNavigation.matches && slots < navigationItems.length ? slots - 1 : navigationItems.length;
+    const permitted = navigationItems.filter((item) => !item.querySelector('[data-view]') || canView(item.querySelector('[data-view]').dataset.view));
+    const visible = mobileNavigation.matches && slots < permitted.length ? slots - 1 : permitted.length;
     navigationItems.forEach((item, index) => {
-      const target = index < visible ? originalLists[index] : overflowList;
+      const position = permitted.indexOf(item);
+      item.hidden = position < 0;
+      const target = item.hidden || position < visible ? originalLists[index] : overflowList;
       target.append(item);
     });
-    more.hidden = visible === navigationItems.length;
+    more.hidden = visible === permitted.length;
     if (more.hidden) closeOverflow();
     updateMore();
   };
@@ -89,7 +116,7 @@
 
   const showView = () => {
     const wanted = location.hash.slice(1).split('/')[0];
-    const name = VIEWS.includes(wanted) ? wanted : 'home';
+    const name = canView(wanted) ? wanted : 'home';
     sections.forEach((section) => { section.hidden = section.id !== 'view-' + name; });
     links.forEach((link) => {
       if (link.dataset.view === name) link.setAttribute('aria-current', 'page');
@@ -101,6 +128,17 @@
   };
 
   window.addEventListener('hashchange', showView);
+  document.addEventListener('kvm:account-mode', () => {
+    arrangeNavigation();
+    if (!canView(kvm.view)) showView();
+  });
+  window.addEventListener('pageshow', async (event) => {
+    if (!event.persisted || !kvm.signedIn()) return;
+    const result = await kvm.api('/api/session', { background: true });
+    if (!result?.ok || result.data.multipleAccounts === kvm.multipleAccounts) return;
+    kvm.multipleAccounts = result.data.multipleAccounts === true;
+    document.dispatchEvent(new Event('kvm:account-mode'));
+  });
 
   const say = (text, ok) => {
     passwordMessage.textContent = text;

@@ -65,6 +65,7 @@
   const acceptsToken = (operation) => operation.security.some((option) => Object.keys(option).length);
   const authLabel = (operation) => {
     if (!acceptsToken(operation)) return 'Public';
+    if (operation['x-admin-session']) return 'Administrator session';
     if (operation.security.some((option) => !Object.keys(option).length)) return 'Token optional';
     if (operation.security.every((option) => Object.keys(option).every((key) => key === 'SessionBearer'))) return 'Session token';
     return 'Session or API key';

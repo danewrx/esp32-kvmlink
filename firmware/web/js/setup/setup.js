@@ -25,7 +25,6 @@
   let pollVersion = 0;
   let shownNetworks = null;
   let chosen = '';
-  let usernameSeeded = false;
   let networkSignature = null;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const motionEase = 'cubic-bezier(.2, 0, 0, 1)';
@@ -245,10 +244,6 @@
     setMode(state.mode);
     if (state.ssid && ['connecting', 'wifi_connected', 'failed'].includes(state.state)) chosen = state.ssid;
     if (mode === 'full') renderNetworks(state);
-    if (!usernameSeeded) {
-      $('username').value = state.username || '';
-      usernameSeeded = true;
-    }
     if (state.state === 'idle') {
       if (!chosen && state.ssid) chosen = state.ssid;
       if (view !== 'form') showStep(step);
@@ -411,7 +406,6 @@
     }
     Object.assign(validated, result.data);
     $('review-network').textContent = validated.ssid || '';
-    $('review-username').textContent = validated.username || '';
     showStep(current === 'wifi' ? 'account' : 'review');
     if (scanning || networkPhase === 'wifi_connected') schedulePoll();
   });

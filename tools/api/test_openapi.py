@@ -28,11 +28,11 @@ class OpenApiTests(unittest.TestCase):
         for payload in ({}, {'step': 'wifi'}, {'step': 'account'}, {'step': 'account', 'username': 'admin'}):
             self.assertFalse(validate_step.is_valid(payload), payload)
         validate_step.validate({'step': 'wifi', 'ssid': 'HomeNet'})
-        validate_step.validate({'step': 'account', 'username': 'admin', 'account_password': 'password123', 'account_confirm': 'password123'})
+        validate_step.validate({'step': 'account', 'account_password': 'password123', 'account_confirm': 'password123'})
         save = Draft202012Validator(self.body_schema('/setup/api/save'))
         self.assertFalse(save.is_valid({}))
         # Claim mode requires no Wi-Fi fields; full-mode requirements depend on device state.
-        save.validate({'username': 'admin', 'account_password': 'password123', 'account_confirm': 'password123'})
+        save.validate({'account_password': 'password123', 'account_confirm': 'password123'})
 
     def test_import_reference_matches_canonical_manifest_schema(self):
         def without_annotations(value):
@@ -88,10 +88,13 @@ class OpenApiTests(unittest.TestCase):
     def test_management_requires_sessions_and_setup_is_explicitly_public(self):
         for path, item in SPEC["paths"].items():
             for method, operation in item.items():
-                if path.startswith("/setup/api/") or path in ("/health", "/api/login", "/api/recovery"):
+                if path.startswith("/setup/api/") or path in ("/health", "/api/login", "/api/recovery") or (path, method) == ("/api/account-mode", "get"):
                     self.assertEqual([], operation["security"], (path, method))
                 elif path.startswith("/api/keys") or path == "/api/scopes" or (path.startswith("/api/kvm") and not (path == "/api/kvm" and method == "get")) or path in ("/api/password", "/api/logout"):
                     self.assertEqual([{"SessionBearer": []}], operation["security"], (path, method))
+                if path.startswith("/api/users") or (path, method) == ("/api/account-mode", "put"):
+                    self.assertEqual([{"SessionBearer": []}], operation["security"], (path, method))
+                    self.assertTrue(operation["x-admin-session"])
                 if "requestBody" in operation:
                     self.assertEqual({"application/x-www-form-urlencoded"}, set(operation["requestBody"]["content"]))
                 if path.startswith("/setup/api/"):

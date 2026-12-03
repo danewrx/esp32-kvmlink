@@ -29,7 +29,8 @@ test('shows public, optional, session-only and key-compatible access correctly',
   assert.equal(core.authLabel(anonymous), 'Public');
   assert.equal(core.buildRequest(anonymous, {}, 'unused').headers.Authorization, undefined);
   assert.equal(core.authLabel(find('GET', '/actions')), 'Token optional');
-  assert.equal(core.authLabel(find('POST', '/api/keys')), 'Session token');
+  assert.equal(core.authLabel(find('POST', '/api/password')), 'Session token');
+  assert.equal(core.authLabel(find('POST', '/api/keys')), 'Administrator session');
   assert.equal(core.authLabel(find('POST', '/action/{id}')), 'Session or API key');
 });
 

@@ -25,6 +25,14 @@ class Preferences {
     stored[key] = std::vector<uint8_t>(bytes, bytes + size);
     return size;
   }
+  bool getBool(const char *key, bool fallback = false) {
+    uint8_t value = 0;
+    return getBytes(key, &value, sizeof(value)) == sizeof(value) ? value != 0 : fallback;
+  }
+  size_t putBool(const char *key, bool value) {
+    const uint8_t byte = value;
+    return putBytes(key, &byte, sizeof(byte));
+  }
   bool remove(const char *key) { return failRemove != key && stored.erase(key); }
   bool clear() { stored.clear(); return true; }
 };

@@ -32,6 +32,7 @@ EMBEDDED(images_brands_tesmart_png);
 EMBEDDED(images_kvm_tesmart_dks202_m24_jpg);
 EMBEDDED(images_kvm_tesmart_dks203_m24_jpg);
 EMBEDDED(js_dashboard_app_js);
+EMBEDDED(js_dashboard_users_js);
 EMBEDDED(js_dashboard_dashboard_js);
 EMBEDDED(js_dashboard_keys_js);
 EMBEDDED(js_dashboard_kvm_panel_js);
@@ -69,6 +70,7 @@ static const Asset ASSETS[] = {
   {"/assets/css/pages/setup.css", "text/css; charset=utf-8", _binary_web_css_pages_setup_css_start, _binary_web_css_pages_setup_css_end},
   {"/assets/css/shared/controls.css", "text/css; charset=utf-8", _binary_web_css_shared_controls_css_start, _binary_web_css_shared_controls_css_end},
   {"/assets/js/dashboard/app.js",       "text/javascript; charset=utf-8", _binary_web_js_dashboard_app_js_start,         _binary_web_js_dashboard_app_js_end},
+  {"/assets/js/dashboard/users.js",       "text/javascript; charset=utf-8", _binary_web_js_dashboard_users_js_start,         _binary_web_js_dashboard_users_js_end},
   {"/assets/js/dashboard/dashboard.js", "text/javascript; charset=utf-8", _binary_web_js_dashboard_dashboard_js_start,   _binary_web_js_dashboard_dashboard_js_end},
   {"/assets/js/dashboard/keys.js",      "text/javascript; charset=utf-8", _binary_web_js_dashboard_keys_js_start,        _binary_web_js_dashboard_keys_js_end},
   {"/assets/js/dashboard/kvm-panel.js", "text/javascript; charset=utf-8", _binary_web_js_dashboard_kvm_panel_js_start,   _binary_web_js_dashboard_kvm_panel_js_end},

@@ -81,7 +81,7 @@ static void handleGet() {
 static void handleSelect() {
   const uint32_t startMs = millis();
   Principal who;
-  int denied = authoriseSession(*web, &who);
+  int denied = authoriseAdmin(*web, &who);
   if (denied) {
     sendJson(denied, jsonError(denied == 401 ? "unauthorised" : "forbidden"));
     return;
@@ -109,8 +109,8 @@ static void handleSelect() {
   sendJson(200, stateJson());
 }
 
-static bool requireSession(Principal *who = nullptr) {
-  int denied = authoriseSession(*web, who);
+static bool requireAdmin(Principal *who = nullptr) {
+  int denied = authoriseAdmin(*web, who);
   if (!denied) return true;
   sendJson(denied, jsonError(denied == 401 ? "unauthorised" : "forbidden"));
   return false;
@@ -118,7 +118,7 @@ static bool requireSession(Principal *who = nullptr) {
 
 static void handleCatalogSource() {
   Principal who;
-  if (!requireSession(&who)) return;
+  if (!requireAdmin(&who)) return;
   const uint32_t start = millis();
   bool reset = web->method() == HTTP_DELETE;
   bool changed = web->method() != HTTP_GET;
@@ -147,7 +147,7 @@ static void handleCatalogSource() {
 }
 
 static void handleCatalogue() {
-  if (!requireSession()) return;
+  if (!requireAdmin()) return;
   String index, message;
   if (!catalogFetch(index, message)) {
     sendJson(502, jsonError("catalogue unavailable", message.c_str()));
@@ -217,7 +217,7 @@ static void sendInstallResult(bool ok, const String &message, const Principal &w
 
 static void handleInstall() {
   Principal who;
-  if (!requireSession(&who)) return;
+  if (!requireAdmin(&who)) return;
   uint32_t start = millis();
   String message;
   bool ok = catalogInstall(web->arg("profile"), message);
@@ -226,7 +226,7 @@ static void handleInstall() {
 
 static void handleImport() {
   Principal who;
-  if (!requireSession(&who)) return;
+  if (!requireAdmin(&who)) return;
   uint32_t start = millis();
   String manifest = web->arg("manifest"), message;
   bool ok = kvmStoreInstall(manifest.c_str(), manifest.length(), message);
@@ -235,7 +235,7 @@ static void handleImport() {
 
 static void handleRemove() {
   Principal who;
-  if (!requireSession(&who)) return;
+  if (!requireAdmin(&who)) return;
   String message;
   String id = web->pathArg(0);
   if (!kvmStoreCanRemove(id.c_str(), message)) {

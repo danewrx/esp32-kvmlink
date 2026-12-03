@@ -3,7 +3,7 @@
   "info": {
     "title": "Device control API",
     "version": "1.0.0",
-    "description": "Control an existing KVM through USB keyboard hotkeys.\n\nQuick start:\n1. Sign in with POST /api/login, then paste the returned session token using Set token.\n2. Use GET /api/scopes to discover installed profiles and scopes.\n3. Create a least-privilege key using POST /api/keys, then use that key in Set token.\n4. Discover actions using GET /actions and execute POST /action/{id}.\n\nRequests use Authorization: Bearer <token>; there are no cookies. Use the exact case and single space in Bearer followed by the token, with no surrounding whitespace. API keys are permanently bound to a profile and do not require that profile to be selected in the dashboard. Management endpoints require a session. Form bodies use application/x-www-form-urlencoded, not application/json. Errors provide machine-readable error and human-readable message fields. Unix times are seconds and may be zero until the board clock synchronises.\n\nSend request makes real API calls to this device. Action execution controls the attached KVM. Password changes, key revocations and profile removal take effect immediately. The API documentation version describes this contract; /health reports the firmware build."
+    "description": "Control an existing KVM through USB keyboard hotkeys.\n\nQuick start:\n1. Sign in as the administrator with POST /api/login, then paste the returned session token using Set token.\n2. Use GET /api/scopes to discover installed profiles and scopes.\n3. Create a least-privilege key using POST /api/keys, then use that key in Set token.\n4. Discover actions using GET /actions and execute POST /action/{id}.\n\nRequests use Authorization: Bearer <token>; there are no cookies. Use the exact case and single space in Bearer followed by the token, with no surrounding whitespace. API keys are permanently bound to a profile and do not require that profile to be selected in the dashboard. Management endpoints require an administrator session. Form bodies use application/x-www-form-urlencoded, not application/json. Errors provide machine-readable error and human-readable message fields. Unix times are seconds and may be zero until the board clock synchronises.\n\nSend request makes real API calls to this device. Action execution controls the attached KVM. Password changes, key revocations and profile removal take effect immediately. The API documentation version describes this contract; /health reports the firmware build."
   },
   "servers": [
     {
@@ -283,7 +283,7 @@
         "tags": [
           "Authentication"
         ],
-        "description": "Send form-encoded credentials, then enter the returned token in the API explorer’s Set token dialog. No cookies are used.",
+        "description": "Sign in with the administrator password in single-account mode. When multiple accounts are enabled, supply the username and password. Use the returned session token as a bearer credential.",
         "security": [],
         "responses": {
           "200": {
@@ -344,14 +344,15 @@
                 "properties": {
                   "username": {
                     "type": "string",
-                    "example": "admin",
                     "minLength": 1,
                     "maxLength": 64,
                     "x-maxBytes": 64,
                     "x-minBytes": 1,
                     "x-requirements": [
-                      "Whitespace is trimmed before the length check. Account lookup is case-insensitive. Accounts are created with the setup username rules."
-                    ]
+                      "In single-account mode, omit this field to sign in as the default administrator. An explicitly supplied username must match that account.",
+                      "Whitespace is trimmed and usernames are matched case-insensitively."
+                    ],
+                    "x-required-when": "multipleAccounts is true (see GET /api/account-mode)"
                   },
                   "password": {
                     "type": "string",
@@ -367,7 +368,6 @@
                   }
                 },
                 "required": [
-                  "username",
                   "password"
                 ]
               }
@@ -672,7 +672,11 @@
               }
             }
           }
-        }
+        },
+        "x-admin-session": true,
+        "x-requirements": [
+          "An administrator session is required."
+        ]
       },
       "post": {
         "operationId": "post_api_keys",
@@ -818,11 +822,12 @@
           }
         },
         "x-requirements": [
-          "A session is required. Keys cannot create, list or revoke other keys.",
+          "An administrator session is required. Keys cannot create, list or revoke other keys.",
           "The chosen profile must be installed. The resulting key is bound to it regardless of dashboard selection.",
           "Read max, clockSet and expiry from GET /api/keys. The default key capacity is 16; a full key store returns 409.",
           "Store the returned key immediately: it is only returned once."
-        ]
+        ],
+        "x-admin-session": true
       }
     },
     "/api/keys/{id}": {
@@ -889,6 +894,10 @@
               ]
             }
           }
+        ],
+        "x-admin-session": true,
+        "x-requirements": [
+          "An administrator session is required."
         ]
       }
     },
@@ -964,6 +973,10 @@
               ]
             }
           }
+        ],
+        "x-admin-session": true,
+        "x-requirements": [
+          "An administrator session is required."
         ]
       }
     },
@@ -1106,7 +1119,11 @@
               }
             }
           }
-        }
+        },
+        "x-admin-session": true,
+        "x-requirements": [
+          "An administrator session is required."
+        ]
       }
     },
     "/api/kvm/catalog": {
@@ -1175,10 +1192,11 @@
           }
         },
         "x-requirements": [
-          "A session is required. Catalogue access needs a reachable configured endpoint.",
+          "An administrator session is required. Catalogue access needs a reachable configured endpoint.",
           "HTTPS requires synchronised device time and a certificate accepted by the firmware trust store.",
           "The response reports canInstall, canUpdate and notice for each item; installed profiles continue to work when the catalogue is unavailable."
-        ]
+        ],
+        "x-admin-session": true
       }
     },
     "/api/kvm/catalog/source": {
@@ -1225,7 +1243,11 @@
               }
             }
           }
-        }
+        },
+        "x-admin-session": true,
+        "x-requirements": [
+          "An administrator session is required."
+        ]
       },
       "put": {
         "operationId": "put_api_kvm_catalog_source",
@@ -1324,9 +1346,11 @@
           }
         },
         "x-requirements": [
+          "An administrator session is required.",
           "Saving the URL changes configuration but does not verify that a usable catalogue exists there.",
           "Use a source you trust; HTTP does not authenticate the catalogue server."
-        ]
+        ],
+        "x-admin-session": true
       },
       "delete": {
         "operationId": "delete_api_kvm_catalog_source",
@@ -1381,7 +1405,11 @@
               }
             }
           }
-        }
+        },
+        "x-admin-session": true,
+        "x-requirements": [
+          "An administrator session is required."
+        ]
       }
     },
     "/api/kvm/install": {
@@ -1466,13 +1494,14 @@
           }
         },
         "x-requirements": [
-          "A session is required and profile storage must be ready.",
+          "An administrator session is required and profile storage must be ready.",
           "A new profile needs a free slot. Read profileSlots and maxManifestBytes from GET /api/kvm; the built-in profile counts toward the default eight slots.",
           "The built-in profile cannot be replaced. Select a different profile before updating the active one.",
           "Versions cannot decrease. Reusing a version is allowed only for byte-for-byte identical manifest contents.",
           "Updates must retain every existing action ID and its assigned scope bit.",
           "The catalogue must be reachable. Downloaded ID, version, byte length and SHA-256 digest must match the catalogue entry."
-        ]
+        ],
+        "x-admin-session": true
       }
     },
     "/api/kvm/import": {
@@ -1590,7 +1619,7 @@
           }
         },
         "x-requirements": [
-          "A session is required and profile storage must be ready.",
+          "An administrator session is required and profile storage must be ready.",
           "A new profile needs a free slot. Read profileSlots and maxManifestBytes from GET /api/kvm; the built-in profile counts toward the default eight slots.",
           "The built-in profile cannot be replaced. Select a different profile before updating the active one.",
           "Versions cannot decrease. Reusing a version is allowed only for byte-for-byte identical manifest contents.",
@@ -1601,7 +1630,8 @@
           "Scope bit 18 is reserved for log access. HID usage codes must fall within the ranges in the manifest schema.",
           "Text limits in the firmware count UTF-8 bytes. Use the JSON format reference below for the complete manifest structure.",
           "Use major.minor.patch version strings with no leading zeroes and each part at most 1,000,000. Legacy positive integer versions are also accepted as N.0.0 for compatibility."
-        ]
+        ],
+        "x-admin-session": true
       }
     },
     "/api/kvm/profiles/{id}": {
@@ -1687,10 +1717,11 @@
           }
         ],
         "x-requirements": [
-          "A session is required. The profile must be installed and must not be built-in or currently selected.",
+          "An administrator session is required. The profile must be installed and must not be built-in or currently selected.",
           "All bound API keys are persistently revoked before the profile is removed. Reinstalling does not restore those keys.",
           "If removal fails after revocation, the profile may remain installed with its keys already revoked."
-        ]
+        ],
+        "x-admin-session": true
       }
     },
     "/setup/api/state": {
@@ -1785,7 +1816,7 @@
         "tags": [
           "Setup"
         ],
-        "description": "Available only while physical provisioning/claim mode is active; otherwise returns 404. Calls are unauthenticated and are intended for the first-run setup network. Does not save accounts or Wi-Fi configuration. The wifi step requires ssid or ssid_manual; account requires all three account fields.",
+        "description": "Available only while physical provisioning/claim mode is active; otherwise returns 404. Calls are unauthenticated and are intended for the first-run setup network. Does not save accounts or Wi-Fi configuration. The wifi step requires ssid or ssid_manual; account requires account_password and account_confirm.",
         "security": [],
         "responses": {
           "200": {
@@ -1886,8 +1917,7 @@
                     "x-requirements": [
                       "Whitespace is trimmed first; the username is stored lowercase."
                     ],
-                    "example": "admin",
-                    "x-required-when": "step is account"
+                    "description": "Optional username for compatibility with existing setup clients. Omit it to create the default administrator (admin)."
                   },
                   "account_password": {
                     "type": "string",
@@ -1969,7 +1999,6 @@
                     },
                     "then": {
                       "required": [
-                        "username",
                         "account_password",
                         "account_confirm"
                       ]
@@ -1978,7 +2007,7 @@
                 ],
                 "x-requirements": [
                   "For step=wifi, supply either ssid or ssid_manual; a non-empty manual value takes precedence.",
-                  "For step=account, supply username, account_password and account_confirm. Validation does not save configuration."
+                  "For step=account, supply account_password and account_confirm. Validation does not save configuration."
                 ]
               }
             }
@@ -2254,7 +2283,7 @@
                     "x-requirements": [
                       "Whitespace is trimmed first; the username is stored lowercase."
                     ],
-                    "example": "admin"
+                    "description": "Optional username for compatibility with existing setup clients. Omit it to create the default administrator (admin)."
                   },
                   "account_password": {
                     "type": "string",
@@ -2282,14 +2311,14 @@
                   }
                 },
                 "required": [
-                  "username",
                   "account_password",
                   "account_confirm"
                 ],
                 "x-requirements": [
                   "Read GET /setup/api/state first. In full mode, supply either ssid or ssid_manual and any Wi-Fi password. In claim mode, Wi-Fi fields are ignored.",
-                  "username, account_password and account_confirm are required in both modes.",
-                  "After using /setup/api/connect, wait for wifi_connected and save with the same chosen SSID while Wi-Fi is still connected."
+                  "account_password and account_confirm are required in both modes.",
+                  "After using /setup/api/connect, wait for wifi_connected and save with the same chosen SSID while Wi-Fi is still connected.",
+                  "Setup starts with multiple accounts disabled."
                 ]
               }
             }
@@ -2331,6 +2360,547 @@
           "Physical provisioning or account-claim mode must be active. Read GET /setup/api/state for mode and state; closed setup returns 404."
         ]
       }
+    },
+    "/api/account-mode": {
+      "get": {
+        "operationId": "getAccountMode",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Read the sign-in mode",
+        "description": "Check whether the board requires a username at sign-in. This public response only reports the enabled flag.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountMode"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setAccountMode",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Set the sign-in mode",
+        "description": "Enable named sign-ins and user management. Disabling multiple accounts signs out operators and retains their accounts for later.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountMode"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid field value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The change could not be saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-admin-session": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "string",
+                    "enum": [
+                      "true",
+                      "false"
+                    ]
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "An administrator session is required."
+        ]
+      }
+    },
+    "/api/users": {
+      "get": {
+        "operationId": "listUsers",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "List accounts",
+        "description": "List usernames, roles and the account limit. Passwords are never returned.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Multiple accounts are disabled, the username is already taken, or there are no free account slots.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-admin-session": true,
+        "x-requirements": [
+          "An administrator session is required.",
+          "Multiple accounts must be enabled in Settings."
+        ]
+      },
+      "post": {
+        "operationId": "createUser",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Add an operator",
+        "description": "Create an operator who can run KVM actions and change their own password.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid field value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Multiple accounts are disabled, the username is already taken, or there are no free account slots.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The change could not be saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-admin-session": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32,
+                    "pattern": "^[A-Za-z0-9._-]+$",
+                    "x-requirements": [
+                      "Whitespace is trimmed and names are stored lowercase. Names must be unique."
+                    ]
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true,
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-minBytes": 8,
+                    "x-maxBytes": 128,
+                    "x-requirements": [
+                      "Must differ from the username, ignoring case."
+                    ]
+                  }
+                },
+                "required": [
+                  "username",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "An administrator session is required.",
+          "Multiple accounts must be enabled in Settings."
+        ]
+      }
+    },
+    "/api/users/{id}": {
+      "put": {
+        "operationId": "updateUser",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Edit an operator",
+        "description": "Change the username, reset the password or both. An account change signs out that operator.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid field value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Multiple accounts are disabled, the username is already taken, or there are no free account slots.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The change could not be saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-admin-session": true,
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32,
+                    "pattern": "^[A-Za-z0-9._-]+$",
+                    "x-requirements": [
+                      "Whitespace is trimmed and names are stored lowercase. Names must be unique."
+                    ]
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true,
+                    "anyOf": [
+                      {
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "format": "password",
+                        "writeOnly": true,
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "x-minBytes": 8,
+                        "x-maxBytes": 128,
+                        "x-requirements": [
+                          "Must differ from the username, ignoring case."
+                        ]
+                      }
+                    ],
+                    "x-requirements": [
+                      "Omit or leave blank to keep the current password."
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "description": "The current username of an operator.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32,
+              "pattern": "^[A-Za-z0-9._-]+$"
+            }
+          }
+        ],
+        "x-requirements": [
+          "An administrator session is required.",
+          "Multiple accounts must be enabled in Settings.",
+          "The administrator account is protected."
+        ]
+      },
+      "delete": {
+        "operationId": "deleteUser",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Delete an operator",
+        "description": "Remove an operator and immediately invalidate their sessions.",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired bearer credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential lacks permission, or an API key was used for a session-only endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Multiple accounts are disabled, the username is already taken, or there are no free account slots.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The change could not be saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-admin-session": true,
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "description": "The current username of an operator.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32,
+              "pattern": "^[A-Za-z0-9._-]+$"
+            }
+          }
+        ],
+        "x-requirements": [
+          "An administrator session is required.",
+          "Multiple accounts must be enabled in Settings.",
+          "The administrator account is protected."
+        ]
+      }
     }
   },
   "components": {
@@ -2338,7 +2908,7 @@
       "SessionBearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Session token returned by POST /api/login. Required for account, API-key and KVM management. Enter only the token; the documentation page adds Bearer."
+        "description": "Session token returned by POST /api/login. Account, API key and KVM management require an administrator session. Use only the token in the documentation page."
       },
       "ApiKeyBearer": {
         "type": "http",
@@ -2507,7 +3077,8 @@
           "role": {
             "type": "string",
             "enum": [
-              "admin"
+              "admin",
+              "operator"
             ]
           },
           "expiresIn": {
@@ -2540,7 +3111,8 @@
             "type": "string",
             "enum": [
               "admin",
-              "user"
+              "user",
+              "operator"
             ]
           },
           "admin": {
@@ -2554,6 +3126,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "multipleAccounts": {
+            "type": "boolean",
+            "description": "Current sign-in mode, returned for user sessions."
           }
         },
         "required": [
@@ -3525,6 +4101,57 @@
           "hotkeys",
           "groups",
           "actions"
+        ]
+      },
+      "AccountMode": {
+        "type": "object",
+        "properties": {
+          "multipleAccounts": {
+            "type": "boolean",
+            "example": false
+          }
+        },
+        "required": [
+          "multipleAccounts"
+        ]
+      },
+      "UserList": {
+        "type": "object",
+        "properties": {
+          "max": {
+            "type": "integer",
+            "example": 8
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32,
+                  "pattern": "^[A-Za-z0-9._-]+$",
+                  "example": "admin"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "admin",
+                    "operator"
+                  ]
+                }
+              },
+              "required": [
+                "username",
+                "role"
+              ]
+            }
+          }
+        },
+        "required": [
+          "max",
+          "users"
         ]
       }
     }

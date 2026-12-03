@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/assets/css/shared/controls.css">
   <script src="/assets/js/shared/kvm.js" defer></script>
   <script src="/assets/js/dashboard/app.js" defer></script>
+  <script src="/assets/js/dashboard/users.js" defer></script>
   <script src="/assets/js/dashboard/dashboard.js" defer></script>
   <script src="/assets/js/dashboard/keys.js" defer></script>
   <script src="/assets/js/dashboard/kvm-panel.js" defer></script>
@@ -32,6 +33,7 @@
         <ul>
           <li><a class="nav-item" href="#home" data-view="home"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span><span>Home</span></a></li>
           <li><a class="nav-item" href="#log" data-view="log"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg></span><span>Log</span></a></li>
+          <li hidden><a class="nav-item" href="#users" data-view="users"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v2"/></svg></span><span>Users</span></a></li>
         </ul>
       </div>
       <ul>
@@ -207,6 +209,17 @@
             </fieldset>
             </div>
           </section>
+          <section class="settings-category" aria-labelledby="access-title">
+            <h2 id="access-title">Access</h2>
+            <div class="settings-card">
+              <div class="card-heading">
+                <div><h3 id="multiple-accounts-label">Multiple accounts</h3><p id="multiple-accounts-help" class="muted">Allow multiple accounts to sign-in</p></div>
+                <button id="multiple-accounts" class="account-switch" type="button" role="switch" aria-checked="false" aria-labelledby="multiple-accounts-label" aria-describedby="multiple-accounts-help"></button>
+              </div>
+              <a id="manage-users" href="#users" hidden>Manage users</a>
+              <p id="account-mode-status" role="status"></p>
+            </div>
+          </section>
           <section class="settings-category" aria-labelledby="packages-title">
             <h2 id="packages-title">Packages</h2>
             <section class="settings-card" id="profile-management" aria-labelledby="management-title">
@@ -338,13 +351,40 @@
           </div>
         </section>
 
+        <section class="view" id="view-users" data-title="Users" hidden>
+          <section class="account-card" aria-labelledby="users-title">
+            <div class="card-heading"><h2 id="users-title">Users</h2><button id="add-user" type="button" class="accent-action" disabled>Add user</button></div>
+            <p id="user-capacity" class="muted"></p>
+            <p id="users-status" role="status"></p>
+            <ul id="user-list" class="user-list"></ul>
+          </section>
+          <dialog id="user-dialog" class="user-dialog" aria-labelledby="user-dialog-title">
+            <div class="card-heading"><h2 id="user-dialog-title"></h2><button id="close-user-dialog" type="button">Close</button></div>
+            <form id="user-form">
+              <label for="managed-username">Username</label>
+              <input id="managed-username" name="username" type="text" maxlength="32" autocapitalize="none" spellcheck="false" required>
+              <label for="managed-password">Password</label>
+              <input id="managed-password" name="password" type="password" autocomplete="new-password" aria-describedby="managed-password-help">
+              <small id="managed-password-help" class="muted"></small>
+              <p id="user-form-status" role="status"></p>
+              <div class="network-dialog-actions"><button type="submit" class="accent-action">Save user</button></div>
+            </form>
+          </dialog>
+          <dialog id="remove-user-dialog" class="user-dialog" aria-labelledby="remove-user-title">
+            <h2 id="remove-user-title">Delete user</h2>
+            <p id="remove-user-description"></p>
+            <p id="remove-user-status" role="status"></p>
+            <div class="network-dialog-actions"><button id="cancel-remove-user" type="button">Cancel</button><button id="confirm-remove-user" type="button" class="err">Delete user</button></div>
+          </dialog>
+        </section>
+
         <section class="view" id="view-account" data-title="Account" hidden>
           <section class="account-card">
             <div class="card-heading">
               <h2>Account</h2>
               <button type="button" id="change-password" class="accent-action">Change password</button>
             </div>
-            <p class="muted">Signed in as <strong id="whoami-name"></strong>.</p>
+            <p class="muted">Signed in as <strong id="whoami-name"></strong> <span id="whoami-role"></span></p>
             <p id="password-success" class="ok" role="status" aria-live="polite"></p>
           </section>
           <dialog id="password-dialog" aria-labelledby="password-dialog-title">
@@ -365,7 +405,7 @@
           </form>
           </dialog>
 
-          <section class="account-card keys-section" aria-labelledby="keys-title">
+          <section class="account-card keys-section" aria-labelledby="keys-title" data-admin-only hidden>
           <div class="card-heading">
             <h2 id="keys-title">API keys</h2>
             <div class="keys-heading-actions">

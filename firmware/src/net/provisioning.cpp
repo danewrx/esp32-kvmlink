@@ -280,6 +280,12 @@ static bool finishSetup() {
   return true;
 }
 
+static String requestedUsername() {
+  String username = portal->arg("username");
+  username.trim();
+  return username.isEmpty() ? String(DEFAULT_USERNAME) : username;
+}
+
 static void handleValidate() {
   if (!requireActive()) return;
   if (state == State::Connecting || state == State::Connected) {
@@ -295,8 +301,7 @@ static void handleValidate() {
     error = setupWifiError(value, portal->arg("password"));
     field = "ssid";
   } else if (step == "account") {
-    value = portal->arg("username");
-    value.trim();
+    value = requestedUsername();
     error = setupAccountError(value, portal->arg("account_password"), portal->arg("account_confirm"));
     value.toLowerCase();
     field = "username";
@@ -315,8 +320,7 @@ static void handleValidate() {
 }
 
 static void handleClaim() {
-  String username = portal->arg("username");
-  username.trim();
+  String username = requestedUsername();
   String accountPassword = portal->arg("account_password");
   String accountConfirm = portal->arg("account_confirm");
   Serial.printf("Setup: account form submitted for \"%s\"\n", username.c_str());
@@ -361,8 +365,7 @@ static void handleSave() {
   String ssid = requestedSsid();
   bool typed = portal->arg("ssid_manual").length() > 0;
   String password = portal->arg("password");
-  String username = portal->arg("username");
-  username.trim();
+  String username = requestedUsername();
   String accountPassword = portal->arg("account_password");
   String accountConfirm = portal->arg("account_confirm");
   Serial.printf("Setup: form submitted, network \"%s\" (%s), Wi-Fi password length %u, account \"%s\"\n", ssid.c_str(),
