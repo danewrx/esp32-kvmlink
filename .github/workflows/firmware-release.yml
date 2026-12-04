@@ -62,10 +62,13 @@ jobs:
             echo 'Firmware assets are already attached.'
             echo 'attached=true' >> "$GITHUB_OUTPUT"
           fi
+          if [[ "$KVMLINK_OTA_REPO" == "$GITHUB_REPOSITORY" ]] && jq -e '[.assets[].name] | contains(["kvmlink-ota-public.pem"])' <<< "$release" >/dev/null; then
+            echo 'public_key_attached=true' >> "$GITHUB_OUTPUT"
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Derive the public verification key
-        if: steps.release.outputs.attached != 'true'
+        if: steps.release.outputs.attached != 'true' || steps.release.outputs.public_key_attached != 'true'
         env:
           SIGNING_KEY: ${{ secrets.KVMLINK_OTA_SIGNING_KEY }}
         run: |
@@ -112,3 +115,14 @@ jobs:
               --repo "$KVMLINK_OTA_REPO" --title "KVMLink $RELEASE_TAG" \
               --notes "Signed KVMLink firmware for ESP32-S3. Source commit: $SOURCE_COMMIT."
           fi
+      - name: Publish the public verification key
+        if: steps.release.outputs.public_key_attached != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIRROR_TOKEN: ${{ secrets.KVMLINK_OTA_PUBLISH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ "$KVMLINK_OTA_REPO" != "$GITHUB_REPOSITORY" ]]; then
+            export GH_TOKEN="${MIRROR_TOKEN:?Set KVMLINK_OTA_PUBLISH_TOKEN for the public mirror}"
+          fi
+          gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/kvmlink-ota-public.pem" --repo "$KVMLINK_OTA_REPO"
