@@ -2,7 +2,21 @@
 
 [Back to KVMLink](../README.md) · [KVM catalogue](../catalog/README.md) · [API guide](../api/README.md)
 
-## Build and flash
+## Install a release
+
+Install Python 3.12 or newer, connect the board’s **USB-to-UART** port with a data cable, and run the installer from the repository root.
+
+```bash
+python3 tools/flash.py
+```
+
+On Windows, use `py -3 tools/flash.py`. Select the board’s serial port and confirm the installation. The script installs PlatformIO and esptool in `~/.kvmlink/flasher`, verifies the release signature and checksum, prepares the USB files, and flashes the published firmware. The first run downloads the build tools and can take several minutes. Future OTA updates are configured automatically.
+
+The supported board is the **ESP32-S3-DevKitC-1 N16R8**. The script checks the ESP32-S3 chip and 16 MB flash size before writing. Confirm the N16R8 variant on your board.
+
+Use `--version v1.0.0` to install a particular stable release, `--port COM4` or `--port /dev/ttyUSB0` to select a port directly, and `--prepare-only` to verify the downloads and build without accessing a device. Existing Wi-Fi settings, accounts, API keys, and downloaded profiles are kept.
+
+## Build from source
 
 Install [PlatformIO Core](https://docs.platformio.org/en/stable/core/installation/index.html) or use the PlatformIO extension for VS Code. The firmware project is in `firmware/`. Run these commands from the repository root.
 

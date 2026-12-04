@@ -108,6 +108,8 @@ jobs:
       - run: pip install -r tools/api/requirements.txt
       - run: python3 -m unittest discover -s tools/api -p 'test_*.py'
       - run: python3 -m unittest discover -s tools/ota -p 'test_*.py'
+      - run: pip install esptool==4.11.0
+      - run: python3 -m unittest discover -s tools -p 'test_flash.py'
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
