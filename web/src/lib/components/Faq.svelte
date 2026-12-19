@@ -11,7 +11,7 @@
 
 <section id="faq">
 	<div class="wrap sc">
-		<div class="sec-head" use:reveal><h2>Questions.<span class="soft">Answered.</span></h2></div>
+		<div class="sec-head" use:reveal><h2>FAQ</h2></div>
 		<div class="list" use:reveal>
 			{#each qa as [q, a] (q)}
 				<details>
