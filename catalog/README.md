@@ -42,7 +42,7 @@ Profiles can contain up to 16 groups and 62 actions, with a manifest size limit 
 
 ## Host or test a catalogue
 
-KVMLink’s default source is this repository’s `main/catalog/` on `raw.githubusercontent.com`. A custom source can serve the same directory over HTTPS with a certificate the board trusts. In **Settings → Endpoints → Catalogue source**, enter the directory URL or its `index.json` URL. The firmware verifies each download against the size and SHA-256 digest in that index, so use a catalogue source you trust.
+KVMLink’s default source is `https://kvmlink.dane.gg/catalog/`. The website serves the files in this directory from the `main` branch of the GitHub repository, caching them for a few minutes, so a merged change reaches boards without a firmware or site update. A custom source can serve the same directory over HTTPS with a certificate the board trusts (its certificate store covers Let’s Encrypt, DigiCert and Sectigo roots). In **Settings → Endpoints → Catalogue source**, enter the directory URL or its `index.json` URL. The firmware verifies each download against the size and SHA-256 digest in that index, so use a catalogue source you trust.
 
 For a local test with a real board, start the catalogue server from the repository root.
 
