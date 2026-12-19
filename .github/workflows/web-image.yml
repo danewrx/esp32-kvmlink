@@ -1,0 +1,69 @@
+name: Website image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - web/**
+      - README.md
+      - CONTRIBUTING.md
+      - api/README.md
+      - catalog/README.md
+      - docs/firmware-releases.md
+      - firmware/README.md
+      - install.sh
+      - install.ps1
+      - .github/workflows/web-image.yml
+  pull_request:
+    paths:
+      - web/**
+      - README.md
+      - CONTRIBUTING.md
+      - api/README.md
+      - catalog/README.md
+      - docs/firmware-releases.md
+      - firmware/README.md
+      - install.sh
+      - install.ps1
+      - .github/workflows/web-image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: web-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: Build website image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}-web
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=short
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: web/Dockerfile
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
