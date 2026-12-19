@@ -1,10 +1,8 @@
-# Run the website: `docker compose up --build`, then open http://localhost:8080
+
 services:
   web:
-    build:
-      context: ..
-      dockerfile: web/Dockerfile
-    image: kvmlink-web
+    image: ghcr.io/danewrx/kvmlink-web:latest
+    pull_policy: always
     ports:
       - "8080:3000"
     restart: unless-stopped
