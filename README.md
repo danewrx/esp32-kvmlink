@@ -2,7 +2,7 @@
 
 # KVMLink
 
-**Your offline KVM, connected!**
+**An API for offline KVMs**
 
 Control a USB hotkey KVM switch over Wi-Fi with an ESP32-S3.
 

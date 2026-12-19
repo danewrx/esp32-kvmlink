@@ -14,6 +14,7 @@
   <script src="/assets/js/shared/backdrop.js" defer></script>
 </head>
 <body class="auth">
+  <svg class="logo-defs" aria-hidden="true" focusable="false"><defs><linearGradient id="cap-top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="cap-top-0"/><stop offset="1" class="cap-top-1"/></linearGradient><linearGradient id="cap-dish" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="cap-dish-0"/><stop offset="1" class="cap-dish-1"/></linearGradient><linearGradient id="cap-lit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="cap-lit-0"/><stop offset="1" class="cap-lit-1"/></linearGradient><linearGradient id="cap-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="cap-shade-0"/><stop offset="1" class="cap-shade-1"/></linearGradient></defs></svg>
   <noscript><p class="err">This page needs JavaScript.</p></noscript>
   <div id="backdrop" aria-hidden="true" hidden><span class="ambient-wash"></span><span class="ambient-wash"></span></div>
   <main hidden>
@@ -23,7 +24,7 @@
       <form id="login" class="card" aria-busy="true">
         <div class="logo">
           <h1 class="sr-only" data-project-text="name"></h1>
-          <pre class="ascii-logo" data-project-text="loginLogo" aria-hidden="true"></pre>
+          <span class="logo-mark" aria-hidden="true"><svg class="logo-cap" viewBox="0 0 73.31 64" aria-hidden="true"><g stroke-width="2.4" stroke-linejoin="round"><path fill="url(#cap-shade)" stroke="url(#cap-shade)" d="M62.18 25.27L30.76 40.31L28.47 62.8L72.11 41.91Z"/><path fill="url(#cap-lit)" stroke="url(#cap-lit)" d="M30.76 40.31L11.13 16.24L1.2 29.37L28.47 62.8Z"/><path fill="url(#cap-top)" stroke="url(#cap-top)" d="M11.13 16.24L42.55 1.2L62.18 25.27L30.76 40.31Z"/><path fill="url(#cap-dish)" stroke="url(#cap-dish)" stroke-width="1" d="M16.74 17.23L41.25 5.5L56.57 24.28L32.06 36.01Z"/></g><path transform="matrix(21.820 -10.445 13.635 16.715 36.655 20.755)" fill="none" class="cap-legend" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round" d="M-0.17 -0.28V0.28M0.19 -0.28L-0.17 0.06M-0.05 -0.05L0.2 0.28"/></svg><span data-project-text="name"></span></span>
         </div>
         <p id="login-error" class="err" role="alert" hidden></p>
         <div id="login-username" hidden>

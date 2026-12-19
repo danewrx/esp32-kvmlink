@@ -50,9 +50,13 @@ body.auth, body.setup { display: flow-root; isolation: isolate; min-height: 100v
 @keyframes ambient-undertow { from { transform: translate3d(4%, 2%, 0) scale(1); opacity: .45; } to { transform: translate3d(-6%, -4%, 0) scale(1.15); opacity: .8; } }
 @media (prefers-reduced-motion: reduce) { .ambient-wash { animation: none; } }
 
-.ascii-logo { color: light-dark(#000, #fff); -webkit-text-stroke: .15px currentColor; }
-@supports ((background-clip: text) or (-webkit-background-clip: text)) {
-  .brand:hover .ascii-logo { background-image: linear-gradient(110deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 55%, var(--bg)) 25%, var(--accent) 45%, color-mix(in srgb, var(--accent) 55%, white) 60%, var(--accent) 80%, var(--accent) 100%); background-size: 250% 100%; background-clip: text; -webkit-background-clip: text; color: transparent; animation: ascii-shimmer 9s ease-in-out infinite alternate; }
-}
-@keyframes ascii-shimmer { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
-@media (prefers-reduced-motion: reduce) { .brand:hover .ascii-logo { animation: none; } }
+/* Keycap mark + wordmark. The mark is 1cap tall and sits on the baseline, so it spans exactly the capitals in any font. */
+.logo-mark { display: inline-block; font-weight: 700; line-height: 1; letter-spacing: -.02em; white-space: nowrap; color: light-dark(#000, #fff); }
+.logo-cap { height: 1cap; width: auto; margin-right: .3em; vertical-align: baseline; }
+.logo-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+/* Keycap shades keep the accent's hue at fixed lightness, so it reads the same in light and dark themes; grey accents give a grey key. */
+.cap-top-0 { stop-color: oklch(from var(--accent) .777 min(.106, c * 1.6) h); } .cap-top-1 { stop-color: oklch(from var(--accent) .647 min(.148, c * 1.6) h); }
+.cap-dish-0 { stop-color: oklch(from var(--accent) .625 min(.154, c * 1.6) h); } .cap-dish-1 { stop-color: oklch(from var(--accent) .736 min(.122, c * 1.6) h); }
+.cap-lit-0 { stop-color: oklch(from var(--accent) .593 min(.154, c * 1.6) h); } .cap-lit-1 { stop-color: oklch(from var(--accent) .515 min(.138, c * 1.6) h); }
+.cap-shade-0 { stop-color: oklch(from var(--accent) .458 min(.133, c * 1.6) h); } .cap-shade-1 { stop-color: oklch(from var(--accent) .364 min(.109, c * 1.6) h); }
+.logo-cap .cap-legend { stroke: oklch(from var(--accent) .978 .011 h); }

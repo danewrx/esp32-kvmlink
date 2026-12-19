@@ -22,6 +22,7 @@
   <script src="/assets/js/dashboard/kvm-panel.js" defer></script>
 </head>
 <body class="app pending">
+  <svg class="logo-defs" aria-hidden="true" focusable="false"><defs><linearGradient id="cap-top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="cap-top-0"/><stop offset="1" class="cap-top-1"/></linearGradient><linearGradient id="cap-dish" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="cap-dish-0"/><stop offset="1" class="cap-dish-1"/></linearGradient><linearGradient id="cap-lit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="cap-lit-0"/><stop offset="1" class="cap-lit-1"/></linearGradient><linearGradient id="cap-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="cap-shade-0"/><stop offset="1" class="cap-shade-1"/></linearGradient></defs></svg>
   <div id="startup-loading" class="startup-loading" role="status" aria-live="polite">
     <span class="loading-spinner" aria-hidden="true"></span>
     <span class="sr-only">Loading dashboard…</span>
@@ -30,7 +31,7 @@
   <div class="shell">
     <nav class="sidebar" aria-label="Main">
       <div class="nav-group">
-        <a class="brand" href="#home" data-project-label="name"><pre class="nav-logo ascii-logo" data-project-text="loginLogo" aria-hidden="true"></pre></a>
+        <a class="brand" href="#home" data-project-label="name"><span class="logo-mark nav-logo" aria-hidden="true"><svg class="logo-cap" viewBox="0 0 73.31 64" aria-hidden="true"><g stroke-width="2.4" stroke-linejoin="round"><path fill="url(#cap-shade)" stroke="url(#cap-shade)" d="M62.18 25.27L30.76 40.31L28.47 62.8L72.11 41.91Z"/><path fill="url(#cap-lit)" stroke="url(#cap-lit)" d="M30.76 40.31L11.13 16.24L1.2 29.37L28.47 62.8Z"/><path fill="url(#cap-top)" stroke="url(#cap-top)" d="M11.13 16.24L42.55 1.2L62.18 25.27L30.76 40.31Z"/><path fill="url(#cap-dish)" stroke="url(#cap-dish)" stroke-width="1" d="M16.74 17.23L41.25 5.5L56.57 24.28L32.06 36.01Z"/></g><path transform="matrix(21.820 -10.445 13.635 16.715 36.655 20.755)" fill="none" class="cap-legend" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round" d="M-0.17 -0.28V0.28M0.19 -0.28L-0.17 0.06M-0.05 -0.05L0.2 0.28"/></svg></span></a>
         <ul>
           <li><a class="nav-item" href="#home" data-view="home"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span><span>Home</span></a></li>
           <li><a class="nav-item" href="#log" data-view="log"><span class="nav-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg></span><span>Log</span></a></li>
@@ -298,7 +299,7 @@
           <div class="about-intro">
             <div class="about-wordmark">
               <h2 class="sr-only" data-project-text="name"></h2>
-              <pre class="ascii-logo about-ascii" data-project-text="loginLogo" aria-hidden="true"></pre>
+              <span class="logo-mark about-logo" aria-hidden="true"><svg class="logo-cap" viewBox="0 0 73.31 64" aria-hidden="true"><g stroke-width="2.4" stroke-linejoin="round"><path fill="url(#cap-shade)" stroke="url(#cap-shade)" d="M62.18 25.27L30.76 40.31L28.47 62.8L72.11 41.91Z"/><path fill="url(#cap-lit)" stroke="url(#cap-lit)" d="M30.76 40.31L11.13 16.24L1.2 29.37L28.47 62.8Z"/><path fill="url(#cap-top)" stroke="url(#cap-top)" d="M11.13 16.24L42.55 1.2L62.18 25.27L30.76 40.31Z"/><path fill="url(#cap-dish)" stroke="url(#cap-dish)" stroke-width="1" d="M16.74 17.23L41.25 5.5L56.57 24.28L32.06 36.01Z"/></g><path transform="matrix(21.820 -10.445 13.635 16.715 36.655 20.755)" fill="none" class="cap-legend" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round" d="M-0.17 -0.28V0.28M0.19 -0.28L-0.17 0.06M-0.05 -0.05L0.2 0.28"/></svg><span data-project-text="name"></span></span>
             </div>
             <p class="muted" data-project-text="tagline"></p>
           </div>
