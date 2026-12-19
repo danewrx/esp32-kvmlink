@@ -31,7 +31,9 @@ constexpr char ManifestAsset[] = "kvmlink-esp32-s3-devkitc-1-update.json";
 constexpr char ImageAsset[] = "kvmlink-esp32-s3-devkitc-1.bin";
 constexpr char Storage[] = "kvm_ota";
 constexpr uint32_t AutomaticInterval = 6UL * 60 * 60 * 1000;
-constexpr uint32_t DownloadTimeout = 180000;
+constexpr uint32_t DownloadTimeout = 15UL * 60 * 1000;
+constexpr uint32_t StallTimeout = 30000;
+constexpr unsigned MaxFailedResumes = 5;
 constexpr uint32_t VerifyTimeout = 60000;
 constexpr size_t MaxManifest = 1536;
 
@@ -74,7 +76,8 @@ bool validSource(const String &url) {
          url.startsWith("https://objects.githubusercontent.com/");
 }
 
-bool openDownload(const String &source, WiFiClientSecure &client, HTTPClient &http) {
+// `offset` > 0 asks for the rest of the file from that byte (HTTP Range) and requires a 206 reply.
+bool openDownload(const String &source, WiFiClientSecure &client, HTTPClient &http, size_t offset = 0) {
   String url = source;
   client.setCACert(CATALOG_CA);
   client.setHandshakeTimeout(6);
@@ -84,8 +87,9 @@ bool openDownload(const String &source, WiFiClientSecure &client, HTTPClient &ht
   http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
   for (unsigned redirect = 0; redirect <= 4; redirect++) {
     if (url.length() > 4096 || !validSource(url) || !http.begin(client, url)) return false;
+    if (offset) http.addHeader("Range", "bytes=" + String((unsigned long)offset) + "-");
     int status = http.GET();
-    if (status == HTTP_CODE_OK) return true;
+    if (status == (offset ? HTTP_CODE_PARTIAL_CONTENT : HTTP_CODE_OK)) return true;
     String location = http.getLocation();
     http.end();
     if ((status != 301 && status != 302 && status != 303 && status != 307 && status != 308) || !location.length()) return false;
@@ -175,53 +179,84 @@ bool saveAttempt(const char *version) {
 bool install(const Release &release) {
   const esp_partition_t *slot = esp_ota_get_next_update_partition(nullptr);
   if (!slot || release.bytes > slot->size) return false;
-  WiFiClientSecure client;
-  HTTPClient http;
-  if (!openDownload(repositoryUrl() + "download/v" + release.version + "/" + ImageAsset, client, http) ||
-      http.getSize() != (int)release.bytes) return false;
-  WiFiClient *stream = http.getStreamPtr();
-  if (!stream) return false;
+  const String url = repositoryUrl() + "download/v" + release.version + "/" + ImageAsset;
 
   esp_ota_handle_t handle;
-  if (esp_ota_begin(slot, OTA_WITH_SEQUENTIAL_WRITES, &handle) != ESP_OK) return false;
+  if (esp_ota_begin(slot, OTA_WITH_SEQUENTIAL_WRITES, &handle) != ESP_OK) {
+    Serial.println("OTA: could not prepare the update partition");
+    return false;
+  }
   mbedtls_sha256_context hash;
   mbedtls_sha256_init(&hash);
   bool ok = mbedtls_sha256_starts_ret(&hash, 0) == 0;
   uint8_t buffer[2048];
   size_t received = 0;
-  uint32_t started = millis();
-  uint32_t lastData = started;
+  unsigned failedResumes = 0;
+  const uint32_t started = millis();
   while (ok && received < release.bytes) {
-    uint32_t now = millis();
-    if (now - started >= DownloadTimeout || now - lastData >= 5000) break;
-    size_t want = min(sizeof(buffer), release.bytes - received);
-    int waiting = stream->available();
-    if (waiting <= 0) {
-      if (!http.connected()) break;
-      delay(10);
-      continue;
+    if (millis() - started >= DownloadTimeout) {
+      Serial.printf("OTA: download timed out at %u of %u bytes\n", (unsigned)received, (unsigned)release.bytes);
+      ok = false;
+      break;
     }
-    int count = stream->read(buffer, min(want, (size_t)waiting));
-    if (count <= 0) { delay(1); continue; }
-    ok = mbedtls_sha256_update_ret(&hash, buffer, count) == 0 && esp_ota_write(handle, buffer, count) == ESP_OK;
-    received += count;
-    lastData = millis();
-    {
-      Lock lock;
-      progress = received * 100 / release.bytes;
+    const size_t before = received;
+    WiFiClientSecure client;
+    HTTPClient http;
+    WiFiClient *stream = nullptr;
+    if (openDownload(url, client, http, received) && http.getSize() == (int)(release.bytes - received)) {
+      stream = http.getStreamPtr();
+    } else {
+      Serial.printf("OTA: could not open the image from byte %u\n", (unsigned)received);
     }
-    delay(1);
+    uint32_t lastData = millis();
+    while (ok && stream && received < release.bytes) {
+      uint32_t now = millis();
+      if (now - lastData >= StallTimeout || now - started >= DownloadTimeout) break;
+      size_t want = min(sizeof(buffer), release.bytes - received);
+      int waiting = stream->available();
+      if (waiting <= 0) {
+        if (!http.connected()) break;
+        delay(10);
+        continue;
+      }
+      int count = stream->read(buffer, min(want, (size_t)waiting));
+      if (count <= 0) { delay(1); continue; }
+      ok = mbedtls_sha256_update_ret(&hash, buffer, count) == 0 && esp_ota_write(handle, buffer, count) == ESP_OK;
+      if (!ok) Serial.println("OTA: could not write the update partition");
+      received += count;
+      lastData = millis();
+      {
+        Lock lock;
+        progress = received * 100 / release.bytes;
+      }
+      delay(1);
+    }
+    http.end();
+    if (!ok || received >= release.bytes) break;
+    failedResumes = received > before ? 0 : failedResumes + 1;
+    Serial.printf("OTA: download interrupted at %u of %u bytes, resuming\n", (unsigned)received, (unsigned)release.bytes);
+    if (failedResumes >= MaxFailedResumes) {
+      Serial.println("OTA: giving up after repeated attempts without progress");
+      ok = false;
+      break;
+    }
+    delay(2000);
   }
   uint8_t digest[SHA256_LEN];
-  ok = ok && received == release.bytes && mbedtls_sha256_finish_ret(&hash, digest) == 0 &&
-       constantTimeEqual(digest, release.digest, sizeof(digest));
+  ok = ok && received == release.bytes && mbedtls_sha256_finish_ret(&hash, digest) == 0;
+  if (ok && !constantTimeEqual(digest, release.digest, sizeof(digest))) {
+    Serial.println("OTA: image checksum does not match the signed manifest");
+    ok = false;
+  }
   mbedtls_sha256_free(&hash);
-  http.end();
   if (!ok) {
     esp_ota_abort(handle);
     return false;
   }
-  if (esp_ota_end(handle) != ESP_OK || !saveAttempt(release.version)) return false;
+  if (esp_ota_end(handle) != ESP_OK || !saveAttempt(release.version)) {
+    Serial.println("OTA: could not finalise the update");
+    return false;
+  }
   {
     Lock lock;
     lastAttempt = release.version;
