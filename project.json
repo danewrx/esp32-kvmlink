@@ -35,7 +35,7 @@
     "donationThanks": "If {name} is useful to you, consider supporting its development. Sharing the project, reporting bugs and contributing are just as welcome. Thank you for being part of it.",
     "supportNote": "For bugs and recurring issues, please use GitHub. For setup help, general questions or a chat with the community, join Discord. When asking for help, include your firmware version, KVM model and a clear description of the issue. Check existing discussions first; support is community-led and a response is not guaranteed.",
     "shareIntro": "A recommendation or a star helps others discover {name}.",
-    "websiteDescription": "Read the documentation, find supported hardware and get the install command.",
+    "websiteDescription": "Read the guides, the API documentation and the list of supported hardware.",
     "githubDescription": "Explore the source code, contribute changes or report an issue.",
     "discordDescription": "Chat with the community, share your setup and get help."
   },
@@ -52,7 +52,7 @@
     "maintainer.username": "GitHub username for the avatar/profile link; excluded from the fetched list to avoid duplicates.",
     "maintainer.role": "Subtitle beneath the featured maintainer’s username.",
     "links": "External destinations for the support and donation options.",
-    "links.website": "Website and docs option in Support/Contribute.",
+    "links.website": "Docs option in Support/Contribute; opens the website.",
     "links.discord": "Discord option in Support/Contribute.",
     "links.sponsors": "GitHub Sponsors option in Donate.",
     "links.kofi": "Ko-fi option in Donate.",
@@ -73,7 +73,7 @@
     "text.donationThanks": "Second paragraph below the donation and share cards.",
     "text.supportNote": "Guidance below the GitHub and Discord options in Support/Contribute.",
     "text.shareIntro": "Introduction in the Share the project card in Donate.",
-    "text.websiteDescription": "Description inside the Website option in Support/Contribute.",
+    "text.websiteDescription": "Description inside the Docs option in Support/Contribute.",
     "text.githubDescription": "Description inside the GitHub option in Support/Contribute.",
     "text.discordDescription": "Description inside the Discord option in Support/Contribute."
   }
