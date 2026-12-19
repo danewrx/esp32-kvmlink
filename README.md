@@ -4,6 +4,7 @@
   <source media="(prefers-color-scheme: dark)" srcset="assets/logo/kvmlink-logo-dark.svg">
   <img src="assets/logo/kvmlink-logo-light.svg" alt="KVMLink" width="420">
 </picture>
+<br><br>
 
 **An API for offline KVMs**
 
