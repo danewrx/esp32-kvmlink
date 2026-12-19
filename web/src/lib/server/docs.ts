@@ -1,4 +1,4 @@
-import { Marked, type Tokens } from 'marked';
+import { Marked, type Token, type Tokens } from 'marked';
 import { resolve } from '$app/paths';
 import { DOCS, type DocMeta } from '../docs-meta';
 import readme from '../../../../README.md?raw';
@@ -15,9 +15,12 @@ export type Heading = { depth: number; text: string; id: string };
 export type Related = { text: string; href: string };
 export type Doc = { meta: DocMeta; html: string; headings: Heading[]; related: Related[] };
 
-// GitHub-style heading ids, so in-page links like #hardware-and-profiles keep working.
-const slugify = (s: string) =>
-	s.toLowerCase().replace(/<[^>]+>/g, '').replace(/[^\p{L}\p{N}\s-]/gu, '').trim().replace(/\s/g, '-');
+// GitHub-style heading ids, so in-page links like #hardware-and-profiles keep working. Works on plain text, never on HTML.
+const slugify = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').trim().replace(/\s/g, '-');
+
+// The text of inline tokens without any markup, for heading ids and the "On this page" list.
+const plain = (tokens: Token[]): string =>
+	tokens.map((t) => ('tokens' in t && t.tokens ? plain(t.tokens) : 'text' in t ? String(t.text) : '')).join('');
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -50,7 +53,9 @@ function flowchart(src: string): string | undefined {
 
 // Links to other repo markdown files become docs pages; any other repo path points at GitHub.
 function rewrite(href: string, from: string): string {
-	if (/^([a-z]+:|#|\/\/)/i.test(href)) return href;
+	// Only web and mail links pass through; anything else (javascript:, data: ...) is neutralised.
+	if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return /^(https?|mailto):/i.test(href) ? href : '#';
+	if (/^(#|\/\/)/.test(href)) return href;
 	const [pathPart, hash = ''] = href.split('#');
 	const dir = from.split('/').slice(0, -1);
 	const parts: string[] = [];
@@ -93,17 +98,18 @@ export function render(slug: string): Doc | undefined {
 		renderer: {
 			heading({ tokens, depth }: Tokens.Heading) {
 				const text = this.parser.parseInline(tokens);
-				const id = slugify(text);
-				if (depth === 2 || depth === 3) headings.push({ depth, text: text.replace(/<[^>]+>/g, ''), id });
+				const label = plain(tokens);
+				const id = slugify(label);
+				if (depth === 2 || depth === 3) headings.push({ depth, text: label, id });
 				return `<h${depth} id="${id}"><a class="anchor" href="#${id}" aria-label="Link to this section">#</a>${text}</h${depth}>`;
 			},
 			code({ text, lang }: Tokens.Code) {
 				const diagram = lang === 'mermaid' ? flowchart(text) : undefined;
 				return diagram ?? `<pre><code>${escapeHtml(text)}</code></pre>`;
 			},
-			// Raw HTML in the markdown is escaped, except a few harmless tags.
+			// Raw HTML in the markdown is escaped, except a few bare tags with no attributes.
 			html({ text }: Tokens.HTML | Tokens.Tag) {
-				return text.replace(/<(?!\/?(br|kbd|details|summary)\b)/gi, '&lt;');
+				return /^<\/?(br|kbd|details|summary)\s*\/?>$/i.test(text) ? text : escapeHtml(text);
 			}
 		}
 	});

@@ -10,7 +10,7 @@
 
 Control a USB hotkey KVM switch over Wi-Fi with an ESP32-S3.
 
-[Get started](firmware/README.md) · [Supported hardware](#hardware-and-profiles) · [KVM catalogue](catalog/README.md) · [API guide](api/README.md) · [Contributing](CONTRIBUTING.md)
+[Get started](firmware/README.md) · [Supported hardware](#hardware-and-profiles) · [KVM catalogue](catalog/README.md) · [API guide](api/README.md) · [Contributing](CONTRIBUTING.md) · [Website](https://kvmlink.dane.gg)
 
 </div>
 
@@ -83,6 +83,8 @@ python3 tools/web/dev-server.py --mock
 Open [localhost:8080](http://127.0.0.1:8080/) and use the mock password `password123`. Try the [setup wizard](http://127.0.0.1:8080/setup) or switch scenarios in the [dev controls](http://127.0.0.1:8080/__dev).
 
 ## Community
+
+The same guides are on the website at [kvmlink.dane.gg](https://kvmlink.dane.gg/docs), along with the supported hardware and the install command.
 
 Report bugs on [GitHub Issues](https://github.com/danewrx/esp32-kvmlink/issues). Include your board, KVM model, firmware version, and steps to reproduce the problem. See [Contributing](CONTRIBUTING.md) to help with firmware, dashboard, profile, or documentation changes.
 
