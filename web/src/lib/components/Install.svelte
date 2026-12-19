@@ -24,7 +24,8 @@
 			<ol>
 				<li>
 					<span class="n">1</span>
-					<div>
+					<div class="card">
+						<h3>Flash the firmware</h3>
 						<p>Connect the board's USB-to-UART port and run the installer (Python 3.12 or newer):</p>
 						<div class="tabs" role="tablist" aria-label="Operating system">
 							{#each oses as o (o.id)}
@@ -38,36 +39,47 @@
 				</li>
 				<li>
 					<span class="n">2</span>
-					<p>Plug the board's native USB port into your KVM's keyboard port.</p>
+					<div class="card">
+						<h3>Plug it into your KVM</h3>
+						<p>Plug the board's native USB port into your KVM's keyboard port.</p>
+					</div>
 				</li>
 				<li>
 					<span class="n">3</span>
-					<p>Join the <code>KVMLink-Setup-XXXX</code> Wi-Fi network and follow the setup wizard.</p>
+					<div class="card">
+						<h3>Set up Wi-Fi</h3>
+						<p>Join the <code>KVMLink-Setup-XXXX</code> Wi-Fi network and follow the setup wizard.</p>
+					</div>
 				</li>
 			</ol>
 		</div>
 		<p class="links">
-			<a href="{R}/releases/latest" target="_blank" rel="noopener noreferrer">Latest release</a>
-			<a href="{resolve('/docs')}/setup">Setup guide</a>
-			<a href="{resolve('/docs')}/api">API guide</a>
+			<a class="btn btn-light" href="{R}/releases/latest" target="_blank" rel="noopener noreferrer">Latest release ↗</a>
+			<a class="btn btn-light" href="{resolve('/docs')}/setup">Setup guide →</a>
+			<a class="btn btn-light" href="{resolve('/docs')}/api">API guide →</a>
 		</p>
 	</div>
 </section>
 
 <style>
-		.panel { max-width: 720px; margin-inline: auto; }
-		.panel :global(pre) { white-space: pre-wrap; overflow-wrap: anywhere; }
-	ol { display: grid; gap: 28px; }
-	li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 16px; }
-	.n { font: 500 15px/1.7 var(--mono); color: var(--muted); }
-	li p { color: var(--ink-2); }
-	li :global(.code) { margin-top: 14px; }
+	.panel { max-width: 760px; margin-inline: auto; }
+	.panel :global(pre) { white-space: pre-wrap; overflow-wrap: anywhere; }
+	ol { display: grid; gap: 16px; }
+	/* A key-shaped number badge per step, joined by a line down the left. */
+	li { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 20px; }
+	li:not(:last-child)::before { content: ''; position: absolute; left: 19px; top: 46px; bottom: -14px; width: 2px; background: linear-gradient(var(--line-2), transparent); }
+	.n { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: linear-gradient(color-mix(in srgb, var(--accent) 20%, #1a1a1a), color-mix(in srgb, var(--accent) 9%, #141414)); color: var(--accent); font: 600 16px var(--mono); box-shadow: inset 0 1px rgb(255 255 255 / .16), 0 3px 0 color-mix(in srgb, var(--accent) 28%, #000); }
+	.card { min-width: 0; padding: 22px 24px; border: 1px solid var(--line); border-radius: 14px; background: rgb(255 255 255 / .03); }
+	.card h3 { font-size: 16px; margin-bottom: 6px; }
+	.card p { color: var(--muted); }
+	.card :global(.code) { margin-top: 14px; }
 	code { font: 14px var(--mono); background: var(--card-2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
 	:global(.code) code { background: none; border: 0; padding: 0; }
-	.tabs { display: flex; gap: 4px; margin-top: 14px; padding: 4px; width: fit-content; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line); }
+	.tabs { display: flex; gap: 4px; margin-top: 16px; padding: 4px; width: fit-content; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line); }
 	.tabs button { border: 0; background: none; padding: 6px 14px; border-radius: 9px; font: 500 14px/1.4 var(--sans); color: var(--muted); cursor: pointer; }
 	.tabs button[aria-selected='true'] { background: var(--accent-soft); color: var(--accent); }
 	.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-	.links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 28px; margin-top: 28px; }
-	.links a { color: var(--accent-ink); text-underline-offset: 3px; }
+	.links { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 40px; }
+	.links .btn { height: 40px; padding: 0 18px; font-size: 13.5px; }
+	@media (max-width: 560px) { li { grid-template-columns: 1fr; } li::before, .n { display: none; } .card { padding: 18px; } }
 </style>
