@@ -29,6 +29,7 @@ EMBEDDED(js_shared_project_ui_js);
 EMBEDDED(js_shared_project_js);
 EMBEDDED(js_vendor_qrcode_min_js);
 EMBEDDED(images_brands_tesmart_png);
+EMBEDDED(images_logo_kvmlink_mark_svg);
 EMBEDDED(images_kvm_tesmart_dks202_m24_jpg);
 EMBEDDED(images_kvm_tesmart_dks203_m24_jpg);
 EMBEDDED(js_dashboard_app_js);
@@ -57,6 +58,7 @@ static const Asset ASSETS[] = {
   {"/assets/js/shared/project.js", "text/javascript; charset=utf-8", _binary_web_js_shared_project_js_start, _binary_web_js_shared_project_js_end},
   {"/assets/js/vendor/qrcode.min.js", "text/javascript; charset=utf-8", _binary_web_js_vendor_qrcode_min_js_start, _binary_web_js_vendor_qrcode_min_js_end},
   {"/assets/images/brands/tesmart.png", "image/png", _binary_web_images_brands_tesmart_png_start, _binary_web_images_brands_tesmart_png_end},
+  {"/assets/images/logo/kvmlink-mark.svg", "image/svg+xml", _binary_web_images_logo_kvmlink_mark_svg_start, _binary_web_images_logo_kvmlink_mark_svg_end},
   {"/assets/images/kvm/tesmart/dks202-m24.jpg", "image/jpeg", _binary_web_images_kvm_tesmart_dks202_m24_jpg_start, _binary_web_images_kvm_tesmart_dks202_m24_jpg_end},
   {"/assets/images/kvm/tesmart/dks203-m24.jpg", "image/jpeg", _binary_web_images_kvm_tesmart_dks203_m24_jpg_start, _binary_web_images_kvm_tesmart_dks203_m24_jpg_end},
   {"/assets/js/shared/theme.js",     "text/javascript; charset=utf-8", _binary_web_js_shared_theme_js_start,       _binary_web_js_shared_theme_js_end},
