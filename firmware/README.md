@@ -10,7 +10,7 @@ Install Python 3.12 or newer, connect the board’s **USB-to-UART** port with a 
 python3 tools/flash.py
 ```
 
-On Windows, use `py -3 tools/flash.py`. Select the board’s serial port and confirm the installation. The script installs PlatformIO and esptool in `~/.kvmlink/flasher`, verifies the release signature and checksum, prepares the USB files, and flashes the published firmware. The first run downloads the build tools and can take several minutes. Future OTA updates are configured automatically.
+On Windows, use `py -3 tools/flash.py`. Select the board’s serial port and confirm the installation. The script installs its tools in `~/.kvmlink/flasher`, verifies the release signature and checksum, and flashes the release's signed USB bundle. Releases published before the bundle existed are prepared with PlatformIO instead, which downloads build tools and can take several minutes on the first run. Future OTA updates are configured automatically.
 
 The supported board is the **ESP32-S3-DevKitC-1 N16R8**. The script checks the ESP32-S3 chip and 16 MB flash size before writing. Confirm the N16R8 variant on your board.
 

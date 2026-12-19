@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import zipfile
 from urllib.request import Request, urlopen
 import venv
 
@@ -19,6 +21,7 @@ REPOSITORY = "danewrx/esp32-kvmlink"
 BOARD = "esp32-s3-devkitc-1"
 STEM = "kvmlink-" + BOARD
 PACKAGES = {"platformio": "6.2.0", "esptool": "4.11.0"}
+FLASH_SIZE = 16 * 1024 * 1024
 
 
 def fetch(url, limit):
@@ -107,6 +110,35 @@ def verify_release(firmware, envelope, key_pem, version):
         raise ValueError("The signed manifest does not match the requested firmware.")
     if len(firmware) < 24 or firmware[0] != 0xE9 or firmware[12:14] != b"\x09\x00":
         raise ValueError("The release image is not an ESP32-S3 application.")
+    return manifest
+
+
+def usb_bundle_name(tag):
+    return f"{STEM}-{tag}-usb.zip"
+
+
+def read_usb_bundle(archive, firmware, directory):
+    """Unpack the release's USB bundle and return esptool's write_flash arguments.
+    The archive's checksum is already verified against the signed manifest."""
+    with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+        layout = json.loads(bundle.read("firmware/flash.json"))
+        if (layout["chip"] != "esp32s3" or layout["flashMode"] not in ("qio", "qout", "dio", "dout")
+                or not re.fullmatch(r"\d{2,3}m", layout["flashFreq"]) or layout["flashSize"] != "16MB"):
+            raise ValueError("The USB bundle's flash settings are not for this board.")
+        arguments = ["--flash_mode", layout["flashMode"], "--flash_freq", layout["flashFreq"], "--flash_size", layout["flashSize"]]
+        for image in layout["images"]:
+            name, offset = image["file"], image["offset"]
+            if not re.fullmatch(r"[A-Za-z0-9_.-]+", name) or not re.fullmatch(r"0x[0-9a-f]+", offset) or int(offset, 16) >= FLASH_SIZE:
+                raise ValueError("The USB bundle lists an unexpected image.")
+            content = bundle.read("firmware/" + name)
+            if name == "kvmlink.bin" and content != firmware:
+                raise ValueError("The USB bundle's application does not match the signed firmware.")
+            path = directory / name
+            path.write_bytes(content)
+            arguments += [offset, str(path)]
+    if "kvmlink.bin" not in (image["file"] for image in layout["images"]):
+        raise ValueError("The USB bundle does not include the application.")
+    return arguments
 
 
 def prepare_release(tag, directory):
@@ -124,11 +156,22 @@ def prepare_release(tag, directory):
     firmware = fetch(assets[STEM + ".bin"], 0x640000)
     envelope = fetch(assets[STEM + "-update.json"], 4096)
     key = fetch(assets["kvmlink-ota-public.pem"], 1024)
-    verify_release(firmware, envelope, key, tag[1:])
+    manifest = verify_release(firmware, envelope, key, tag[1:])
     image = directory / (STEM + ".bin")
     image.write_bytes(firmware)
     public_key = directory / "kvmlink-ota-public.pem"
     public_key.write_bytes(key)
+    bundle = usb_bundle_name(tag)
+    if bundle in assets:
+        # Newer releases ship the bootloader and partition files, so nothing needs building.
+        archive = fetch(assets[bundle], 16 * 1024 * 1024)
+        if manifest.get("usbSha256") != hashlib.sha256(archive).hexdigest():
+            raise ValueError("The USB bundle does not match the signed manifest.")
+        usb = directory / "usb"
+        usb.mkdir()
+        arguments = read_usb_bundle(archive, firmware, usb)
+        print("Firmware signature and checksum verified.", flush=True)
+        return tag, None, image, public_key, arguments
     archive = directory / "source.tar.gz"
     archive.write_bytes(fetch(f"https://codeload.github.com/{REPOSITORY}/tar.gz/refs/tags/{tag}", 32 * 1024 * 1024))
     source = directory / "source"
@@ -141,7 +184,7 @@ def prepare_release(tag, directory):
     if len(roots) != 1 or not (roots[0] / "firmware/platformio.ini").is_file():
         raise ValueError("The release source archive has an unexpected layout.")
     print("Firmware signature and checksum verified.", flush=True)
-    return tag, roots[0], image, public_key
+    return tag, roots[0], image, public_key, None
 
 
 def install(args, cache):
@@ -156,7 +199,17 @@ def install(args, cache):
         check_board(port)
 
     with tempfile.TemporaryDirectory(prefix="kvmlink-flash-") as temporary:
-        tag, source, image, public_key = prepare_release(args.version, Path(temporary))
+        tag, source, image, public_key, usb = prepare_release(args.version, Path(temporary))
+        if usb:
+            if args.prepare_only:
+                print(f"KVMLink {tag} verified and prepared successfully.")
+                return
+            subprocess.run([sys.executable, "-m", "esptool", "--chip", "esp32s3", "--port", port, "--baud", "460800",
+                            "--before", "default_reset", "--after", "hard_reset", "write_flash", "-z", *usb], check=True)
+            print(f"KVMLink {tag} installed with OTA updates enabled.")
+            print("Join the board's setup Wi-Fi to configure a new device. Existing devices keep their saved settings.")
+            return
+        # Older releases: build the USB files from the tagged source with PlatformIO.
         environment = dict(
             os.environ,
             PLATFORMIO_CORE_DIR=str(cache / "platformio"),

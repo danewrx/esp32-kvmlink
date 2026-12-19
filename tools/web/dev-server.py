@@ -41,7 +41,7 @@ catalog_builder = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(catalog_builder)
 
 PAGES = {"/": "index.html", "/login": "login.html", "/setup": "setup.html", "/docs": "docs.html"}
-TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".jpg": "image/jpeg", ".png": "image/png"}
+TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml"}
 CATALOG_TYPES = {".json": "application/json", ".jpg": TYPES[".jpg"], ".png": TYPES[".png"]}
 
 # What the board sends with every page, so a change the real device would block is blocked here too.
@@ -1133,7 +1133,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, body, content_type, SECURITY_HEADERS)
             return True
         name = PAGES.get(path)
-        if not name and path.startswith("/assets/") and path.endswith((".css", ".js", ".jpg", ".png")):
+        if not name and path.startswith("/assets/") and path.endswith((".css", ".js", ".jpg", ".png", ".svg")):
             name = path.removeprefix("/assets/")
             if ".." in name.split("/"):
                 return False
