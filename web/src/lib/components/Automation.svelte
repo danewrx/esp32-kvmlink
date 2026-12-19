@@ -5,10 +5,9 @@
 	import MockTerminal from './mock/MockTerminal.svelte';
 </script>
 
-<section id="automation">
-	<div class="wrap">
-		<div class="band" use:reveal>
+<article id="automation" class="band" use:reveal>
 			<div class="head">
+				<p class="eyebrow">Automation</p>
 				<h2>Automate anything.<span class="soft">It's just HTTP.</span></h2>
 				<p>
 					Create a scoped API key in the dashboard, then call it from a Stream Deck, a launcher like rofi, Home
@@ -22,14 +21,13 @@
 					<MockKeys />
 				</div>
 			</div>
-		</div>
-	</div>
-</section>
+</article>
 
 <style>
-	.band { background: var(--card); border: 1px solid var(--line); color: var(--ink); border-radius: 16px; padding: clamp(28px, 6vw, 80px); background-image: radial-gradient(60% 50% at 80% 0%, rgb(240 160 165 / .12), transparent); }
+		.band { scroll-margin-top: 80px; background: var(--glass); backdrop-filter: blur(18px); border: 1px solid var(--line); border-radius: 16px; padding: clamp(24px, 5vw, 64px); }
 	.head { max-width: 640px; }
-	.head p { color: var(--muted); margin-top: 20px; font-size: 17px; }
+	h2 { font-size: clamp(30px, 3.6vw, 44px); }
+	.head p:not(.eyebrow) { color: var(--muted); margin-top: 20px; font-size: 17px; }
 	.stack { display: grid; gap: 20px; min-width: 0; }
 	.cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; align-items: stretch; margin-top: 48px; }
 	@media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }

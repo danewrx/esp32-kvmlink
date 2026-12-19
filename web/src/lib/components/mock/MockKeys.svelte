@@ -46,7 +46,7 @@
 	.card {
 		--text: #ddd; --control: #202020; --panel: #111; --line: color-mix(in srgb, #ddd 10%, transparent);
 		--ok: #86d49a; --err: #ff9c97; --accent: #f0a0a5;
-		box-sizing: border-box; padding: 1.5em; border: 1px solid var(--line); border-radius: 1em; background: var(--panel); color: var(--text);
+		box-sizing: border-box; padding: 1.5em; border: 1px solid var(--line); border-radius: 1em; background: rgb(17 17 17 / .55); backdrop-filter: blur(18px); color: var(--text);
 		font: clamp(9px, 2.6cqw, 14px) / 1.5 ui-monospace, 'DejaVu Sans Mono', 'Cascadia Mono', Consolas, monospace; text-align: left;
 		box-shadow: 0 24px 48px -20px rgb(0 0 0 / .6);
 	}

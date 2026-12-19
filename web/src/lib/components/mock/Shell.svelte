@@ -63,11 +63,11 @@
 	.nav-item.cur .nav-icon { background: color-mix(in srgb, var(--accent) 15%, transparent); }
 	.icon { width: 1.3em; height: 1.3em; max-width: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 	.content { flex: 1; min-width: 0; }
-	.topbar { display: flex; align-items: center; justify-content: space-between; gap: .75em; padding: 1.1em 1.5em; border-bottom: 1px solid var(--line); }
-	.title { font-size: 1.15em; font-weight: 600; }
+	.topbar { display: flex; align-items: center; justify-content: space-between; gap: .75em; padding: .6em 1.5em; border-bottom: 1px solid var(--line); }
+	.title { font-size: 1em; font-weight: 600; }
 	.pills { display: flex; justify-content: flex-end; gap: .5em; }
 	.pill { display: inline-flex; align-items: center; gap: .45em; padding: .25em .75em; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font-size: .75em; white-space: nowrap; }
-	.pill.kvm { padding: .4em .8em; gap: .65em; font-size: .85em; }
+	.pill.kvm { padding: .25em .7em; gap: .65em; font-size: .85em; }
 	.chev { width: 1em; height: 1em; }
 	.dot { width: .55em; height: .55em; border-radius: 50%; background: var(--err); }
 	.on .dot { background: var(--ok); }

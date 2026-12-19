@@ -3,6 +3,7 @@
 	import MockDashboard from './mock/MockDashboard.svelte';
 	import MockLog from './mock/MockLog.svelte';
 	import MockUpdate from './mock/MockUpdate.svelte';
+	import Automation from './Automation.svelte';
 
 	const rows = [
 		{
@@ -52,12 +53,13 @@
 				</div>
 			</article>
 		{/each}
+		<Automation />
 	</div>
 </section>
 
 <style>
 	.rows { display: grid; gap: 24px; }
-	.row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(32px, 5vw, 64px); align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: clamp(24px, 5vw, 64px); box-shadow: var(--shadow-card); }
+	.row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(32px, 5vw, 64px); align-items: center; background: var(--glass); backdrop-filter: blur(18px); border: 1px solid var(--line); border-radius: 16px; padding: clamp(24px, 5vw, 64px); box-shadow: var(--shadow-card); }
 	.row.flip { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
 	.row.flip .copy { order: 2; }
 	h2 { font-size: clamp(30px, 3.6vw, 44px); }

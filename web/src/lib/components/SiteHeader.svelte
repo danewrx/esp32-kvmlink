@@ -31,12 +31,12 @@
 </header>
 
 <style>
-	header { position: sticky; top: 0; z-index: 50; background: rgb(0 0 0 / .75); backdrop-filter: blur(18px) saturate(1.4); border-bottom: 1px solid transparent; transition: border-color .3s; }
-	header.scrolled { border-bottom-color: var(--line); }
-	.bar { display: flex; align-items: center; gap: 28px; height: 64px; }
+	header { position: sticky; top: 0; z-index: 50; }
+	.bar { position: relative; transform: translateY(20px); max-width: var(--max); display: flex; align-items: center; gap: 28px; height: 64px; box-sizing: border-box; border: 1px solid transparent; border-radius: 16px; transition: max-width .45s var(--ease), transform .45s var(--ease), background .3s, border-color .3s, padding .45s var(--ease), box-shadow .3s; }
+	header.scrolled .bar { max-width: 920px; transform: translateY(12px); padding-inline: 14px 10px; background: rgb(17 17 17 / .78); backdrop-filter: blur(18px); border-color: var(--line); box-shadow: 0 16px 40px -16px rgb(0 0 0 / .8); }
 	.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 17px; text-decoration: none; letter-spacing: -.01em; }
 	.nav { display: flex; gap: 28px; margin-left: auto; }
-	.nav a { text-decoration: none; font-size: 15px; color: var(--ink-2); }
+	.nav a { text-decoration: none; font-size: 14px; color: var(--ink-2); }
 	.nav a:hover { color: var(--ink); }
 	.cta { height: 38px; gap: 8px; padding: 0 16px; font-size: 14px; }
 	.menu { display: none; }
@@ -44,8 +44,9 @@
 	summary::-webkit-details-marker { display: none; }
 	summary span, summary span::before { display: block; width: 18px; height: 2px; background: var(--ink); border-radius: 2px; position: relative; }
 	summary span::before { content: ""; top: -6px; box-shadow: 0 12px var(--ink); }
-	.menu nav { position: absolute; left: 0; right: 0; top: 64px; display: grid; background: #000; border-bottom: 1px solid var(--line); box-shadow: 0 20px 30px -20px rgb(0 0 0 / .6); padding: 8px var(--gutter) 16px; }
+	.menu nav { position: absolute; left: 0; right: 0; top: calc(100% + 8px); display: grid; background: #111; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 20px 40px -16px rgb(0 0 0 / .8); padding: 4px 16px 8px; }
 	.menu nav a { padding: 12px 0; text-decoration: none; border-bottom: 1px solid var(--line); }
+	.menu nav a:last-child { border-bottom: 0; }
 	@media (max-width: 820px) {
 		.nav { display: none; }
 		.cta { margin-left: auto; }

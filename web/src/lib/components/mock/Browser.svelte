@@ -22,11 +22,11 @@
 		box-shadow: var(--shadow-win); border: 1px solid var(--line-2);
 		font-family: var(--mono); text-align: left;
 	}
-	.bar { display: flex; align-items: center; justify-content: space-between; padding: 1em 1.4em; background: #1a1a1a; border-bottom: 1px solid var(--line); }
+	.bar { display: flex; align-items: center; justify-content: space-between; padding: .55em 1.2em; background: #1a1a1a; border-bottom: 1px solid var(--line); }
 	.dots { display: flex; gap: .6em; width: 6em; }
 	.dots.ghost { visibility: hidden; }
-	.dots i { width: .95em; height: .95em; border-radius: 50%; background: #3a3a3f; }
-	.url { font: 500 1.05em/1 var(--sans); color: var(--muted); background: #0c0c0c; padding: .55em 3.4em; border-radius: 999px; }
+	.dots i { width: .75em; height: .75em; border-radius: 50%; background: #3a3a3f; }
+	.url { font: 500 .95em/1 var(--sans); color: var(--muted); background: #0c0c0c; padding: .35em 3em; border-radius: 999px; }
 	.body { background: #000; }
 	.crop .body { max-height: 38em; overflow: hidden; }
 </style>

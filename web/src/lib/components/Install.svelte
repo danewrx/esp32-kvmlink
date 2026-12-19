@@ -17,7 +17,7 @@
 </script>
 
 <section id="install">
-	<div class="wrap">
+	<div class="wrap sc">
 		<div class="sec-head" use:reveal><h2>Install.<span class="soft">One command to flash.</span></h2></div>
 		<div class="panel" use:reveal>
 			<ol>
@@ -54,7 +54,7 @@
 </section>
 
 <style>
-	.panel { max-width: 720px; margin-inline: auto; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: clamp(24px, 5vw, 44px); }
+		.panel { max-width: 720px; margin-inline: auto; }
 	ol { display: grid; gap: 28px; }
 	li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 16px; }
 	.n { font: 500 15px/1.7 var(--mono); color: var(--muted); }

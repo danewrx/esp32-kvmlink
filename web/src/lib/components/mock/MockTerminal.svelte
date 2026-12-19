@@ -16,8 +16,8 @@
 </div>
 
 <style>
-	.term { background: #0c0c0e; border: 1px solid #2a2a2e; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 48px -20px rgb(0 0 0 / .55); text-align: left; }
-	.bar { display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; background: #1a1a1c; border-bottom: 1px solid #2a2a2e; }
+	.term { background: rgb(12 12 14 / .55); backdrop-filter: blur(18px); border: 1px solid #2a2a2e; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 48px -20px rgb(0 0 0 / .55); text-align: left; }
+	.bar { display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; background: rgb(255 255 255 / .04); border-bottom: 1px solid #2a2a2e; }
 	.dots { display: flex; gap: 6px; width: 58px; }
 	.dots i { width: 10px; height: 10px; border-radius: 50%; background: #3a3a40; }
 	.t { font: 500 12px/1 var(--sans); color: #8a8a92; }

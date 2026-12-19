@@ -3,7 +3,6 @@
 	import SiteHeader from '../lib/components/SiteHeader.svelte';
 	import Hero from '../lib/components/Hero.svelte';
 	import Features from '../lib/components/Features.svelte';
-	import Automation from '../lib/components/Automation.svelte';
 	import Hardware from '../lib/components/Hardware.svelte';
 	import Install from '../lib/components/Install.svelte';
 	import Faq from '../lib/components/Faq.svelte';
@@ -34,7 +33,6 @@
 <main id="main">
 	<Hero />
 	<Features />
-	<Automation />
 	<Hardware />
 	<Install />
 	<Faq />

@@ -25,7 +25,7 @@
 </div>
 
 <style>
-	.rofi { height: 0; min-height: max(100%, 22em); display: flex; flex-direction: column; box-sizing: border-box; padding: 14px; border: 1px solid #2a2a2e; border-radius: 14px; background: #1b1b1e; color: #e6e6ea; font: 15px/1.3 var(--mono); box-shadow: 0 24px 48px -20px rgb(0 0 0 / .55); text-align: left; }
+	.rofi { height: 0; min-height: max(100%, 22em); display: flex; flex-direction: column; box-sizing: border-box; padding: 14px; border: 1px solid #2a2a2e; border-radius: 14px; background: rgb(27 27 30 / .55); backdrop-filter: blur(18px); color: #e6e6ea; font: 15px/1.3 var(--mono); box-shadow: 0 24px 48px -20px rgb(0 0 0 / .55); text-align: left; }
 	.prompt { display: flex; gap: 12px; padding: 4px 6px 12px; }
 	.k { font-weight: 600; }
 	.ph { opacity: .4; }
