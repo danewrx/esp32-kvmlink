@@ -97,6 +97,7 @@ jobs:
           unset SIGNING_KEY
           python3 tools/ota/package_release.py --tag "$RELEASE_TAG" \
             --image firmware/.pio/build/esp32-s3-devkitc-1/firmware.bin \
+            --flash-layout firmware/.pio/build/esp32-s3-devkitc-1/flash.json \
             --signing-key "$signing_key" --output "$RUNNER_TEMP/kvmlink-release"
       - name: Publish signed update
         if: steps.release.outputs.attached != 'true'
@@ -108,10 +109,10 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/kvmlink-release"
           if [[ "$KVMLINK_OTA_REPO" == "$GITHUB_REPOSITORY" ]]; then
-            gh release upload "$RELEASE_TAG" kvmlink-esp32-s3-devkitc-1.bin kvmlink-esp32-s3-devkitc-1-update.json --repo "$KVMLINK_OTA_REPO"
+            gh release upload "$RELEASE_TAG" kvmlink-esp32-s3-devkitc-1.bin kvmlink-esp32-s3-devkitc-1-update.json kvmlink-esp32-s3-devkitc-1-"$RELEASE_TAG"-usb.zip --repo "$KVMLINK_OTA_REPO"
           else
             export GH_TOKEN="${MIRROR_TOKEN:?Set KVMLINK_OTA_PUBLISH_TOKEN for the public mirror}"
-            gh release create "$RELEASE_TAG" kvmlink-esp32-s3-devkitc-1.bin kvmlink-esp32-s3-devkitc-1-update.json \
+            gh release create "$RELEASE_TAG" kvmlink-esp32-s3-devkitc-1.bin kvmlink-esp32-s3-devkitc-1-update.json kvmlink-esp32-s3-devkitc-1-"$RELEASE_TAG"-usb.zip \
               --repo "$KVMLINK_OTA_REPO" --title "KVMLink $RELEASE_TAG" \
               --notes "Signed KVMLink firmware for ESP32-S3. Source commit: $SOURCE_COMMIT."
           fi

@@ -8,6 +8,7 @@ import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
+import zipfile
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -80,6 +81,48 @@ class InstallerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary, patch.object(flash, "fetch", side_effect=downloads):
             with self.assertRaisesRegex(ValueError, "unsupported file entries"):
                 flash.prepare_release("v1.0.0", Path(temporary))
+
+    def usb_bundle(self, application=None, layout=None):
+        layout = layout or {"chip": "esp32s3", "flashMode": "dio", "flashFreq": "80m", "flashSize": "16MB",
+                            "images": [{"offset": "0x0", "file": "bootloader.bin"}, {"offset": "0x10000", "file": "kvmlink.bin"}]}
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as bundle:
+            bundle.writestr("firmware/flash.json", json.dumps(layout))
+            bundle.writestr("firmware/bootloader.bin", b"boot")
+            bundle.writestr("firmware/kvmlink.bin", self.image if application is None else application)
+        return archive.getvalue()
+
+    def release_with_bundle(self, bundle, signed_hash):
+        self.manifest["usbSha256"] = signed_hash
+        release = {
+            "tag_name": "v1.0.0", "draft": False, "prerelease": False,
+            "assets": [{"name": name, "browser_download_url": "https://github.com/" + name}
+                       for name in (flash.STEM + ".bin", flash.STEM + "-update.json", "kvmlink-ota-public.pem", flash.usb_bundle_name("v1.0.0"))],
+        }
+        return [json.dumps(release).encode(), self.image, self.envelope(), self.public, bundle]
+
+    def test_signed_usb_bundle_gives_esptool_arguments_without_a_source_build(self):
+        bundle = self.usb_bundle()
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch.object(flash, "fetch", side_effect=self.release_with_bundle(bundle, hashlib.sha256(bundle).hexdigest())):
+            tag, source, _, _, arguments = flash.prepare_release("v1.0.0", Path(temporary))
+            self.assertEqual(("v1.0.0", None), (tag, source))
+            self.assertEqual(["--flash_mode", "dio", "--flash_freq", "80m", "--flash_size", "16MB"], arguments[:6])
+            self.assertEqual(["0x0", "0x10000"], arguments[6::2])
+            self.assertEqual(self.image, Path(arguments[-1]).read_bytes())
+
+    def test_usb_bundle_must_match_the_signed_hash_and_firmware(self):
+        bundle = self.usb_bundle()
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch.object(flash, "fetch", side_effect=self.release_with_bundle(bundle, "0" * 64)):
+            with self.assertRaisesRegex(ValueError, "signed manifest"):
+                flash.prepare_release("v1.0.0", Path(temporary))
+        with tempfile.TemporaryDirectory() as temporary, self.assertRaisesRegex(ValueError, "signed firmware"):
+            flash.read_usb_bundle(self.usb_bundle(application=b"other"), self.image, Path(temporary))
+        unsafe = {"chip": "esp32s3", "flashMode": "dio", "flashFreq": "80m", "flashSize": "16MB",
+                  "images": [{"offset": "0x0", "file": "../bootloader.bin"}]}
+        with tempfile.TemporaryDirectory() as temporary, self.assertRaisesRegex(ValueError, "unexpected image"):
+            flash.read_usb_bundle(self.usb_bundle(layout=unsafe), self.image, Path(temporary))
 
 
 if __name__ == "__main__":
