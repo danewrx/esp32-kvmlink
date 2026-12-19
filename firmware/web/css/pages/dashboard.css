@@ -217,6 +217,7 @@ tr.inactive td { opacity: .55; }
 .support-list { display: grid; gap: .85rem; margin: 0; padding: 0; list-style: none; }
 .support-card { --support-color: #9959db; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .4rem 1rem; box-sizing: border-box; width: 100%; text-align: left; padding: 1.1rem; border: 1px solid var(--line); border-radius: 1rem; background: linear-gradient(115deg, color-mix(in srgb, var(--support-color) 12%, var(--panel)), var(--panel) 60%); color: var(--text); text-decoration: none; }
 .support-discord { --support-color: #5865f2; }
+.support-website { --support-color: var(--accent); }
 .support-card:disabled { opacity: 1; cursor: default; }
 .support-card:disabled:hover { border-color: var(--line); }
 .support-icon { grid-row: 1 / 3; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: .55rem; background: var(--support-color); color: white; }

@@ -1,0 +1,8 @@
+
+services:
+  web:
+    image: ghcr.io/danewrx/kvmlink-web:latest
+    pull_policy: always
+    ports:
+      - "8080:3000"
+    restart: unless-stopped

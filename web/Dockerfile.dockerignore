@@ -1,0 +1,13 @@
+*
+!web
+!README.md
+!CONTRIBUTING.md
+!install.sh
+!install.ps1
+!api/README.md
+!catalog/README.md
+!docs/firmware-releases.md
+!firmware/README.md
+web/node_modules
+web/build
+web/.svelte-kit
