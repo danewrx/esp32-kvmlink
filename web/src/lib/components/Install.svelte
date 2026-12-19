@@ -1,12 +1,13 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { reveal } from '../reveal';
 	import CodeBlock from './CodeBlock.svelte';
 	const R = 'https://github.com/danewrx/esp32-kvmlink';
-	// Same script everywhere; Windows has no python3, it uses the py launcher.
+	// install.sh / install.ps1 at the repo root fetch tools/flash.py and run it.
 	const oses = [
-		{ id: 'linux', name: 'Linux', cmd: 'python3 tools/flash.py' },
-		{ id: 'macos', name: 'macOS', cmd: 'python3 tools/flash.py' },
-		{ id: 'windows', name: 'Windows', cmd: 'py -3 tools/flash.py' }
+		{ id: 'linux', name: 'Linux', cmd: 'curl -fsSL https://kvmlink.dane.gg/install | bash' },
+		{ id: 'macos', name: 'macOS', cmd: 'curl -fsSL https://kvmlink.dane.gg/install | bash' },
+		{ id: 'windows', name: 'Windows', cmd: 'irm https://kvmlink.dane.gg/install.ps1 | iex' }
 	];
 	let active = $state(oses[0]);
 	// Preselect the visitor's OS after hydration, so the prerendered page stays the same for everyone.
@@ -47,14 +48,15 @@
 		</div>
 		<p class="links">
 			<a href="{R}/releases/latest" target="_blank" rel="noopener noreferrer">Latest release</a>
-			<a href="{R}/blob/main/firmware/README.md" target="_blank" rel="noopener noreferrer">Setup guide</a>
-			<a href="{R}/blob/main/api/README.md" target="_blank" rel="noopener noreferrer">API guide</a>
+			<a href="{resolve('/docs')}/setup">Setup guide</a>
+			<a href="{resolve('/docs')}/api">API guide</a>
 		</p>
 	</div>
 </section>
 
 <style>
 		.panel { max-width: 720px; margin-inline: auto; }
+		.panel :global(pre) { white-space: pre-wrap; overflow-wrap: anywhere; }
 	ol { display: grid; gap: 28px; }
 	li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 16px; }
 	.n { font: 500 15px/1.7 var(--mono); color: var(--muted); }

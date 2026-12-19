@@ -4,13 +4,13 @@
 
 ## Install a release
 
-Install Python 3.12 or newer, connect the board’s **USB-to-UART** port with a data cable, and run the installer from the repository root.
+Install Python 3.12 or newer, connect the board’s **USB-to-UART** port with a data cable, then run the install script. You don’t need to clone the repository.
 
 ```bash
-python3 tools/flash.py
+curl -fsSL https://kvmlink.dane.gg/install | bash
 ```
 
-On Windows, use `py -3 tools/flash.py`. Select the board’s serial port and confirm the installation. The script installs its tools in `~/.kvmlink/flasher`, verifies the release signature and checksum, and flashes the release's signed USB bundle. Releases published before the bundle existed are prepared with PlatformIO instead, which downloads build tools and can take several minutes on the first run. Future OTA updates are configured automatically.
+On Windows, run this in PowerShell: `irm https://kvmlink.dane.gg/install.ps1 | iex`. The script checks for Python 3.12 or newer, saves `flash.py` in `~/.kvmlink`, and runs it (you can also download [`tools/flash.py`](../tools/flash.py) yourself and run it with Python). Select the board’s serial port and confirm the installation. The script installs its tools in `~/.kvmlink/flasher`, verifies the release signature and checksum, and flashes the release's signed USB bundle. Releases published before the bundle existed are prepared with PlatformIO instead, which downloads build tools and can take several minutes on the first run. Future OTA updates are configured automatically.
 
 The supported board is the **ESP32-S3-DevKitC-1 N16R8**. The script checks the ESP32-S3 chip and 16 MB flash size before writing. Confirm the N16R8 variant on your board.
 

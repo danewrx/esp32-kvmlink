@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { asset } from '$app/paths';
+	import { page } from '$app/state';
 	import '../app.css';
 	import type { LayoutProps } from './$types';
 
@@ -31,9 +32,11 @@
 
 <svelte:window onscroll={move} onresize={move} />
 
+{#if !page.route.id?.startsWith('/docs')}
 <div class="backdrop" aria-hidden="true" bind:this={root}>
 	{#each caps as c, i (i)}
 		<img class="cap" src={asset('kvmlink-mark.svg')} alt="" style="{c.side === 'l' ? 'left' : 'right'}: {c.x}; top: {c.y}vh; width: {c.size}vw; --rot: {c.rot}deg; --speed: {c.speed}vh; filter: blur({c.blur}px); opacity: {c.op};" />
 	{/each}
 </div>
+{/if}
 {@render children()}

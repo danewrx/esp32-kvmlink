@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { asset } from '$app/paths';
+	import { asset, resolve } from '$app/paths';
 	const R = 'https://github.com/danewrx/esp32-kvmlink';
 	const cols = [
-		['Project', [['GitHub', R], ['Releases', R + '/releases'], ['API guide', R + '/blob/main/api/README.md']]],
+		['Project', [['Docs', resolve('/docs')], ['GitHub', R], ['Releases', R + '/releases'], ['API guide', resolve('/docs') + '/api']]],
 		['Community', [['Discord', 'https://discord.gg/kdAFC7Frss'], ['Contributing', R + '/blob/main/CONTRIBUTING.md'], ['Report an issue', R + '/issues']]],
 		['Support', [['GitHub Sponsors', 'https://github.com/sponsors/danewrx'], ['Ko-fi', 'https://ko-fi.com/danewrx']]]
 	] as const;
@@ -12,7 +12,7 @@
 	<div class="wrap">
 		<div class="grid">
 			<div>
-				<a class="brand" href="#top"><img src={asset('kvmlink-mark.svg')} alt="" width="28" height="28" />KVMLink</a>
+				<a class="brand" href={resolve('/')}><img src={asset('kvmlink-mark.svg')} alt="" width="28" height="28" />KVMLink</a>
 				<p>An API for offline KVMs</p>
 				<p class="by">Made by</p>
 				<a class="author" href="https://x.com/danewrx" target="_blank" rel="noopener noreferrer">
@@ -23,7 +23,7 @@
 			{#each cols as [title, links] (title)}
 				<nav aria-label={title}>
 					<h3>{title}</h3>
-					{#each links as [l, h] (h)}<a href={h} target="_blank" rel="noopener noreferrer">{l}</a>{/each}
+					{#each links as [l, h] (h)}<a href={h} target={h.startsWith('http') ? '_blank' : undefined} rel={h.startsWith('http') ? 'noopener noreferrer' : undefined}>{l}</a>{/each}
 				</nav>
 			{/each}
 		</div>

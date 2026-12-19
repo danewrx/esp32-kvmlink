@@ -8,6 +8,8 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"scripts": {
+		"predev": "node scripts/copy-installers.mjs",
+		"prebuild": "node scripts/copy-installers.mjs",
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
@@ -27,6 +29,7 @@
 	},
 	"dependencies": {
 		"@fontsource-variable/bricolage-grotesque": "^5.3.2",
-		"@fontsource-variable/inter": "^5.3.2"
+		"@fontsource-variable/inter": "^5.3.2",
+		"marked": "^18.4.2"
 	}
 }

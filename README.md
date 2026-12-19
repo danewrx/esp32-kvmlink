@@ -59,13 +59,13 @@ You can import a custom profile for another hotkey-capable model. See the [catal
 
 ## Get started
 
-1. Install Python 3.12 or newer and connect the board’s **USB-to-UART** port to your computer. Run the installer from the repository root and select the board’s serial port.
+1. Install Python 3.12 or newer and connect the board’s **USB-to-UART** port to your computer. Run the install script and select the board’s serial port. You don’t need to clone the repository.
 
    ```bash
-   python3 tools/flash.py
+   curl -fsSL https://kvmlink.dane.gg/install | bash
    ```
 
-   On Windows, use `py -3 tools/flash.py`. The script installs its tools, verifies the latest stable release, and flashes it with future OTA updates enabled.
+   On Windows, run this in PowerShell: `irm https://kvmlink.dane.gg/install.ps1 | iex`. The script checks for Python 3.12 or newer, saves `flash.py` in `~/.kvmlink`, and runs it (you can also download [`tools/flash.py`](tools/flash.py) yourself and run it with Python). The script installs its tools, verifies the latest stable release, and flashes it with future OTA updates enabled.
 
 2. Connect the board’s **native USB** port to your KVM’s **USB keyboard** port. On your phone or computer, join `KVMLink-Setup-XXXX` and follow the setup wizard.
 3. Rejoin your normal Wi-Fi, open the dashboard address shown by the wizard, and sign in with the password you set.
